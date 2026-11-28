@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <vector>
 
 TEST_CASE("Rect should behave as expected", "[rawrbox::Rect]") {
@@ -107,6 +108,14 @@ TEST_CASE("Rect should behave as expected", "[rawrbox::Rect]") {
 
 		REQUIRE(single == 1);
 		REQUIRE(none == 0);
+
+		REQUIRE(std::ranges::any_of(rawrbox::Recti(1, 2, 2, 3).points(), [](const rawrbox::Vector2i& cell) {
+			return cell == rawrbox::Vector2i(2, 3);
+		}));
+
+		REQUIRE(std::ranges::none_of(rawrbox::Recti::empty().points(), [](const rawrbox::Vector2i& /*cell*/) {
+			return true;
+		}));
 	}
 
 	SECTION("rawrbox::Rect::operator+") {

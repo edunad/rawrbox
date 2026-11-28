@@ -12,6 +12,9 @@ namespace rawrbox {
 		NumberType _maxX = 0;
 
 	public:
+		using difference_type = std::ptrdiff_t;
+		using value_type = rawrbox::Vector2_t<NumberType>;
+
 		RectIterator_t() = default;
 		constexpr RectIterator_t(const rawrbox::Vector2_t<NumberType>& point, NumberType minX, NumberType maxX) : _point(point), _minX(minX), _maxX(maxX) {}
 
@@ -26,6 +29,12 @@ namespace rawrbox {
 			}
 
 			return *this;
+		}
+
+		RectIterator_t operator++(int) {
+			RectIterator_t prev = *this;
+			++*this;
+			return prev;
 		}
 
 		bool operator==(const RectIterator_t& other) const { return this->_point == other._point; }
