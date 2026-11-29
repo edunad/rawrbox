@@ -9,9 +9,9 @@ namespace rawrbox {
 	protected:
 		std::string _id;
 
-		float _nextTick = 0;
-		float _msDelay = 0;
-		float _pausedTime = 0;
+		uint64_t _nextTick = 0;
+		uint64_t _msDelay = 0;
+		uint64_t _pausedTime = 0;
 
 		int _iterations = -1;
 		int _ticks = 0;

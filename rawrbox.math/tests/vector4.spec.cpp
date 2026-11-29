@@ -74,6 +74,37 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 		REQUIRE_THAT(n.z, Catch::Matchers::WithinAbs(2.16666F, 0.0001F));
 	}
 
+	SECTION("rawrbox::Vector4::min and max") {
+		rawrbox::Vector4f a = rawrbox::Vector4f{3.F, 1.F, 7.F, 10.F};
+		rawrbox::Vector4f b = rawrbox::Vector4f{1.F, 4.F, 0.F, 2.F};
+
+		auto mx = a.max(b);
+		REQUIRE(mx.x == 3.F);
+		REQUIRE(mx.y == 4.F);
+		REQUIRE(mx.z == 7.F);
+		REQUIRE(mx.w == 10.F);
+
+		auto mn = a.min(b);
+		REQUIRE(mn.x == 1.F);
+		REQUIRE(mn.y == 1.F);
+		REQUIRE(mn.z == 0.F);
+		REQUIRE(mn.w == 2.F);
+	}
+
+	SECTION("rawrbox::Vector4::operator*=") {
+		rawrbox::Vector4f a = rawrbox::Vector4f{3.F, 1.F, 7.F, 10.F};
+		rawrbox::Vector4f b = rawrbox::Vector4f{1.F, 1.F, 0.F, 10.F};
+		rawrbox::Vector4f expected = a * b;
+
+		rawrbox::Vector4f& ref = (a *= b);
+		REQUIRE(&ref == &a);
+		REQUIRE(a == expected);
+		REQUIRE(a.x == 33.F);
+		REQUIRE(a.y == 27.F);
+		REQUIRE(a.z == 72.F);
+		REQUIRE(a.w == 96.F);
+	}
+
 	SECTION("rawrbox::Vector4::toQuat") {
 		auto n2 = rawrbox::Vector4f::toQuat({0.4F, 0.12F, 0.8F});
 

@@ -9,6 +9,20 @@ TEST_CASE("MathUtils should behave as expected", "[rawrbox::MathUtils]") {
 		REQUIRE(rawrbox::MathUtils::repeat(2, 0, 10) == 2);
 		REQUIRE(rawrbox::MathUtils::repeat(12, 0, 10) == 2);
 		REQUIRE(rawrbox::MathUtils::repeat(-5, 0, 10) == 5);
+		REQUIRE(rawrbox::MathUtils::repeat(-5, 0, 4) == 3);
+		REQUIRE(rawrbox::MathUtils::repeat(10, 0, 4) == 2);
+		REQUIRE(rawrbox::MathUtils::repeat(4, 0, 4) == 0);
+		REQUIRE(rawrbox::MathUtils::repeat(0, 1, 4) == 3);
+		REQUIRE(rawrbox::MathUtils::repeat(-1, 1, 4) == 2);
+		REQUIRE(rawrbox::MathUtils::repeat(4, 1, 4) == 1);
+		REQUIRE(rawrbox::MathUtils::repeat(-7, -3, 2) == -2);
+	}
+
+	SECTION("rawrbox::MathUtils::repeat floating point") {
+		REQUIRE_THAT(rawrbox::MathUtils::repeat(10.5F, 0.F, 4.F), Catch::Matchers::WithinAbs(2.5F, 0.0001F));
+		REQUIRE_THAT(rawrbox::MathUtils::repeat(-0.5F, 0.F, 4.F), Catch::Matchers::WithinAbs(3.5F, 0.0001F));
+		REQUIRE_THAT(rawrbox::MathUtils::repeat(0.F, 1.F, 4.F), Catch::Matchers::WithinAbs(3.F, 0.0001F));
+		REQUIRE_THAT(rawrbox::MathUtils::repeat(-1e-30F, 0.F, 4.F), Catch::Matchers::WithinAbs(0.F, 0.0001F));
 	}
 
 	SECTION("rawrbox::MathUtils::pingPong") {
@@ -27,6 +41,12 @@ TEST_CASE("MathUtils should behave as expected", "[rawrbox::MathUtils]") {
 	SECTION("rawrbox::MathUtils::round") {
 		REQUIRE_THAT(rawrbox::MathUtils::round(0.0332F), Catch::Matchers::WithinAbs(0.03F, 0.0001F));
 		REQUIRE_THAT(rawrbox::MathUtils::round(0.432F, 1), Catch::Matchers::WithinAbs(0.4F, 0.0001F));
+		REQUIRE(rawrbox::MathUtils::round(2.5F, 0) == 3.F);
+		REQUIRE(rawrbox::MathUtils::round(-2.5F, 0) == -3.F);
+		REQUIRE(rawrbox::MathUtils::round(-2.7F, 0) == -3.F);
+		REQUIRE_THAT(rawrbox::MathUtils::round(-2.7F, 2), Catch::Matchers::WithinAbs(-2.7F, 0.0001F));
+		REQUIRE_THAT(rawrbox::MathUtils::round(-0.432F, 1), Catch::Matchers::WithinAbs(-0.4F, 0.0001F));
+		REQUIRE_THAT(rawrbox::MathUtils::round(-0.456F, 2), Catch::Matchers::WithinAbs(-0.46F, 0.0001F));
 	}
 
 	SECTION("rawrbox::MathUtils::lerp") {

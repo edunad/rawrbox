@@ -3,6 +3,7 @@
 
 #include <tracy/Tracy.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace rawrbox {
@@ -14,7 +15,7 @@ namespace rawrbox {
 		if (TIMER::timers.empty()) return;
 		ZoneScopedN("TIMER::update");
 
-		const auto time = static_cast<float>(rawrbox::TimeUtils::time());
+		const auto time = rawrbox::TimeUtils::time();
 		for (auto it = TIMER::timers.begin(); it != TIMER::timers.end();) {
 			auto& timer = it->second;
 			if (timer == nullptr) {
@@ -71,14 +72,14 @@ namespace rawrbox {
 		if (TIMER::exists(_id)) return nullptr;
 
 		auto t = std::make_unique<rawrbox::TIMER>();
-		t->_msDelay = msDelay;
+		t->_msDelay = static_cast<uint64_t>(std::max(msDelay, 0.F));
 		t->_func = std::move(func);
 		t->_onComplete = std::move(onComplete);
 		t->_iterations = reps;
 		t->_ticks = 0;
 		t->_id = _id;
 		t->_infinite = reps <= 0;
-		t->_nextTick = static_cast<float>(rawrbox::TimeUtils::time()) + t->_msDelay;
+		t->_nextTick = rawrbox::TimeUtils::time() + t->_msDelay;
 
 		TIMER::timers[_id] = std::move(t);
 		return TIMER::timers[_id].get();
@@ -117,12 +118,13 @@ namespace rawrbox {
 	}
 
 	void TIMER::pause(bool pause) {
+		if (this->_paused == pause) return;
 		this->_paused = pause;
 
 		if (pause) {
-			this->_pausedTime = static_cast<float>(rawrbox::TimeUtils::time());
+			this->_pausedTime = rawrbox::TimeUtils::time();
 		} else {
-			this->_nextTick += (static_cast<float>(rawrbox::TimeUtils::time()) - this->_pausedTime);
+			this->_nextTick += (rawrbox::TimeUtils::time() - this->_pausedTime);
 			this->_pausedTime = 0;
 		}
 	}

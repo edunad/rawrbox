@@ -499,12 +499,11 @@ namespace rawrbox {
 		fTempo[2] = view[2] * pos.x + view[6] * pos.y + view[10] * pos.z + view[14];
 		fTempo[3] = view[3] * pos.x + view[7] * pos.y + view[11] * pos.z + view[15];
 
-		// Projection transform, the final row of projection matrix is always [0 0 -1 0]
-		// so we optimize for that.
+		// Projection transform
 		fTempo[4] = proj[0] * fTempo[0] + proj[4] * fTempo[1] + proj[8] * fTempo[2] + proj[12] * fTempo[3];
 		fTempo[5] = proj[1] * fTempo[0] + proj[5] * fTempo[1] + proj[9] * fTempo[2] + proj[13] * fTempo[3];
 		fTempo[6] = proj[2] * fTempo[0] + proj[6] * fTempo[1] + proj[10] * fTempo[2] + proj[14] * fTempo[3];
-		fTempo[7] = -fTempo[2];
+		fTempo[7] = proj[3] * fTempo[0] + proj[7] * fTempo[1] + proj[11] * fTempo[2] + proj[15] * fTempo[3];
 
 		// The result normalizes between -1 and 1
 		if (fTempo[7] == 0.0F) // The w value
@@ -519,8 +518,8 @@ namespace rawrbox {
 
 		// Map x, y to range 0-1
 		rawrbox::Vector3f windowCoordinate = {};
-		windowCoordinate.x = (fTempo[4] * -0.5F + 0.5F) * viewport.z + viewport.x;
-		windowCoordinate.y = (fTempo[5] * 0.5F + 0.5F) * viewport.w + viewport.y;
+		windowCoordinate.x = (fTempo[4] * 0.5F + 0.5F) * viewport.z + viewport.x;
+		windowCoordinate.y = (fTempo[5] * -0.5F + 0.5F) * viewport.w + viewport.y;
 		windowCoordinate.z = (1.0F + fTempo[6]) * 0.5F;
 
 		return windowCoordinate;

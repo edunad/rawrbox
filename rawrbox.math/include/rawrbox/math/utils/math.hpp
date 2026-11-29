@@ -13,8 +13,19 @@ namespace rawrbox {
 		template <typename T = int>
 			requires(std::is_integral_v<T> || std::is_floating_point_v<T>)
 		static inline T repeat(T val, T min, T max) {
-			if (val < 0 && max > 0) val = max - std::abs(val - min);
-			return ((val - min) % max) + min;
+			T range = max - min;
+			T offset = val - min;
+
+			if constexpr (std::is_floating_point_v<T>) {
+				offset = std::fmod(offset, range);
+			} else {
+				offset = static_cast<T>(offset % range);
+			}
+
+			if (offset < 0) offset += range;
+			if (offset >= range) offset -= range;
+
+			return offset + min;
 		}
 
 		template <typename T = int>

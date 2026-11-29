@@ -337,7 +337,7 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] VecType max(const VecType& other) const {
-			return {std::max(this->x, other.x), std::max(this->y, other.y), std::max(this->z, other.z), std::min(this->w, other.w)};
+			return {std::max(this->x, other.x), std::max(this->y, other.y), std::max(this->z, other.z), std::max(this->w, other.w)};
 		}
 
 		void rotate(NumberType angle, rawrbox::AXIS axis) {
@@ -426,11 +426,8 @@ namespace rawrbox {
 			return *this;
 		}
 
-		VecType& operator*=(const VecType& other) const {
-			this->x = this->w * other.x + this->x * other.w + this->y * other.z - this->z * other.y;
-			this->y = this->w * other.y + this->y * other.w + this->z * other.x - this->x * other.z;
-			this->z = this->w * other.z + this->z * other.w + this->x * other.y - this->y * other.x;
-			this->w = this->w * other.w - this->x * other.x - this->y * other.y - this->z * other.z;
+		VecType& operator*=(const VecType& other) {
+			*this = *this * other;
 			return *this;
 		}
 
