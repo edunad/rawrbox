@@ -95,7 +95,7 @@ namespace rawrbox {
 
 	bool TIMER::pause(const std::string& id, bool pause) {
 		const auto& fnd = TIMER::timers.find(id);
-		if (fnd == TIMER::timers.end()) return false;
+		if (fnd == TIMER::timers.end() || fnd->second == nullptr) return false;
 		fnd->second->pause(pause);
 
 		return true;
