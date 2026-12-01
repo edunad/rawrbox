@@ -10,9 +10,10 @@ namespace rawrbox {
 		static void registerTemplate(lua_State* L, const std::string& name) {
 			using AABBT = rawrbox::AABB_t<T>;
 
-			luabridge::getGlobalNamespace(L)
-			    .beginClass<AABBT>(name.c_str())
-			    .template addConstructor<void(), void(AABBT), void(T, T, T, T), void(const rawrbox::Vector2_t<T>&, const rawrbox::Vector2_t<T>&)>()
+			auto classDef = luabridge::getGlobalNamespace(L)
+					    .beginClass<AABBT>(name.c_str());
+
+			classDef.template addConstructor<void(), void(AABBT), void(T, T, T, T), void(const rawrbox::Vector2_t<T>&, const rawrbox::Vector2_t<T>&)>()
 
 			    .addProperty("position", &AABBT::pos)
 			    .addProperty("size", &AABBT::size)
@@ -31,13 +32,16 @@ namespace rawrbox {
 			    .addFunction("overlaps", &AABBT::overlaps)
 
 			    .addFunction("intersects", &AABBT::intersects)
-			    .addFunction("mask", &AABBT::mask)
 
 			    .addFunction("__mul", &AABBT::operator*)
 			    .addFunction("__eq", &AABBT::operator==)
-			    .addFunction("__ne", &AABBT::operator!=)
+			    .addFunction("__ne", &AABBT::operator!=);
 
-			    .endClass();
+			if constexpr (std::is_signed_v<T>) {
+				classDef.addFunction("mask", &AABBT::mask);
+			}
+
+			classDef.endClass();
 		}
 
 	public:

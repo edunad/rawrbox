@@ -48,7 +48,6 @@ namespace rawrbox {
 			    .addFunction("distance", &VEC::distance)
 			    .addFunction("length", &VEC::length)
 			    .addFunction("sqrMagnitude", &VEC::sqrMagnitude)
-			    .addFunction("abs", &VEC::abs)
 
 			    .addFunction("lerp", &VEC::lerp)
 
@@ -98,11 +97,14 @@ namespace rawrbox {
 
 			    .addFunction("__ge",
 				luabridge::overload<T>(&VEC::operator>=),
-				luabridge::overload<const VEC&>(&VEC::operator>=))
+				luabridge::overload<const VEC&>(&VEC::operator>=));
 
-			    .addFunction("__unm", [](VEC& v) { return -v; });
+			if constexpr (std::is_signed_v<T>) {
+				classDef.addFunction("abs", &VEC::abs)
+				    .addFunction("__unm", [](VEC& v) { return -v; });
+			}
 
-			if constexpr (!std::is_same_v<VEC, rawrbox::Vector3_t<int>>) {
+			if constexpr (std::is_floating_point_v<T>) {
 				classDef
 				    .addFunction("angle", &VEC::angle)
 				    .addFunction("rotateAroundOrigin", &VEC::rotateAroundOrigin)

@@ -92,11 +92,13 @@ namespace rawrbox {
 
 			    .addFunction("__ge",
 				luabridge::overload<T>(&VEC::operator>=),
-				luabridge::overload<const VEC&>(&VEC::operator>=))
+				luabridge::overload<const VEC&>(&VEC::operator>=));
 
-			    .addFunction("__unm", [](VEC& v) { return -v; });
+			if constexpr (std::is_signed_v<T>) {
+				classDef.addFunction("__unm", [](VEC& v) { return -v; });
+			}
 
-			if constexpr (!std::is_same_v<VEC, rawrbox::Vector4_t<int>>) {
+			if constexpr (std::is_floating_point_v<T>) {
 				classDef
 				    .addFunction("toEuler", &VEC::toEuler)
 				    .addFunction("toAxis", &VEC::toAxis)

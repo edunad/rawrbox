@@ -26,7 +26,6 @@ namespace rawrbox {
 			    .addFunction("distance", &VEC::distance)
 			    .addFunction("length", &VEC::length)
 			    .addFunction("angle", &VEC::angle)
-			    .addFunction("abs", &VEC::abs)
 
 			    .addFunction("lerp", &VEC::lerp)
 			    .addFunction("clamp",
@@ -39,8 +38,6 @@ namespace rawrbox {
 			    .addFunction("max", &VEC::max)
 			    .addFunction("atan2", &VEC::atan2)
 			    .addFunction("dot", &VEC::dot)
-
-			    .addFunction("intersects", &VEC::intersects)
 
 			    .addFunction("__add",
 				luabridge::overload<T>(&VEC::operator+),
@@ -80,11 +77,15 @@ namespace rawrbox {
 
 			    .addFunction("__ge",
 				luabridge::overload<T>(&VEC::operator>=),
-				luabridge::overload<const VEC&>(&VEC::operator>=))
+				luabridge::overload<const VEC&>(&VEC::operator>=));
 
-			    .addFunction("__unm", [](VEC& v) { return -v; });
+			if constexpr (std::is_signed_v<T>) {
+				classDef.addFunction("abs", &VEC::abs)
+				    .addFunction("intersects", &VEC::intersects)
+				    .addFunction("__unm", [](VEC& v) { return -v; });
+			}
 
-			if constexpr (!std::is_same_v<VEC, rawrbox::Vector2_t<int>>) {
+			if constexpr (std::is_floating_point_v<T>) {
 				classDef.addStaticFunction("sinCos", &VEC::sinCos)
 				    .addStaticFunction("cosSin", &VEC::cosSin)
 
