@@ -9,13 +9,13 @@
 #include <fastgltf/tools.hpp>
 #include <fastgltf/types.hpp>
 #include <magic_enum/magic_enum.hpp>
+#include <tracy/Tracy.hpp>
 
 #include <ozz/animation/offline/additive_animation_builder.h>
 #include <ozz/animation/offline/animation_builder.h>
 #include <ozz/animation/offline/animation_optimizer.h>
 #include <ozz/animation/offline/skeleton_builder.h>
 #include <simdjson.h>
-#include <tracy/Tracy.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -141,12 +141,12 @@ namespace rawrbox {
 			const auto* uri = std::get_if<fastgltf::sources::URI>(source);
 			if (uri == nullptr) continue;
 
-			if (!uri->uri.isLocalPath()) {
-				this->_logger->warn("Failed to load '{}' ──> Unsupported external uri '{}'\n  └── Loading fallback model!", this->filePath.generic_string(), uri->uri.c_str());
+			if (!uri->uri->isLocalPath()) {
+				this->_logger->warn("Failed to load '{}' ──> Unsupported external uri '{}'\n  └── Loading fallback model!", this->filePath.generic_string(), uri->uri->string());
 				return false;
 			}
 
-			const auto path = this->filePath.parent_path() / uri->uri.fspath();
+			const auto path = this->filePath.parent_path() / uri->uri->fspath();
 			if (!rawrbox::VFS::contains(path)) {
 				this->_logger->warn("Failed to load '{}' ──> Missing external file '{}'\n  └── Loading fallback model!", this->filePath.generic_string(), path.generic_string());
 				return false;
@@ -172,7 +172,7 @@ namespace rawrbox {
 	void GLTFImporter::postLoadMeshopt(fastgltf::Asset& scene) {
 		ZoneScopedN("GLTFImporter::postLoadMeshopt");
 		for (auto& view : scene.bufferViews) {
-			if (view.meshoptCompression == nullptr) continue;
+			if (!view.meshoptCompression.has_value()) continue;
 
 			const auto& compressed = *view.meshoptCompression;
 			const auto source = this->subspan(this->getSourceData(scene, scene.buffers.at(compressed.bufferIndex).data).bytes, compressed.byteOffset, compressed.byteLength);
@@ -517,7 +517,7 @@ namespace rawrbox {
 			// ---------
 
 			// SPECULAR ---
-			if (material.specular != nullptr) {
+			if (material.specular.has_value()) {
 				if (importTextures && material.specular->specularTexture) {
 					const auto& texture = this->_texturesMap[material.specular->specularTexture->textureIndex];
 					mat->specular = texture == nullptr ? rawrbox::MISSING_TEXTURE.get() : texture;
@@ -1169,8 +1169,8 @@ namespace rawrbox {
 					shape.weight = mesh.weights[o]; // Default weight
 
 					// POSITION ---
-					const auto* positionTarget = primitive.findTargetAttribute(o, "POSITION");
-					if (positionTarget != nullptr) {
+					const auto positionTarget = primitive.findTargetAttribute(o, "POSITION");
+					if (positionTarget != primitive.targets[o].end()) {
 						const auto& positionAccessor = scene.accessors[positionTarget->accessorIndex];
 
 						shape.pos.resize(positionAccessor.count);
@@ -1181,8 +1181,8 @@ namespace rawrbox {
 					// ----------------
 
 					// NORMAL ---
-					const auto* normalTarget = primitive.findTargetAttribute(o, "NORMAL");
-					if (normalTarget != nullptr) {
+					const auto normalTarget = primitive.findTargetAttribute(o, "NORMAL");
+					if (normalTarget != primitive.targets[o].end()) {
 						const auto& normAccessor = scene.accessors[normalTarget->accessorIndex];
 
 						shape.norms.resize(normAccessor.count);
@@ -1253,8 +1253,8 @@ namespace rawrbox {
 		std::vector<rawrbox::VertexNormBoneData> verts = {};
 
 		// POSITION ----
-		const auto* positionAttribute = primitive.findAttribute("POSITION");
-		if (positionAttribute == nullptr) RAWRBOX_CRITICAL("Invalid gltf model, missing 'POSITION' attribute!"); // All models have POSITION
+		const auto& positionAttribute = primitive.findAttribute("POSITION");
+		if (positionAttribute == primitive.attributes.end()) RAWRBOX_CRITICAL("Invalid gltf model, missing 'POSITION' attribute!"); // All models have POSITION
 
 		const auto& positionAccessor = scene.accessors[positionAttribute->accessorIndex];
 		verts.resize(positionAccessor.count);
@@ -1264,9 +1264,9 @@ namespace rawrbox {
 		// ------------
 
 		// NORMALS ----
-		const auto* normalAttribute = primitive.findAttribute("NORMAL");
+		const auto& normalAttribute = primitive.findAttribute("NORMAL");
 
-		if (normalAttribute != nullptr && normalAttribute != primitive.attributes.end()) {
+		if (normalAttribute != primitive.attributes.end()) {
 			const auto& normalAccessor = scene.accessors[normalAttribute->accessorIndex];
 			fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(scene, normalAccessor, [&](fastgltf::math::fvec3 normal, std::size_t idx) {
 				verts[idx].normal = rawrbox::PackUtils::packOCTNormal(normal.x(), normal.y(), normal.z());
@@ -1275,9 +1275,9 @@ namespace rawrbox {
 		// ------------
 
 		// TANGENTS ----
-		const auto* tangentAttribute = primitive.findAttribute("TANGENT");
+		const auto& tangentAttribute = primitive.findAttribute("TANGENT");
 
-		if (tangentAttribute != nullptr && tangentAttribute != primitive.attributes.end()) {
+		if (tangentAttribute != primitive.attributes.end()) {
 			const auto& tangentAccessor = scene.accessors[tangentAttribute->accessorIndex];
 
 			fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec4>(
@@ -1290,8 +1290,8 @@ namespace rawrbox {
 		//  ------------
 
 		// UV -----
-		const auto* uvIt = primitive.findAttribute("TEXCOORD_0");
-		if (uvIt != nullptr && uvIt != primitive.attributes.end()) {
+		const auto& uvIt = primitive.findAttribute("TEXCOORD_0");
+		if (uvIt != primitive.attributes.end()) {
 			const auto& uvAccessor = scene.accessors[uvIt->accessorIndex];
 			fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec2>(scene, uvAccessor, [&](fastgltf::math::fvec2 uv, std::size_t idx) {
 				verts[idx].uv = rawrbox::Vector2f(uv.x(), uv.y());
@@ -1301,10 +1301,10 @@ namespace rawrbox {
 
 		// BONES -----
 		if ((this->loadFlags & rawrbox::GLTFLoadFlags::IMPORT_ANIMATIONS) > 0) {
-			const auto* jointIt = primitive.findAttribute("JOINTS_0");
-			const auto* weightIt = primitive.findAttribute("WEIGHTS_0");
+			const auto& jointIt = primitive.findAttribute("JOINTS_0");
+			const auto& weightIt = primitive.findAttribute("WEIGHTS_0");
 
-			if ((jointIt != nullptr && jointIt != primitive.attributes.end()) && (weightIt != nullptr && weightIt != primitive.attributes.end())) {
+			if ((jointIt != primitive.attributes.end()) && (weightIt != primitive.attributes.end())) {
 				const auto& jointAccessor = scene.accessors[jointIt->accessorIndex];
 				const auto& weightAccessor = scene.accessors[weightIt->accessorIndex];
 
@@ -1383,11 +1383,11 @@ namespace rawrbox {
 					      RAWRBOX_CRITICAL("Use fastgltf::Options::LoadExternalImages instead!");
 				      },
 				      [&](const fastgltf::sources::Vector& vector) -> fastgltf::sources::ByteView {
-					      fastgltf::span<const std::byte> data{std::bit_cast<const std::byte*>(vector.bytes.data()), vector.bytes.size()};
+					      std::span<const std::byte> data{std::bit_cast<const std::byte*>(vector.bytes.data()), vector.bytes.size()};
 					      return {data, vector.mimeType};
 				      },
 				      [&](const fastgltf::sources::Array& array) -> fastgltf::sources::ByteView {
-					      fastgltf::span<const std::byte> data{std::bit_cast<const std::byte*>(array.bytes.data()), array.bytes.size()};
+					      std::span<const std::byte> data{std::bit_cast<const std::byte*>(array.bytes.data()), array.bytes.size()};
 					      return {data, array.mimeType};
 				      },
 				      [&](const fastgltf::sources::CustomBuffer& /*custom_buffer*/) -> fastgltf::sources::ByteView {

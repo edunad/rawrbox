@@ -22,7 +22,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         jrouwe/JoltPhysics
         VERSION
-        5.6.0
+        5.7.0
         OPTIONS
 
         "COMPILE_AS_SHARED_LIBRARY OFF"

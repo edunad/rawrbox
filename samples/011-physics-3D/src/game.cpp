@@ -66,7 +66,6 @@ namespace phys_3d_test {
 		auto settings = rawrbox::PHYSICS::physicsSystem->GetPhysicsSettings();
 		settings.mNumPositionSteps = 1;
 		settings.mNumVelocitySteps = 2;
-		settings.mDeterministicSimulation = false;
 		settings.mTimeBeforeSleep = 0.15F;
 
 		rawrbox::PHYSICS::physicsSystem->SetPhysicsSettings(settings);

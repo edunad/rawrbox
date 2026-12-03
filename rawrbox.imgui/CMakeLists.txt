@@ -9,9 +9,9 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         ocornut/imgui
         GIT_TAG
-        v1.93.0-docking
+        v1.93.1-docking
         VERSION
-        1.93.0
+        1.93.1
         DOWNLOAD_ONLY
         YES
 )
@@ -87,7 +87,7 @@ if (RAWRBOX_BUILD_RAWRBOX_IMGUI_RICHMD)
             GITHUB_REPOSITORY
             pthom/imgui_rich_md
             GIT_TAG
-            v1.0.0
+            v1.1.0
             OPTIONS
             "IMGUI_RICHMD_WITH_MERMAID ON"
             "IMGUI_RICHMD_EMBED_ASSETS ON"

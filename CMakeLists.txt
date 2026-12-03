@@ -233,7 +233,7 @@ CPMAddPackage(
     NAME
         fmt
     GIT_TAG
-        12.2.0
+        12.2.1
     GITHUB_REPOSITORY
         fmtlib/fmt
     OPTIONS
@@ -243,14 +243,14 @@ if (fmt_ADDED)
     set_lib_runtime_mt(fmt)
 endif ()
 
-CPMAddPackage("gh:Neargye/magic_enum@0.9.8")
+CPMAddPackage("gh:Neargye/magic_enum@0.10.0")
 if (magic_enum_ADDED)
     set_lib_runtime_mt(magic_enum)
 endif ()
 
 if (RAWRBOX_BUILD_RAWRBOX_RENDER)
     if (NOT WIN32 AND RAWRBOX_USE_WAYLAND)
-        CPMAddPackage("https://gitlab.freedesktop.org/wayland/weston@16.0.0")
+        CPMAddPackage("https://gitlab.freedesktop.org/wayland/weston@16.0.2")
     endif ()
 endif ()
 

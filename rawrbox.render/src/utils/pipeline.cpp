@@ -8,6 +8,14 @@
 #include <ArchiverFactoryLoader.h>
 #include <fmt/color.h>
 
+// SHADER_TYPE has flag operators and multi-bit names (SHADER_TYPE_ALL_*), only reflect the single-bit stages
+template <>
+struct magic_enum::customize::enum_range<Diligent::SHADER_TYPE> {
+	static constexpr bool is_flags = true;
+};
+
+static_assert(magic_enum::enum_name(Diligent::SHADER_TYPE_VERTEX) == "SHADER_TYPE_VERTEX" && magic_enum::enum_name(Diligent::SHADER_TYPE_PIXEL) == "SHADER_TYPE_PIXEL" && magic_enum::enum_name(Diligent::SHADER_TYPE_COMPUTE) == "SHADER_TYPE_COMPUTE", "Shader cache ids rely on SHADER_TYPE names");
+
 namespace rawrbox {
 	// STATICS ------
 	// PRIVATE ----

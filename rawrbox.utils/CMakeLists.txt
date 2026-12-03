@@ -82,7 +82,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         gabime/spdlog
         GIT_TAG
-        d6c93f38a08b4ea0f8ffcfd7f7857307d5d5c3fa # latest breaks fmt
+        71ab85cdcde1de4c4ab824305ec8cbde8f30c483 # v1.17.0 breaks fmt 12, use master until next release
         OPTIONS
         "SPDLOG_FMT_EXTERNAL ON"
 )
@@ -97,7 +97,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         facebook/zstd
         VERSION
-        1.5.7
+        1.6.0
         SOURCE_SUBDIR
         build/cmake
         OPTIONS
@@ -119,7 +119,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         wolfpld/tracy
         VERSION
-        0.14.1
+        0.15.0
         OPTIONS
         "TRACY_ENABLE ${RAWRBOX_BUILD_PROFILER}"
         "TRACY_ONLY_LOCALHOST ON"

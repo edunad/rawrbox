@@ -3,9 +3,9 @@ set(output_target RAWRBOX.RENDER)
 # --------------
 
 # Packages ----
-set(DXC_VERSION "v1.9.2609")
-set(DXC_RELEASE_DATE "2026_09_29")
-set(DXC_LINUX_ARCHIVE "linux_dxc_2026_09_28.x86_x64.tar.gz")
+set(DXC_VERSION "v1.10.2611")
+set(DXC_RELEASE_DATE "2026_11_26")
+set(DXC_LINUX_ARCHIVE "linux_dxc_2026_11_25.x86_x64.tar.gz")
 
 find_package(DXC REQUIRED)
 find_package(Vulkan REQUIRED)
@@ -126,7 +126,7 @@ if (ozz_ADDED)
 endif ()
 
 
-CPMAddPackage("gh:nemtrif/utfcpp@4.2.1")
+CPMAddPackage("gh:nemtrif/utfcpp@5.0.0")
 if (utfcpp_ADDED)
     set_lib_runtime_mt(utf8cpp)
 endif ()

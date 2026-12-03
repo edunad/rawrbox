@@ -14,8 +14,6 @@
 #include <unordered_map>
 #include <utility>
 
-LUAU_FASTFLAG(LuauSubtypingMissingPropertiesAsNil)
-
 namespace rawrbox {
 	// PROTECTED ---
 	struct LuaChecker::VFSFiles : Luau::FileResolver {
@@ -60,8 +58,6 @@ namespace rawrbox {
 	// -------------
 
 	LuaChecker::LuaChecker(const std::vector<std::filesystem::path>& definitions) : _files(std::make_unique<VFSFiles>()), _config(std::make_unique<FolderConfig>()) {
-		FFlag::LuauSubtypingMissingPropertiesAsNil.value = true;
-
 		Luau::FrontendOptions options = {};
 		options.runLintChecks = true;
 

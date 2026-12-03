@@ -22,6 +22,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -341,20 +342,20 @@ namespace rawrbox {
 		[[nodiscard]] virtual bool isValid(const fastgltf::Asset& scene, size_t index, fastgltf::AccessorType type) const;
 
 		template <typename T, std::size_t Extent>
-		fastgltf::span<T, fastgltf::dynamic_extent> subspan(fastgltf::span<T, Extent> span, size_t offset, size_t count = fastgltf::dynamic_extent) {
+		std::span<T, std::dynamic_extent> subspan(std::span<T, Extent> span, size_t offset, size_t count = std::dynamic_extent) {
 			if (offset >= span.size()) {
 				RAWRBOX_CRITICAL("Offset is out of range");
 			}
 
-			if (count != fastgltf::dynamic_extent && count > span.size() - offset) {
+			if (count != std::dynamic_extent && count > span.size() - offset) {
 				RAWRBOX_CRITICAL("Count is out of range");
 			}
 
-			if (count == fastgltf::dynamic_extent) {
+			if (count == std::dynamic_extent) {
 				count = span.size() - offset;
 			}
 
-			return fastgltf::span<T>{span.data() + offset, count};
+			return std::span<T>{span.data() + offset, count};
 		}
 		// ------
 	public:

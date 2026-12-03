@@ -8,7 +8,7 @@ CPMAddPackage(
         NAME
         libcpr
         GIT_TAG
-        1.14.2
+        1.15.1
         GITHUB_REPOSITORY
         libcpr/cpr
         OPTIONS
