@@ -77,6 +77,37 @@ TEST_CASE("Hooks should behave as expected", "[rawrbox::Hooks]") {
 		REQUIRE(rawrbox::readHooksGlobal(a, "GOT_SELF") == 14.0);
 	}
 
+	SECTION("rawrbox::Hooks::call stops on return") {
+		rawrbox::runHooksLua(a, "hooks.add('ask', 'a', function(n) ASKED_A = n; return nil end)");
+		rawrbox::runHooksLua(b, "hooks.add('ask', 'b', function(n) return {n = n * 2} end); hooks.add('ask', 'c', function() SKIPPED = 1 end)");
+
+		const std::optional<luabridge::LuaRef> answer = rawrbox::Hooks::call("ask", 3);
+		REQUIRE(answer.has_value());
+		REQUIRE(answer.value()["n"].cast<int>().value() == 6);
+		REQUIRE(rawrbox::readHooksGlobal(a, "ASKED_A") == 3.0);
+		REQUIRE(rawrbox::readHooksGlobal(b, "SKIPPED") == 0.0);
+
+		rawrbox::runHooksLua(a, "local got = hooks.call('ask', 4); OK = (got.n == 8) and 1 or 0");
+		REQUIRE(rawrbox::readHooksGlobal(a, "OK") == 1.0);
+
+		rawrbox::runHooksLua(b, "OWN = hooks.call('ask', 5).n");
+		REQUIRE(rawrbox::readHooksGlobal(b, "OWN") == 10.0);
+
+		REQUIRE_FALSE(rawrbox::Hooks::call("ping", 1).has_value());
+	}
+
+	SECTION("rawrbox::Hooks::removeUntil") {
+		const uint64_t point = rawrbox::Hooks::getBreakPoint();
+		rawrbox::runHooksLua(a, "hooks.add('late', 'a', function() end); hooks.add('ping', 'a', function(v) SEEN = SEEN + v end)");
+
+		rawrbox::Hooks::removeUntil(point);
+
+		REQUIRE_FALSE(rawrbox::Hooks::exists("late", "a"));
+
+		REQUIRE(rawrbox::Hooks::exists("ping", "a"));
+		REQUIRE(rawrbox::Hooks::exists("ping", "b"));
+	}
+
 	SECTION("rawrbox::Hooks::add") {
 		rawrbox::runHooksLua(a, "hooks.add('ping', 'a', function(v) SEEN = SEEN + 100 end)");
 		rawrbox::Hooks::call("ping", 1);

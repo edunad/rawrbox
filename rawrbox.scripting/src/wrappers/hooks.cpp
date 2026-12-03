@@ -6,6 +6,7 @@
 namespace rawrbox {
 	// PRIVATE -----
 	std::unordered_map<std::string, rawrbox::Hooks::HookList, rawrbox::Hooks::StringHash, std::equal_to<>> Hooks::_hooks = {};
+	uint64_t Hooks::_breakPoint = 0;
 	// -------------
 
 	// LOGGER ------
@@ -43,8 +44,30 @@ namespace rawrbox {
 				break;
 			}
 
-			if (copied && lua_pcall(target, args, 0, 0) != LUA_OK) Hooks::_logger->error("Hook '{}' handler '{}' failed\n  └── {}", id, hook.name, rawrbox::LuaUtils::getError(target));
+			if (!copied) {
+				lua_settop(target, top);
+				continue;
+			}
+
+			if (lua_pcall(target, args, 1, 0) != LUA_OK) {
+				Hooks::_logger->error("Hook '{}' handler '{}' failed\n  └── {}", id, hook.name, rawrbox::LuaUtils::getError(target));
+				lua_settop(target, top);
+				continue;
+			}
+
+			if (lua_isnil(target, -1)) {
+				lua_settop(target, top);
+				continue;
+			}
+
+			if (target == L) return 1;
+
+			const auto result = rawrbox::LuaUtils::copy(target, -1, L);
+
 			lua_settop(target, top);
+			if (result) return 1;
+
+			Hooks::_logger->error("Hook '{}' handler '{}' break failed\n  └── {}", id, hook.name, result.error());
 		}
 
 		return 0;
@@ -62,7 +85,7 @@ namespace rawrbox {
 		if (hook != arr.end() && hook->name == name) {
 			hook->func = handler;
 		} else {
-			arr.emplace(hook, name, handler);
+			arr.emplace(hook, name, handler, ++Hooks::_breakPoint);
 		}
 
 		list = std::make_shared<const std::vector<rawrbox::Hook>>(std::move(arr));
@@ -100,17 +123,31 @@ namespace rawrbox {
 			return;
 		}
 
-		const auto owned = [L](const rawrbox::Hook& elem) { return lua_mainthread(elem.func.state()) == lua_mainthread(L); };
+		Hooks::removeIf([L](const rawrbox::Hook& elem) {
+			return lua_mainthread(elem.func.state()) == lua_mainthread(L);
+		});
+	}
+
+	uint64_t Hooks::getBreakPoint() {
+		return Hooks::_breakPoint;
+	}
+
+	void Hooks::removeUntil(uint64_t breakPoint) {
+		Hooks::removeIf([breakPoint](const rawrbox::Hook& elem) { return elem.breakPoint > breakPoint; });
+	}
+
+	void Hooks::removeIf(const std::function<bool(const rawrbox::Hook&)>& drop) {
 		for (auto it = Hooks::_hooks.begin(); it != Hooks::_hooks.end();) {
 			const auto& list = *it->second;
-			const auto& first = std::ranges::find_if(list, owned);
+			const auto& first = std::ranges::find_if(list, drop);
+
 			if (first == list.end()) {
 				it = std::next(it);
 				continue;
 			}
 
 			std::vector<rawrbox::Hook> arr(list.begin(), first); // Copy
-			std::ranges::copy_if(std::next(first), list.end(), std::back_inserter(arr), std::not_fn(owned));
+			std::ranges::copy_if(std::next(first), list.end(), std::back_inserter(arr), std::not_fn(drop));
 
 			if (arr.empty()) {
 				it = Hooks::_hooks.erase(it);
