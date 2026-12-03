@@ -54,6 +54,7 @@ option(RAWRBOX_BUILD_RAWRBOX_STEAMWORKS "Build steamworks support" OFF)
 option(RAWRBOX_BUILD_RAWRBOX_IMGUI "Build imgui support" OFF)
 option(RAWRBOX_BUILD_RAWRBOX_IMGUI_IMPLOT "Include ImPlot on imgui" OFF)
 option(RAWRBOX_BUILD_RAWRBOX_IMGUI_RICHMD "Include imgui_rich_md (markdown) on imgui" OFF)
+option(RAWRBOX_IMGUI_TEST_ENGINE "Define IMGUI_ENABLE_TEST_ENGINE on imgui, the app implements the ImGuiTestEngineHook functions" OFF)
 
 option(RAWRBOX_BUILD_MSVC_MULTITHREADED_RUNTIME "Build with msvc multithreading" OFF)
 option(RAWRBOX_BUILD_QHULL "Include QHull on utils" OFF)

@@ -1,0 +1,170 @@
+--[[
+	IMPLOT ENUMS
+]]
+_G.IMPLOT = {
+	AXIS = {
+		X1 = 0,
+		X2 = 1,
+		X3 = 2,
+		Y1 = 3,
+		Y2 = 4,
+		Y3 = 5
+	},
+	FLAGS = {
+		NONE = 0,
+		NO_TITLE = bit32.lshift(1, 0),
+		NO_LEGEND = bit32.lshift(1, 1),
+		NO_MOUSE_TEXT = bit32.lshift(1, 2),
+		NO_INPUTS = bit32.lshift(1, 3),
+		NO_MENUS = bit32.lshift(1, 4),
+		NO_BOX_SELECT = bit32.lshift(1, 5),
+		NO_FRAME = bit32.lshift(1, 6),
+		EQUAL = bit32.lshift(1, 7),
+		CROSSHAIRS = bit32.lshift(1, 8)
+	},
+	AXIS_FLAGS = {
+		NONE = 0,
+		NO_LABEL = bit32.lshift(1, 0),
+		NO_GRID_LINES = bit32.lshift(1, 1),
+		NO_TICK_MARKS = bit32.lshift(1, 2),
+		NO_TICK_LABELS = bit32.lshift(1, 3),
+		NO_INITIAL_FIT = bit32.lshift(1, 4),
+		NO_MENUS = bit32.lshift(1, 5),
+		NO_SIDE_SWITCH = bit32.lshift(1, 6),
+		NO_HIGHLIGHT = bit32.lshift(1, 7),
+		OPPOSITE = bit32.lshift(1, 8),
+		FOREGROUND = bit32.lshift(1, 9),
+		INVERT = bit32.lshift(1, 10),
+		AUTO_FIT = bit32.lshift(1, 11),
+		RANGE_FIT = bit32.lshift(1, 12),
+		PAN_STRETCH = bit32.lshift(1, 13),
+		LOCK_MIN = bit32.lshift(1, 14),
+		LOCK_MAX = bit32.lshift(1, 15),
+		TICK_LABELS_INSIDE = bit32.lshift(1, 16)
+	},
+	LEGEND_FLAGS = {
+		NONE = 0,
+		NO_BUTTONS = bit32.lshift(1, 0),
+		NO_HIGHLIGHT_ITEM = bit32.lshift(1, 1),
+		NO_HIGHLIGHT_AXIS = bit32.lshift(1, 2),
+		NO_MENUS = bit32.lshift(1, 3),
+		OUTSIDE = bit32.lshift(1, 4),
+		HORIZONTAL = bit32.lshift(1, 5),
+		SORT = bit32.lshift(1, 6),
+		REVERSE = bit32.lshift(1, 7)
+	},
+	ITEM_FLAGS = {
+		NONE = 0,
+		NO_LEGEND = bit32.lshift(1, 0),
+		NO_FIT = bit32.lshift(1, 1)
+	},
+	LINE_FLAGS = {
+		NONE = 0,
+		SEGMENTS = bit32.lshift(1, 10),
+		LOOP = bit32.lshift(1, 11),
+		SKIP_NA_N = bit32.lshift(1, 12),
+		NO_CLIP = bit32.lshift(1, 13),
+		SHADED = bit32.lshift(1, 14)
+	},
+	SCATTER_FLAGS = {
+		NONE = 0,
+		NO_CLIP = bit32.lshift(1, 10)
+	},
+	STAIRS_FLAGS = {
+		NONE = 0,
+		PRE_STEP = bit32.lshift(1, 10),
+		SHADED = bit32.lshift(1, 11)
+	},
+	SHADED_FLAGS = {
+		NONE = 0
+	},
+	BARS_FLAGS = {
+		NONE = 0,
+		HORIZONTAL = bit32.lshift(1, 10)
+	},
+	INF_LINES_FLAGS = {
+		NONE = 0,
+		HORIZONTAL = bit32.lshift(1, 10)
+	},
+	TEXT_FLAGS = {
+		NONE = 0,
+		VERTICAL = bit32.lshift(1, 10)
+	},
+	COND = {
+	},
+	COL = {
+		FRAME_BG = 0,
+		PLOT_BG = 1,
+		PLOT_BORDER = 2,
+		LEGEND_BG = 3,
+		LEGEND_BORDER = 4,
+		LEGEND_TEXT = 5,
+		TITLE_TEXT = 6,
+		INLAY_TEXT = 7,
+		AXIS_TEXT = 8,
+		AXIS_GRID = 9,
+		AXIS_TICK = 10,
+		AXIS_BG = 11,
+		AXIS_BG_HOVERED = 12,
+		AXIS_BG_ACTIVE = 13,
+		SELECTION = 14,
+		CROSSHAIRS = 15
+	},
+	STYLE_VAR = {
+		PLOT_DEFAULT_SIZE = 0,
+		PLOT_MIN_SIZE = 1,
+		PLOT_BORDER_SIZE = 2,
+		MINOR_ALPHA = 3,
+		MAJOR_TICK_LEN = 4,
+		MINOR_TICK_LEN = 5,
+		MAJOR_TICK_SIZE = 6,
+		MINOR_TICK_SIZE = 7,
+		MAJOR_GRID_SIZE = 8,
+		MINOR_GRID_SIZE = 9,
+		PLOT_PADDING = 10,
+		LABEL_PADDING = 11,
+		LEGEND_PADDING = 12,
+		LEGEND_INNER_PADDING = 13,
+		LEGEND_SPACING = 14,
+		MOUSE_POS_PADDING = 15,
+		ANNOTATION_PADDING = 16,
+		FIT_PADDING = 17,
+		DIGITAL_PADDING = 18,
+		DIGITAL_SPACING = 19
+	},
+	MARKER = {
+		NONE = -2,
+		AUTO = -1,
+		CIRCLE = 0,
+		SQUARE = 1,
+		DIAMOND = 2,
+		UP = 3,
+		DOWN = 4,
+		LEFT = 5,
+		RIGHT = 6,
+		CROSS = 7,
+		PLUS = 8,
+		ASTERISK = 9,
+		VERTICAL = 10,
+		HORIZONTAL = 11
+	},
+	LOCATION = {
+		CENTER = 0,
+		NORTH = bit32.lshift(1, 0),
+		SOUTH = bit32.lshift(1, 1),
+		WEST = bit32.lshift(1, 2),
+		EAST = bit32.lshift(1, 3)
+	}
+}
+
+IMPLOT.FLAGS.CANVAS_ONLY = bit32.bor(IMPLOT.FLAGS.NO_TITLE, IMPLOT.FLAGS.NO_LEGEND, IMPLOT.FLAGS.NO_MENUS, IMPLOT.FLAGS.NO_BOX_SELECT, IMPLOT.FLAGS.NO_MOUSE_TEXT)
+IMPLOT.AXIS_FLAGS.LOCK = bit32.bor(IMPLOT.AXIS_FLAGS.LOCK_MIN, IMPLOT.AXIS_FLAGS.LOCK_MAX)
+IMPLOT.AXIS_FLAGS.NO_DECORATIONS = bit32.bor(IMPLOT.AXIS_FLAGS.NO_LABEL, IMPLOT.AXIS_FLAGS.NO_GRID_LINES, IMPLOT.AXIS_FLAGS.NO_TICK_MARKS, IMPLOT.AXIS_FLAGS.NO_TICK_LABELS)
+IMPLOT.AXIS_FLAGS.AUX_DEFAULT = bit32.bor(IMPLOT.AXIS_FLAGS.NO_GRID_LINES, IMPLOT.AXIS_FLAGS.OPPOSITE)
+IMPLOT.COND.NONE = IMGUI.COND.NONE
+IMPLOT.COND.ALWAYS = IMGUI.COND.ALWAYS
+IMPLOT.COND.ONCE = IMGUI.COND.ONCE
+IMPLOT.LOCATION.NORTH_WEST = bit32.bor(IMPLOT.LOCATION.NORTH, IMPLOT.LOCATION.WEST)
+IMPLOT.LOCATION.NORTH_EAST = bit32.bor(IMPLOT.LOCATION.NORTH, IMPLOT.LOCATION.EAST)
+IMPLOT.LOCATION.SOUTH_WEST = bit32.bor(IMPLOT.LOCATION.SOUTH, IMPLOT.LOCATION.WEST)
+IMPLOT.LOCATION.SOUTH_EAST = bit32.bor(IMPLOT.LOCATION.SOUTH, IMPLOT.LOCATION.EAST)
