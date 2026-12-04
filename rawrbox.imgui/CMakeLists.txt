@@ -50,6 +50,10 @@ if (imgui_ADDED)
     )
 
     target_link_libraries(IMGUI PUBLIC glfw)
+    if (RAWRBOX_IMGUI_TEST_ENGINE)
+        target_compile_definitions(IMGUI PUBLIC IMGUI_ENABLE_TEST_ENGINE)
+    endif ()
+
     set_lib_runtime_mt(IMGUI)
 endif ()
 
@@ -106,13 +110,25 @@ endif ()
 
 # LIB ----
 file(GLOB_RECURSE RAWRBOX_IMGUI_IMPORTS "src/*.cpp" "include/*.hpp")
+if(RAWRBOX_BUILD_RAWRBOX_SCRIPTING)
+    list(APPEND RAWRBOX_EXTRA_LIBS RAWRBOX.SCRIPTING)
+    message(STATUS "Enabling RAWRBOX.IMGUI scripting plugin")
+else()
+    remove_folder("${RAWRBOX_IMGUI_IMPORTS}" "/scripting/")
+    set(RAWRBOX_IMGUI_IMPORTS "${CLEAN_SOURCES}")
+endif()
+
 add_library(${output_target} ${RAWRBOX_LIBRARY_TYPE} ${RAWRBOX_IMGUI_IMPORTS})
 target_compile_definitions(${output_target} PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
 target_compile_definitions(${output_target} PUBLIC RAWRBOX_IMGUI)
 target_include_directories(${output_target} PUBLIC "include")
 target_compile_features(${output_target} PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
 
-target_link_libraries(${output_target} PUBLIC RAWRBOX.RENDER IMGUI)
+target_link_libraries(${output_target} PUBLIC RAWRBOX.RENDER IMGUI ${RAWRBOX_EXTRA_LIBS})
+
+if(RAWRBOX_BUILD_RAWRBOX_SCRIPTING)
+    add_resources(FOLDER lua)
+endif()
 
 if (RAWRBOX_BUILD_RAWRBOX_IMGUI_IMPLOT)
     target_compile_definitions(${output_target} PUBLIC RAWRBOX_IMGUI_IMPLOT)
@@ -128,5 +144,10 @@ set_lib_runtime_mt(${output_target})
 # --------------
 
 # TEST ----
-#include(../cmake/catch2.cmake)
+include(../cmake/catch2.cmake)
+
+if(RAWRBOX_BUILD_TESTING AND RAWRBOX_BUILD_RAWRBOX_SCRIPTING)
+    add_custom_target(${output_target}-TESTS-LUA COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_LIST_DIR}/lua" "${CMAKE_CURRENT_BINARY_DIR}/lua")
+    add_dependencies(${output_target}-TESTS ${output_target}-TESTS-LUA)
+endif()
 # --------------

@@ -65,6 +65,7 @@ jobs:
           ctest --test-dir ./rawrbox.render --output-on-failure
           ctest --test-dir ./rawrbox.engine --output-on-failure
           ctest --test-dir ./rawrbox.resources --output-on-failure
+          ctest --test-dir ./rawrbox.imgui --output-on-failure
           ctest --test-dir ./rawrbox.scripting --output-on-failure
           ctest --test-dir ./rawrbox.network --output-on-failure
           ctest --test-dir ./rawrbox.tools --output-on-failure
