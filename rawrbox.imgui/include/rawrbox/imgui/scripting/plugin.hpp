@@ -1,8 +1,8 @@
 #pragma once
 
-#include <rawrbox/imgui/scripting/global/imgui.hpp>
-#include <rawrbox/imgui/scripting/global/implot.hpp>
-#include <rawrbox/imgui/scripting/global/richmd.hpp>
+#include <rawrbox/imgui/scripting/wrappers/imgui.hpp>
+#include <rawrbox/imgui/scripting/wrappers/implot.hpp>
+#include <rawrbox/imgui/scripting/wrappers/richmd.hpp>
 #include <rawrbox/scripting/plugin.hpp>
 
 #include <stdexcept>
@@ -13,12 +13,12 @@ namespace rawrbox {
 		void registerGlobal(lua_State* L) override {
 			if (L == nullptr) throw std::runtime_error("Tried to register plugin on invalid mod!");
 
-			rawrbox::IMGUIGlobal::registerLua(L);
+			rawrbox::IMGUIWrapper::registerLua(L);
 #ifdef RAWRBOX_IMGUI_IMPLOT
-			rawrbox::IMPLOTGlobal::registerLua(L);
+			rawrbox::IMPLOTWrapper::registerLua(L);
 #endif
 #ifdef RAWRBOX_IMGUI_RICHMD
-			rawrbox::RICHMDGlobal::registerLua(L);
+			rawrbox::RICHMDWrapper::registerLua(L);
 #endif
 		}
 

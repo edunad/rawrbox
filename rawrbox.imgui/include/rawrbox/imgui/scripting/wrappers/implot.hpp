@@ -11,7 +11,7 @@
 	#include <vector>
 
 namespace rawrbox {
-	class IMPLOTGlobal {
+	class IMPLOTWrapper {
 	public:
 		// PLOTS ----
 		static bool beginPlot(const std::string& title, std::optional<rawrbox::Vector2f> size, std::optional<int> flags);

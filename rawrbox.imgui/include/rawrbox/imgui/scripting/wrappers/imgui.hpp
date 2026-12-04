@@ -12,7 +12,7 @@
 #include <tuple>
 
 namespace rawrbox {
-	class IMGUIGlobal {
+	class IMGUIWrapper {
 	protected:
 		static int resizeText(ImGuiInputTextCallbackData* data);
 

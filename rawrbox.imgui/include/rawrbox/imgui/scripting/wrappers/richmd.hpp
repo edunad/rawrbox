@@ -5,7 +5,7 @@
 	#include <string>
 
 namespace rawrbox {
-	class RICHMDGlobal {
+	class RICHMDWrapper {
 	public:
 		// RENDER ----
 		static void render(const std::string& text);
