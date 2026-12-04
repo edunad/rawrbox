@@ -42,7 +42,8 @@
 // ----------------
 
 // OCCLUSION ------
-#define RB_RENDER_OCCLUSION_THREADS 8U
+#define RB_RENDER_OCCLUSION_THREADS    8U
+#define RB_RENDER_MAX_OCCLUSION_MESHES 32768U
 // ----------------
 
 #define RB_RENDER_MAX_THREADS  16U

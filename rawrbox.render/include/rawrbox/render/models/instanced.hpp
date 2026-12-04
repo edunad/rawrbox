@@ -26,6 +26,10 @@ namespace rawrbox {
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _directIndices;
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _shadowIndices;
 
+		Diligent::RefCntAutoPtr<Diligent::IBuffer> _visibleBuffer;
+		Diligent::RefCntAutoPtr<Diligent::IBuffer> _visibility;
+		Diligent::RefCntAutoPtr<Diligent::IBuffer> _argsBuffer;
+
 		Diligent::RefCntAutoPtr<Diligent::IShaderResourceBinding> _instanceBind;
 		uint32_t _instanceBindVersion = 0;
 
@@ -34,7 +38,9 @@ namespace rawrbox {
 		rawrbox::DirtyRanges _dirtyInstances = {};
 
 		uint32_t _capacity = 0;
+		uint32_t _cullTotal = 0;
 		uint32_t _gpuCullMin = RB_RENDER_GPU_CULL_MIN_INSTANCES;
+		bool _resetVIS = true;
 		uint64_t _maxInstances = MAX_INSTANCES;
 
 		void updateBuffers() override {
@@ -57,7 +63,7 @@ namespace rawrbox {
 			this->_instances.reserve(capacity);
 
 			this->_dataBuffer->Resize(rawrbox::RENDERER->device(), context, sizeof(rawrbox::Instance) * static_cast<uint64_t>(capacity), true);
-			this->createCullBuffers(capacity, 2U);
+			this->createCullBuffers(capacity);
 		}
 
 		virtual void createInstanceBind() {
@@ -85,15 +91,49 @@ namespace rawrbox {
 		}
 
 		// CULLING ---
-		void createCullBuffers(const uint32_t items, const uint32_t draws) override {
-			rawrbox::ModelBase<M>::createCullBuffers(items, draws);
+		virtual void createCullBuffers(const uint32_t items) {
 			auto* device = rawrbox::RENDERER->device();
+			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
+			RAWRBOX_DESTROY(this->_visibleBuffer);
+			RAWRBOX_DESTROY(this->_visibility);
+			RAWRBOX_DESTROY(this->_argsBuffer);
 			RAWRBOX_DESTROY(this->_directIndices);
 			RAWRBOX_DESTROY(this->_shadowIndices);
 
+			const uint32_t capacity = std::max(items, 1U);
+
+			Diligent::BufferDesc visibleDesc;
+			visibleDesc.Name = "RawrBox::Buffer::Cull::Visible";
+			visibleDesc.Usage = Diligent::USAGE_DEFAULT;
+			visibleDesc.Mode = Diligent::BUFFER_MODE_STRUCTURED;
+			visibleDesc.BindFlags = Diligent::BIND_VERTEX_BUFFER | Diligent::BIND_UNORDERED_ACCESS;
+			visibleDesc.ElementByteStride = sizeof(uint32_t);
+			visibleDesc.Size = static_cast<uint64_t>(capacity) * rawrbox::Occlusion::RECORDS * sizeof(uint32_t);
+
+			Diligent::BufferDesc visibilityDesc;
+			visibilityDesc.Name = "RawrBox::Buffer::Cull::Visibility";
+			visibilityDesc.Usage = Diligent::USAGE_DEFAULT;
+			visibilityDesc.Mode = Diligent::BUFFER_MODE_STRUCTURED;
+			visibilityDesc.BindFlags = Diligent::BIND_UNORDERED_ACCESS;
+			visibilityDesc.ElementByteStride = sizeof(uint32_t);
+			visibilityDesc.Size = static_cast<uint64_t>(capacity) * sizeof(uint32_t);
+
+			Diligent::BufferDesc argsDesc;
+			argsDesc.Name = "RawrBox::Buffer::Cull::Args";
+			argsDesc.Usage = Diligent::USAGE_DEFAULT;
+			argsDesc.Mode = Diligent::BUFFER_MODE_RAW;
+			argsDesc.BindFlags = Diligent::BIND_UNORDERED_ACCESS | Diligent::BIND_INDIRECT_DRAW_ARGS;
+			argsDesc.ElementByteStride = sizeof(uint32_t);
+			argsDesc.Size = rawrbox::Occlusion::RECORDS * rawrbox::Occlusion::DRAW_ARGS * sizeof(uint32_t);
+
+			device->CreateBuffer(visibleDesc, nullptr, &this->_visibleBuffer);
+			device->CreateBuffer(visibilityDesc, nullptr, &this->_visibility);
+			device->CreateBuffer(argsDesc, nullptr, &this->_argsBuffer);
+			if (this->_visibleBuffer == nullptr || this->_visibility == nullptr || this->_argsBuffer == nullptr) RAWRBOX_CRITICAL("Failed to create culling buffers");
+
 			// DIRECT INDICES ---
-			std::vector<uint32_t> indices(std::max(items, 1U));
+			std::vector<uint32_t> indices(capacity);
 			std::iota(indices.begin(), indices.end(), 0U);
 
 			Diligent::BufferDesc indicesDesc;
@@ -121,28 +161,37 @@ namespace rawrbox {
 			// -----------
 
 			this->_capacity = items;
+			this->_cullTotal = 0;
+			this->_resetVIS = true;
 		}
 
-		virtual void cullInstances(rawrbox::CullPass mode) {
-			for (uint32_t draw = 0; draw < 2; draw++) {
-				const size_t record = static_cast<size_t>(draw) * this->DRAW_ARGS;
+		[[nodiscard]] virtual rawrbox::OcclusionInstances getCullBatch() {
+			const uint32_t total = static_cast<uint32_t>(this->_instances.size());
+			const bool reset = this->_resetVIS || total < this->_cullTotal;
 
-				this->_cullArgs[record] = this->_mesh->totalIndex;
-				this->_cullArgs[record + 2] = this->_mesh->baseIndex;
-				this->_cullArgs[record + 3] = this->_mesh->baseVertex;
-			}
+			return {
+			    .instances = this->_dataBuffer->GetBuffer(),
+			    .visibility = this->_visibility,
+			    .visible = this->_visibleBuffer,
+			    .args = this->_argsBuffer,
 
-			this->cullObjects(this->_dataBuffer->GetBuffer(), static_cast<uint32_t>(this->_instances.size()), this->getCachedVertexBounds(), mode);
+			    .matrix = this->getMatrix(),
+			    .bounds = this->getCachedVertexBounds(),
+			    .draw = this->getCullDraw(*this->_mesh),
+
+			    .total = total,
+			    .capacity = this->_capacity,
+			    .previous = reset ? 0U : this->_cullTotal};
 		}
 
-		virtual void drawInstances(bool indirect, uint64_t argsOffset) {
+		virtual void drawInstances(bool indirect, uint32_t record) {
 			auto* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
 			this->bindBuffers();
 
 			if (indirect) { // For billboards / transparents
-				constexpr uint64_t offset = 0;
+				const uint64_t offset = static_cast<uint64_t>(record) * this->_capacity * sizeof(uint32_t);
 				Diligent::IBuffer* visible = this->_visibleBuffer;
 
 				context->SetVertexBuffers(1, 1, &visible, &offset, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION, Diligent::SET_VERTEX_BUFFERS_FLAG_NONE);
@@ -166,7 +215,7 @@ namespace rawrbox {
 				Diligent::DrawIndexedIndirectAttribs attribs;
 
 				attribs.pAttribsBuffer = this->_argsBuffer;
-				attribs.DrawArgsOffset = argsOffset;
+				attribs.DrawArgsOffset = static_cast<uint64_t>(record) * rawrbox::Occlusion::DRAW_ARGS * sizeof(uint32_t);
 				attribs.IndexType = Diligent::VT_UINT32;
 				attribs.Flags = flags;
 				attribs.AttribsBufferStateTransitionMode = Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
@@ -189,7 +238,6 @@ namespace rawrbox {
 
 	public:
 		explicit InstancedModel(size_t instanceSize = 0, uint64_t maxInstances = MAX_INSTANCES) : _maxInstances(std::clamp<uint64_t>(maxInstances, 1U, MAX_INSTANCES)) {
-			this->_cullCompact = true;
 			if (instanceSize != 0) this->_instances.reserve(std::min<uint64_t>(instanceSize, this->_maxInstances));
 		}
 
@@ -198,6 +246,9 @@ namespace rawrbox {
 		InstancedModel& operator=(const InstancedModel&) = delete;
 		InstancedModel& operator=(InstancedModel&&) = delete;
 		~InstancedModel() override {
+			RAWRBOX_DESTROY(this->_visibleBuffer);
+			RAWRBOX_DESTROY(this->_visibility);
+			RAWRBOX_DESTROY(this->_argsBuffer);
 			RAWRBOX_DESTROY(this->_directIndices);
 			RAWRBOX_DESTROY(this->_shadowIndices);
 			RAWRBOX_DESTROY(this->_instanceBind);
@@ -327,7 +378,7 @@ namespace rawrbox {
 			rawrbox::BarrierUtils::barrier({{this->_dataBuffer->GetBuffer(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
 			// ------------
 
-			this->createCullBuffers(capacity, 2U);
+			this->createCullBuffers(capacity);
 			this->createInstanceBind();
 			if (size != 0) this->updateInstances(); // Data was already added, then update the buffer
 		}
@@ -468,10 +519,20 @@ namespace rawrbox {
 				return;
 			}
 
-			this->cullInstances(recording ? rawrbox::CullPass::EARLY : rawrbox::CullPass::FRUSTUM);
-			this->drawInstances(true, 0);
+			const rawrbox::OcclusionInstances batch = this->getCullBatch();
+			if (!recording) {
+				occlusion->cull(batch);
+				this->drawInstances(true, rawrbox::Occlusion::FRAME_RECORD);
+				return;
+			}
 
-			if (recording) occlusion->queue(*this);
+			if (batch.previous != 0U) this->drawInstances(true, rawrbox::Occlusion::EARLY_RECORD);
+
+			occlusion->queue(batch);
+			occlusion->queue(*this);
+
+			this->_cullTotal = batch.total;
+			this->_resetVIS = false;
 			// -----------
 		}
 
@@ -482,8 +543,7 @@ namespace rawrbox {
 				return;
 			}
 
-			this->cullInstances(rawrbox::CullPass::LATE);
-			this->drawInstances(true, this->DRAW_ARGS * sizeof(uint32_t));
+			this->drawInstances(true, rawrbox::Occlusion::FRAME_RECORD);
 		}
 	};
 } // namespace rawrbox

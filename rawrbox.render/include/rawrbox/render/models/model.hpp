@@ -40,11 +40,12 @@ namespace rawrbox {
 		inline static const std::vector<std::pair<uint32_t, rawrbox::BBOX>> NO_BONES = {};
 
 		// OCCLUSION ---
-		Diligent::RefCntAutoPtr<Diligent::IBuffer> _cullMeshes;
-		std::vector<rawrbox::Instance> _cullData = {};
-
 		std::vector<rawrbox::BBOX> _frameBounds = {};
 		std::vector<uint8_t> _inFrustum = {};
+		std::vector<rawrbox::Vector4u> _cullDraws = {};
+
+		uint32_t _cullSlot = rawrbox::Occlusion::NO_SLOT;
+		uint32_t _cullSlots = 0;
 		// -----
 
 		uint64_t _animationFrame = std::numeric_limits<uint64_t>::max();
@@ -240,9 +241,9 @@ namespace rawrbox {
 
 			this->_inFrustum.clear();
 			this->_frameBounds.clear();
-			this->_cullData.clear();
+			this->_cullDraws.clear();
 
-			RAWRBOX_DESTROY(this->_cullMeshes);
+			if (this->_cullSlots != 0) rawrbox::Occlusion::freeSlots(this->_cullSlot, this->_cullSlots);
 		}
 
 		virtual void flattenMeshes(bool merge = true, bool sort = true) {
@@ -364,8 +365,7 @@ namespace rawrbox {
 			this->flattenMeshes();
 			rawrbox::ModelBase<M>::updateBuffers();
 
-			const auto meshes = static_cast<uint32_t>(this->_meshes.size());
-			this->createCullBuffers(meshes, meshes * 2U);
+			this->createCullSlots();
 		}
 
 		// ANIMATIONS ----
@@ -661,8 +661,7 @@ namespace rawrbox {
 			this->flattenMeshes(); // Merge and optimize meshes for drawing
 			ModelBase<M>::upload(type);
 
-			const auto meshes = static_cast<uint32_t>(this->_meshes.size());
-			this->createCullBuffers(meshes, meshes * 2U);
+			this->createCullSlots();
 		}
 
 		// SHADOWS ---
@@ -723,84 +722,62 @@ namespace rawrbox {
 			return this->_cullBounds.has_value() ? this->_cullBounds.value() : this->_meshBounds[index];
 		}
 
-		// CULL  ---
-		void createCullBuffers(const uint32_t items, const uint32_t draws) override {
-			rawrbox::ModelBase<M>::createCullBuffers(items, draws);
-			RAWRBOX_DESTROY(this->_cullMeshes);
-
-			this->_cullData.assign(items, {});
-			this->_frameBounds.assign(items, {});
-			this->_inFrustum.assign(items, 1U);
-
-			for (uint32_t i = 0; i < items; i++) {
-				auto& mesh = this->_meshes[i];
-				if (mesh == nullptr) continue;
-
-				for (uint32_t pass = 0; pass < 2; pass++) {
-					const size_t record = (static_cast<size_t>(pass) * items + i) * this->DRAW_ARGS;
-
-					this->_cullArgs[record] = mesh->totalIndex;
-					this->_cullArgs[record + 2] = mesh->baseIndex;
-					this->_cullArgs[record + 3] = mesh->baseVertex;
-				}
-			}
-
-			Diligent::BufferDesc itemsDesc;
-			itemsDesc.Name = "RawrBox::Buffer::Cull::Meshes";
-			itemsDesc.Usage = Diligent::USAGE_DEFAULT;
-			itemsDesc.Mode = Diligent::BUFFER_MODE_STRUCTURED;
-			itemsDesc.BindFlags = Diligent::BIND_SHADER_RESOURCE;
-			itemsDesc.ElementByteStride = sizeof(rawrbox::Instance);
-			itemsDesc.Size = static_cast<uint64_t>(std::max(items, 1U)) * sizeof(rawrbox::Instance); // Needs at least 1
-
-			rawrbox::RENDERER->device()->CreateBuffer(itemsDesc, nullptr, &this->_cullMeshes);
-			if (this->_cullMeshes == nullptr) RAWRBOX_CRITICAL("Failed to create culling items buffer");
-
-			rawrbox::RENDERER->context()->UpdateBuffer(this->_argsBuffer, 0, this->_cullArgs.size() * sizeof(uint32_t), this->_cullArgs.data(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+		[[nodiscard]] virtual bool isOccludable(size_t index) const {
+			return index < this->_cullSlots && this->isCullable(index) && !this->_meshes[index]->isTransparent() && !this->_frameBounds[index].isInfinite();
 		}
 
-		virtual void cullMeshes(rawrbox::CullPass mode) {
-			const auto total = static_cast<uint32_t>(this->_cullData.size());
-			if (total == 0) return;
+		// CULL  ---
+		virtual void createCullSlots() {
+			const uint32_t meshes = static_cast<uint32_t>(this->_meshes.size());
 
-			// CPU FRUSTUM CULL ----
-			if (mode != rawrbox::CullPass::LATE) {
-				for (uint32_t i = 0; i < total; i++) {
-					auto* mesh = i < this->_meshes.size() ? this->_meshes[i].get() : nullptr;
+			this->_frameBounds.assign(meshes, {});
+			this->_inFrustum.assign(meshes, 1U);
+			this->_cullDraws.assign(meshes, {});
+			if (meshes == this->_cullSlots) return;
 
-					auto& item = this->_cullData[i];
-					item = {};
-					item.data.w = 1U;
+			if (this->_cullSlots != 0) rawrbox::Occlusion::freeSlots(this->_cullSlot, this->_cullSlots);
+			this->_cullSlot = rawrbox::Occlusion::allocateSlots(meshes);
+			this->_cullSlots = this->_cullSlot == rawrbox::Occlusion::NO_SLOT ? 0U : meshes;
 
-					if (mesh == nullptr || mesh->empty() || !this->isCullable(i)) continue;
+			if (this->_cullSlots == 0 && meshes != 0) this->_logger->warn("Out of occlusion slots, {} meshes will only be frustum culled", fmt::styled(meshes, fmt::fg(fmt::color::cyan)));
+		}
 
-					const auto& bounds = this->_frameBounds[i];
-					if (bounds.isInfinite() || this->_inFrustum[i] == 0U || mesh->isTransparent()) continue;
+		virtual void cullMeshes() {
+			rawrbox::Occlusion* occlusion = rawrbox::RENDERER->occlusion();
+			const size_t total = std::min(this->_meshes.size(), this->_inFrustum.size());
 
-					item.setMatrix(mesh->getMatrix() * rawrbox::Matrix4x4::mtxSRT(bounds.size * 0.5F, {0.F, 0.F, 0.F, 1.F}, (bounds.min + bounds.max) * 0.5F));
-					item.data.w = 0U;
-				}
+			for (size_t i = 0; i < total; i++) {
+				auto& mesh = this->_meshes[i];
+				if (mesh == nullptr || mesh->empty() || this->_inFrustum[i] == 0U || !this->isOccludable(i)) continue;
 
-				rawrbox::RENDERER->context()->UpdateBuffer(this->_cullMeshes, 0, static_cast<uint64_t>(total) * sizeof(rawrbox::Instance), this->_cullData.data(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+				const rawrbox::BBOX& bounds = this->_frameBounds[i];
+				const rawrbox::Vector4u draw = this->getCullDraw(*mesh);
+
+				rawrbox::OcclusionMesh item = {};
+				item.bounds.setMatrix(this->getMatrix() * mesh->getMatrix() * rawrbox::Matrix4x4::mtxSRT(bounds.size * 0.5F, {0.F, 0.F, 0.F, 1.F}, (bounds.min + bounds.max) * 0.5F));
+				item.bounds.data = {this->_cullSlot + static_cast<uint32_t>(i), this->_cullDraws[i] == draw ? 0U : 1U, 0U, 0U};
+				item.draw = draw;
+
+				occlusion->queue(item);
+				this->_cullDraws[i] = draw;
 			}
-			// ----------------
-
-			this->cullObjects(this->_cullMeshes, total, {{-1.F, -1.F, -1.F}, {1.F, 1.F, 1.F}, {2.F, 2.F, 2.F}}, mode);
 		}
 		// -----------
 
 		// DRAW (NO TRANSPARENT) ---
 		virtual void drawMeshes(rawrbox::CullPass pass) {
-			const auto total = this->_cullData.size();
+			const size_t total = std::min(this->_meshes.size(), this->_inFrustum.size());
 
-			for (size_t i = 0; i < std::min(total, this->_meshes.size()); i++) {
+			for (size_t i = 0; i < total; i++) {
 				auto& mesh = this->_meshes[i];
 				if (mesh == nullptr || mesh->empty() || this->_inFrustum[i] == 0U) continue; // Bone, skip it.
 
-				const bool occluded = pass != rawrbox::CullPass::FRUSTUM && this->isCullable(i) && !mesh->isTransparent() && !this->_frameBounds[i].isInfinite();
+				const bool occluded = pass != rawrbox::CullPass::FRUSTUM && this->isOccludable(i);
 
 				if (pass == rawrbox::CullPass::EARLY && mesh->isTransparent()) continue;
 				if (pass == rawrbox::CullPass::LATE && !occluded && !mesh->isTransparent()) continue;
+
+				const bool indirect = occluded && (pass == rawrbox::CullPass::LATE || this->_cullDraws[i] == this->getCullDraw(*mesh));
 
 				const auto matrix = this->getMatrix() * mesh->getMatrix();
 
@@ -818,13 +795,15 @@ namespace rawrbox {
 				auto flags = Diligent::DRAW_FLAG_VERIFY_ALL;
 				if (!buffersUpdated) flags |= Diligent::DRAW_FLAG_DYNAMIC_RESOURCE_BUFFERS_INTACT;
 
-				if (occluded) {
+				if (indirect) {
+					const uint64_t record = (static_cast<uint64_t>(this->_cullSlot) + i) * rawrbox::Occlusion::RECORDS + (pass == rawrbox::CullPass::LATE ? rawrbox::Occlusion::FRAME_RECORD : rawrbox::Occlusion::EARLY_RECORD);
+
 					Diligent::DrawIndexedIndirectAttribs attribs;
-					attribs.pAttribsBuffer = this->_argsBuffer;
-					attribs.DrawArgsOffset = ((pass == rawrbox::CullPass::LATE ? total : 0U) + i) * this->DRAW_ARGS * sizeof(uint32_t);
+					attribs.pAttribsBuffer = rawrbox::RENDERER->occlusion()->getArgs();
+					attribs.DrawArgsOffset = record * rawrbox::Occlusion::DRAW_ARGS * sizeof(uint32_t);
 					attribs.IndexType = Diligent::VT_UINT32;
 					attribs.Flags = flags;
-					attribs.AttribsBufferStateTransitionMode = Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
+					attribs.AttribsBufferStateTransitionMode = Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY;
 
 					rawrbox::RENDERER->context()->DrawIndexedIndirect(attribs);
 					continue;
@@ -884,8 +863,8 @@ namespace rawrbox {
 				return;
 			}
 
-			this->cullMeshes(rawrbox::CullPass::EARLY);
 			this->drawMeshes(rawrbox::CullPass::EARLY);
+			this->cullMeshes();
 
 			occlusion->queue(*this);
 			// -----------
@@ -893,8 +872,6 @@ namespace rawrbox {
 
 		void drawLate() override {
 			ModelBase<M>::draw();
-
-			this->cullMeshes(rawrbox::CullPass::LATE);
 			this->drawMeshes(rawrbox::CullPass::LATE);
 		}
 	};
