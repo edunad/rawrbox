@@ -40,6 +40,7 @@ namespace rawrbox {
 		uint32_t _capacity = 0;
 		uint32_t _cullTotal = 0;
 		uint32_t _gpuCullMin = RB_RENDER_GPU_CULL_MIN_INSTANCES;
+		uint64_t _limit = MAX_INSTANCES;
 		bool _resetVIS = true;
 		uint64_t _maxInstances = MAX_INSTANCES;
 
@@ -66,8 +67,13 @@ namespace rawrbox {
 			this->createCullBuffers(capacity);
 		}
 
+		[[nodiscard]] Diligent::DynamicBuffer& getDataBuffer() const {
+			auto* source = this->_mesh->template getOwner<rawrbox::InstancedModel<M>>();
+			return source != nullptr && source != this ? *source->_dataBuffer : *this->_dataBuffer;
+		}
+
 		virtual void createInstanceBind() {
-			auto* buffer = this->_dataBuffer->GetBuffer();
+			auto* buffer = this->getDataBuffer().GetBuffer();
 			if (buffer == nullptr) RAWRBOX_CRITICAL("Instance buffer not initialized");
 
 			RAWRBOX_DESTROY(this->_instanceBind);
@@ -78,11 +84,11 @@ namespace rawrbox {
 			if (variable == nullptr) RAWRBOX_CRITICAL("Failed to find instance variable");
 
 			variable->Set(buffer->GetDefaultView(Diligent::BUFFER_VIEW_SHADER_RESOURCE));
-			this->_instanceBindVersion = this->_dataBuffer->GetVersion();
+			this->_instanceBindVersion = this->getDataBuffer().GetVersion();
 		}
 
 		virtual void bindInstances() {
-			if (this->_instanceBind == nullptr || this->_instanceBindVersion != this->_dataBuffer->GetVersion()) this->createInstanceBind();
+			if (this->_instanceBind == nullptr || this->_instanceBindVersion != this->getDataBuffer().GetVersion()) this->createInstanceBind();
 			rawrbox::RENDERER->context()->CommitShaderResources(this->_instanceBind, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 		}
 
@@ -170,7 +176,7 @@ namespace rawrbox {
 			const bool reset = this->_resetVIS || total < this->_cullTotal;
 
 			return {
-			    .instances = this->_dataBuffer->GetBuffer(),
+			    .instances = this->getDataBuffer().GetBuffer(),
 			    .visibility = this->_visibility,
 			    .visible = this->_visibleBuffer,
 			    .args = this->_argsBuffer,
@@ -229,7 +235,7 @@ namespace rawrbox {
 			DrawAttrs.FirstIndexLocation = this->_mesh->baseIndex;
 			DrawAttrs.BaseVertex = this->_mesh->baseVertex;
 			DrawAttrs.NumIndices = this->_mesh->totalIndex;
-			DrawAttrs.NumInstances = static_cast<uint32_t>(this->_instances.size());
+			DrawAttrs.NumInstances = static_cast<uint32_t>(std::min<uint64_t>(this->_instances.size(), this->_limit));
 			DrawAttrs.Flags = flags;
 
 			context->DrawIndexed(DrawAttrs);
@@ -260,6 +266,7 @@ namespace rawrbox {
 		virtual void setTemplate(rawrbox::Mesh<typename M::vertexBufferType> mesh) {
 			if (mesh.empty() && this->isUploaded() && !this->isDynamic()) RAWRBOX_CRITICAL("Invalid mesh! Missing vertices / indices!");
 			*this->_mesh = std::move(mesh);
+			this->_mesh->owner = this;
 
 			if (this->isUploaded() && this->isDynamic()) {
 				this->updateBuffers();
@@ -295,6 +302,17 @@ namespace rawrbox {
 
 		virtual std::vector<rawrbox::Instance>& instances() { return this->_instances; }
 		[[nodiscard]] virtual size_t count() const { return this->_instances.size(); }
+
+		virtual void shareInstances(rawrbox::InstancedModel<M>* source) {
+			if (source == this) RAWRBOX_CRITICAL("Cannot share own instance");
+
+			this->_mesh->owner = source == nullptr ? this : source;
+			this->_instanceBindVersion = 0;
+			RAWRBOX_DESTROY(this->_instanceBind);
+		}
+
+		virtual void setLimit(uint64_t limit) { this->_limit = limit; }
+		[[nodiscard]] virtual uint64_t getLimit() const { return this->_limit; }
 
 		virtual bool setInstances(std::vector<rawrbox::Instance>&& instances) {
 			if (instances.size() == this->_instances.size() && (instances.empty() || std::memcmp(instances.data(), this->_instances.data(), instances.size() * sizeof(rawrbox::Instance)) == 0)) return false;
@@ -412,7 +430,7 @@ namespace rawrbox {
 
 			this->_instanceBoundsDirty = true;
 
-			if (total == 0) return;
+			if (total == 0 || &this->getDataBuffer() != this->_dataBuffer.get()) return;
 			context->UpdateBuffer(this->_dataBuffer->GetBuffer(), sizeof(rawrbox::Instance) * start, sizeof(rawrbox::Instance) * total, &this->_instances[start], Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 		}
 
@@ -442,7 +460,7 @@ namespace rawrbox {
 			if (this->_instances.empty() || this->_mesh->empty() || !this->canCastShadows(*this->_mesh) || this->getCachedVertexBounds().isInfinite()) return false;
 
 			instances = {
-			    .instances = this->_dataBuffer->GetBuffer(),
+			    .instances = this->getDataBuffer().GetBuffer(),
 			    .indices = this->_shadowIndices,
 			    .matrix = this->getMatrix(),
 			    .bounds = this->getCachedVertexBounds(),
@@ -496,7 +514,7 @@ namespace rawrbox {
 			}
 			// -----------
 
-			if (this->_instances.empty() || this->_mesh->empty()) return;
+			if (this->_instances.empty() || this->_mesh->empty() || this->_limit == 0U) return;
 
 			// OCCLUSION ---
 			auto* occlusion = rawrbox::RENDERER->occlusion();

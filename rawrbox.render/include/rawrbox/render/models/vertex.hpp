@@ -19,7 +19,9 @@ namespace rawrbox {
 	using BoneWeights = std::array<uint16_t, RB_MAX_BONES_PER_VERTEX>; // UNORM16, 65535 = 1.0, see PackUtils::packBoneWeights
 	// ---------
 
-	struct VertexData {
+	struct VertexBase {}; // Without positions
+
+	struct VertexData : public rawrbox::VertexBase {
 		rawrbox::Vector3f position = {};
 		float slice = 0.F; // Texture array slice
 
@@ -97,6 +99,34 @@ namespace rawrbox {
 
 			if (instanced) {
 				v.emplace_back(4, 1, 1, Diligent::VT_UINT32, false, Diligent::INPUT_ELEMENT_FREQUENCY_PER_INSTANCE); // Instance index
+			}
+
+			return v;
+		}
+	};
+
+	// Supports light, without tangents ---
+	struct VertexUVNormData : public rawrbox::VertexUVData {
+		uint32_t normal = 0x00000000;
+
+		constexpr VertexUVNormData() = default;
+		VertexUVNormData(const rawrbox::Vector3f& _pos, const rawrbox::Vector2f& _uv = {}, const rawrbox::Vector3f& norm = {}) : rawrbox::VertexUVData(_pos, _uv), normal(rawrbox::PackUtils::packOCTNormal(norm.x, norm.y, norm.z)) {}
+		constexpr VertexUVNormData(const rawrbox::VertexNormData& other) : rawrbox::VertexUVData(other), normal(other.normal) {} // NOLINT(google-explicit-constructor, hicpp-explicit-conversions)
+
+		void setNormal(const rawrbox::Vector3f& norm) { this->normal = rawrbox::PackUtils::packOCTNormal(norm.x, norm.y, norm.z); }
+
+		static std::vector<Diligent::LayoutElement> vLayout(bool instanced = false) {
+			std::vector<Diligent::LayoutElement> v = {
+			    // Attribute 0 - Position (xyz) + Slice (w)
+			    Diligent::LayoutElement{0, 0, 4, Diligent::VT_FLOAT32, false, Diligent::LAYOUT_ELEMENT_AUTO_OFFSET, sizeof(VertexUVNormData)},
+			    // Attribute 1 - UV
+			    Diligent::LayoutElement{1, 0, 2, Diligent::VT_FLOAT32, false, Diligent::LAYOUT_ELEMENT_AUTO_OFFSET, sizeof(VertexUVNormData)},
+			    // Attribute 2 - Normal
+			    Diligent::LayoutElement{2, 0, 2, Diligent::VT_UINT16, true, Diligent::LAYOUT_ELEMENT_AUTO_OFFSET, sizeof(VertexUVNormData)},
+			};
+
+			if (instanced) {
+				v.emplace_back(4, 1, 1, Diligent::VT_UINT32, false, Diligent::INPUT_ELEMENT_FREQUENCY_PER_INSTANCE); // Instance index (same slot as VertexNormData)
 			}
 
 			return v;
@@ -181,6 +211,12 @@ namespace rawrbox {
 
 	template <typename T>
 	concept supportsNormals = requires(T t) { t.normal; };
+
+	template <typename T>
+	concept supportsTangents = requires(T t) { t.tangent; };
+
+	template <typename T>
+	concept supportsPositions = requires(T t) { t.position; };
 
 	template <typename T>
 	concept supportsUVs = requires(T t) { t.uv; };

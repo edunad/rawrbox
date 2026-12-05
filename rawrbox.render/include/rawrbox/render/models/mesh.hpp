@@ -81,7 +81,7 @@ namespace rawrbox {
 	};
 
 	template <typename T = rawrbox::VertexUVData>
-		requires(std::derived_from<T, rawrbox::VertexData>)
+		requires(std::derived_from<T, rawrbox::VertexBase>)
 	class Mesh {
 
 	protected:
@@ -311,8 +311,10 @@ namespace rawrbox {
 				for (size_t i = firstVertex; i < this->vertices.size(); ++i) {
 					auto& vertex = this->vertices[i];
 
-					vertex.position = transform.mulVec(vertex.position);
-					this->bbox.expand(vertex.position);
+					if constexpr (supportsPositions<T>) {
+						vertex.position = transform.mulVec(vertex.position);
+						this->bbox.expand(vertex.position);
+					}
 
 					if constexpr (supportsNormals<T>) {
 						if (vertex.normal != 0U) {
@@ -320,9 +322,11 @@ namespace rawrbox {
 							vertex.setNormal(normalTransform.mulDir({normal[0], normal[1], normal[2]}).normalized());
 						}
 
-						if (vertex.tangent != 0U) {
-							const auto tangent = rawrbox::PackUtils::fromOCTTangent(vertex.tangent);
-							vertex.setTangent(transform.mulDir({tangent[0], tangent[1], tangent[2]}).normalized(), mirrored ? -tangent[3] : tangent[3]);
+						if constexpr (supportsTangents<T>) {
+							if (vertex.tangent != 0U) {
+								const auto tangent = rawrbox::PackUtils::fromOCTTangent(vertex.tangent);
+								vertex.setTangent(transform.mulDir({tangent[0], tangent[1], tangent[2]}).normalized(), mirrored ? -tangent[3] : tangent[3]);
+							}
 						}
 					}
 				}

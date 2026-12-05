@@ -55,6 +55,7 @@ namespace rawrbox {
 
 		Diligent::TEXTURE_FORMAT renderTargetFormat = Diligent::TEX_FORMAT_UNKNOWN;
 		Diligent::COLOR_MASK colorMask = Diligent::COLOR_MASK_ALL;
+		std::vector<Diligent::COLOR_MASK> targetMasks = {}; // overrides colorMask
 
 		rawrbox::PipePass renderPass = {};
 		rawrbox::PipeBlending blending = {};

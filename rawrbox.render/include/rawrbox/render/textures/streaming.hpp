@@ -3,6 +3,7 @@
 #include <rawrbox/math/aabb.hpp>
 #include <rawrbox/render/textures/base.hpp>
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -20,7 +21,7 @@ namespace rawrbox {
 		virtual void pending();
 
 	public:
-		TextureStreaming(const rawrbox::Vector2u& size);
+		TextureStreaming(const rawrbox::Vector2u& size, uint8_t channels = 4U);
 
 		// UTILS ---
 		void clear();

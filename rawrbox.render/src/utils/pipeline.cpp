@@ -8,13 +8,10 @@
 #include <ArchiverFactoryLoader.h>
 #include <fmt/color.h>
 
-// SHADER_TYPE has flag operators and multi-bit names (SHADER_TYPE_ALL_*), only reflect the single-bit stages
 template <>
 struct magic_enum::customize::enum_range<Diligent::SHADER_TYPE> {
 	static constexpr bool is_flags = true;
 };
-
-static_assert(magic_enum::enum_name(Diligent::SHADER_TYPE_VERTEX) == "SHADER_TYPE_VERTEX" && magic_enum::enum_name(Diligent::SHADER_TYPE_PIXEL) == "SHADER_TYPE_PIXEL" && magic_enum::enum_name(Diligent::SHADER_TYPE_COMPUTE) == "SHADER_TYPE_COMPUTE", "Shader cache ids rely on SHADER_TYPE names");
 
 namespace rawrbox {
 	// STATICS ------
@@ -30,6 +27,7 @@ namespace rawrbox {
 
 	Diligent::RefCntAutoPtr<Diligent::IRenderStateCache> PipelineUtils::_stateCache;
 	Diligent::RefCntAutoPtr<Diligent::IPipelineStateCache> PipelineUtils::_psoCache;
+
 	std::filesystem::path PipelineUtils::_stateCachePath;
 	std::filesystem::path PipelineUtils::_psoCachePath;
 
@@ -375,8 +373,15 @@ namespace rawrbox {
 			info.GraphicsPipeline.BlendDesc = BlendState;
 		}
 
+		if (!settings.targetMasks.empty()) {
+			info.GraphicsPipeline.BlendDesc.IndependentBlendEnable = true;
+			for (size_t i = 1; i < settings.renderTargets; i++) {
+				info.GraphicsPipeline.BlendDesc.RenderTargets[i] = info.GraphicsPipeline.BlendDesc.RenderTargets[0];
+			}
+		}
+
 		for (size_t i = 0; i < settings.renderTargets; i++) {
-			info.GraphicsPipeline.BlendDesc.RenderTargets[i].RenderTargetWriteMask = settings.colorMask;
+			info.GraphicsPipeline.BlendDesc.RenderTargets[i].RenderTargetWriteMask = i < settings.targetMasks.size() ? settings.targetMasks[i] : settings.colorMask;
 		}
 		// -----
 

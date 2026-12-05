@@ -63,11 +63,8 @@ float4 ParticleColor(Particle particle) {
 	}
 }
 
-// Use groupshared memory to reduce bandwidth
-groupshared Particle localParticles[256];
-
 [numthreads(256, 1, 1)]
-void main(uint3 dispatchThreadID: SV_DispatchThreadID, uint groupIndex: SV_GroupIndex) {
+void main(uint3 dispatchThreadID: SV_DispatchThreadID) {
 	uint particleIndex = dispatchThreadID.x;
 
 	uint maxParticles, stride;
@@ -75,11 +72,7 @@ void main(uint3 dispatchThreadID: SV_DispatchThreadID, uint groupIndex: SV_Group
 
 	if (particleIndex >= maxParticles) return;
 
-	// Load particle data into groupshared memory
-	localParticles[groupIndex] = GetParticle(particleIndex);
-	GroupMemoryBarrierWithGroupSync();
-
-	Particle particle = localParticles[groupIndex];
+	Particle particle = GetParticle(particleIndex);
 	uint hash = pcg(EmitterConstants.time + particleIndex * 1009);
 
 	// Calculate the spawn interval based on the spawn rate
@@ -120,9 +113,5 @@ void main(uint3 dispatchThreadID: SV_DispatchThreadID, uint groupIndex: SV_Group
 		particle.color = ParticleColor(particle);
 	}
 
-	localParticles[groupIndex] = particle;
-
-	// Ensure all threads have completed their work before writing back
-	GroupMemoryBarrierWithGroupSync();
-	Particles[particleIndex] = localParticles[groupIndex];
+	Particles[particleIndex] = particle;
 }

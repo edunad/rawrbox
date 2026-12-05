@@ -11,11 +11,12 @@
 #include <cstring>
 
 namespace rawrbox {
-	TextureStreaming::TextureStreaming(const rawrbox::Vector2u& size) {
+	TextureStreaming::TextureStreaming(const rawrbox::Vector2u& size, uint8_t channels) {
+		if (channels == 0U || channels > 4U) RAWRBOX_CRITICAL("Invalid color channels '{}'. Min 1, max 4", channels);
 		this->setName("STREAMING");
 
 		this->_data.size = size;
-		this->_data.channels = 4U;
+		this->_data.channels = channels;
 		this->_data.createFrame();
 	}
 

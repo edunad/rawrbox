@@ -42,7 +42,7 @@ namespace rawrbox {
 		virtual void resetUniformBinds();
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		rawrbox::BindlessVertexBuffer bindBaseUniforms(const rawrbox::Mesh<T>& mesh, const rawrbox::Matrix4x4& world) {
 			auto* texture = mesh.getTexture();
 			auto* displacement = mesh.getDisplacementTexture();
@@ -54,7 +54,7 @@ namespace rawrbox {
 		}
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		static rawrbox::BindlessPixelBuffer bindBasePixelUniforms(const rawrbox::Mesh<T>& mesh) {
 			return {
 			    .textureIDs = mesh.textures.getTextureIDs(),
@@ -63,32 +63,32 @@ namespace rawrbox {
 		}
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		static rawrbox::BindlessVertexSkinnedBuffer bindBaseVertexSkinnedUniforms(const rawrbox::Mesh<T>& mesh) {
 			return {
 			    mesh.boneTransforms};
 		}
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		bool bindPixelUniforms(const rawrbox::Mesh<T>& mesh) {
 			const rawrbox::BindlessPixelBuffer buff = this->bindBasePixelUniforms<T>(mesh);
 			return rawrbox::UniformCache::map(rawrbox::BindlessManager::signatureBufferPixel, buff);
 		}
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		bool bindVertexUniforms(const rawrbox::Mesh<T>& mesh, const rawrbox::Matrix4x4& world) {
 			const rawrbox::BindlessVertexBuffer buff = this->bindBaseUniforms<T>(mesh, world);
 			return rawrbox::UniformCache::map(rawrbox::BindlessManager::signatureBufferVertex, buff);
 		}
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		static bool bindVertexSkinnedUniforms(const rawrbox::Mesh<T>& /*mesh*/) { return false; }
 
 		template <typename T = rawrbox::VertexData>
-			requires(std::derived_from<T, rawrbox::VertexData>)
+			requires(std::derived_from<T, rawrbox::VertexBase>)
 		void bindPipeline(const rawrbox::Mesh<T>& mesh) {
 			if (this->base == nullptr) RAWRBOX_CRITICAL("Material not initialized!");
 			auto* context = rawrbox::RENDERER->context();

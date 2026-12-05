@@ -95,11 +95,13 @@ namespace rawrbox {
 			this->_original_data.clear();
 			this->_original_data.reserve(vertSize);
 
-			for (auto& v : this->_mesh->vertices) {
-				if constexpr (supportsNormals<typename M::vertexBufferType>) {
-					this->_original_data.push_back({v.position, v.normal});
-				} else {
-					this->_original_data.push_back({v.position, {}});
+			if constexpr (supportsPositions<typename M::vertexBufferType>) {
+				for (auto& v : this->_mesh->vertices) {
+					if constexpr (supportsNormals<typename M::vertexBufferType>) {
+						this->_original_data.push_back({v.position, v.normal});
+					} else {
+						this->_original_data.push_back({v.position, {}});
+					}
 				}
 			}
 			// -----------
@@ -129,8 +131,10 @@ namespace rawrbox {
 				float step = std::clamp(shape.second->weight, 0.F, 1.F);
 
 				// Apply vertices ----
-				for (size_t i = 0; i < blendPos.size(); i++) {
-					verts[i].position = this->_original_data[i].pos.lerp(blendPos[i], step);
+				if constexpr (supportsPositions<typename M::vertexBufferType>) {
+					for (size_t i = 0; i < blendPos.size(); i++) {
+						verts[i].position = this->_original_data[i].pos.lerp(blendPos[i], step);
+					}
 				}
 				// -------------------
 
@@ -256,16 +260,20 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] static rawrbox::BBOX getVertexBounds(const rawrbox::Mesh<typename M::vertexBufferType>& mesh) {
-			if (mesh.vertices.empty() || mesh.skeleton != nullptr) return rawrbox::BBOX::infinite();
+			if constexpr (!supportsPositions<typename M::vertexBufferType>) {
+				return rawrbox::BBOX::infinite(); // No CPU positions: give the model cull bounds (setCullBounds) to cull it
+			} else {
+				if (mesh.vertices.empty() || mesh.skeleton != nullptr) return rawrbox::BBOX::infinite();
 
-			const auto& first = mesh.vertices.front().position;
-			rawrbox::BBOX bounds = {first, first, {}};
+				const auto& first = mesh.vertices.front().position;
+				rawrbox::BBOX bounds = {first, first, {}};
 
-			for (const auto& vertex : mesh.vertices) {
-				bounds.expand(vertex.position);
+				for (const auto& vertex : mesh.vertices) {
+					bounds.expand(vertex.position);
+				}
+
+				return bounds;
 			}
-
-			return bounds;
 		}
 
 		virtual void createIndexBuffer() {
