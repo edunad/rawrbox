@@ -100,7 +100,8 @@ namespace rawrbox {
 		// ----------
 
 		Diligent::DrawAttribs DrawAttrs;
-		DrawAttrs.NumVertices = this->_maxParticles;
+		DrawAttrs.NumVertices = this->getMaterial()->getVertices(this->_maxParticles);
+		DrawAttrs.NumInstances = this->getMaterial()->getInstances(this->_maxParticles);
 		DrawAttrs.Flags = Diligent::DRAW_FLAG_VERIFY_ALL;
 		context->Draw(DrawAttrs);
 	}

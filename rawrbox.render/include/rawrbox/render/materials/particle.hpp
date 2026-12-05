@@ -21,6 +21,9 @@ namespace rawrbox {
 		~MaterialParticle() override = default;
 
 		void init() override;
+
+		[[nodiscard]] virtual uint32_t getVertices(uint32_t maxParticles) const { return maxParticles; }
+		[[nodiscard]] virtual uint32_t getInstances(uint32_t /*maxParticles*/) const { return 1U; }
 		void createPipelines(const std::string& id, const std::vector<Diligent::LayoutElement>& layout, const Diligent::ShaderMacroHelper& helper = {}) override;
 	};
 } // namespace rawrbox

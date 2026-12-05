@@ -23,6 +23,9 @@ struct PSOutput {
 };
 
 void main(in PSInput PSIn, out PSOutput PSOut) {
+#ifdef UNTEXTURED
+	PSOut.Color = PSIn.COLOR;
+#else
 	float4 color = g_Textures[NonUniformResourceIndex(PSIn.TextureID)].Sample(g_Sampler, PSIn.UV);
 
 	// Remove alpha ----
@@ -30,5 +33,7 @@ void main(in PSInput PSIn, out PSOutput PSOut) {
 	// -------------
 
 	PSOut.Color = color * PSIn.COLOR;
+#endif
+
 	PSOut.GPUPick = float4(0, 0, 0, 0);
 }

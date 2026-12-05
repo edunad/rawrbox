@@ -63,7 +63,11 @@ namespace rawrbox {
 			const uint32_t capacity = this->bufferCapacity(count);
 			this->_instances.reserve(capacity);
 
-			this->_dataBuffer->Resize(rawrbox::RENDERER->device(), context, sizeof(rawrbox::Instance) * static_cast<uint64_t>(capacity), true);
+			Diligent::DynamicBuffer* data = &this->getDataBuffer();
+			if (data == this->_dataBuffer.get()) {
+				this->_dataBuffer->Resize(rawrbox::RENDERER->device(), context, sizeof(rawrbox::Instance) * static_cast<uint64_t>(capacity), true);
+			}
+
 			this->createCullBuffers(capacity);
 		}
 
@@ -307,6 +311,11 @@ namespace rawrbox {
 			if (source == this) RAWRBOX_CRITICAL("Cannot share own instance");
 
 			this->_mesh->owner = source == nullptr ? this : source;
+
+			if (source == nullptr && this->_dataBuffer != nullptr) {
+				this->resizeBuffer(std::max<size_t>(this->_instances.size(), this->_capacity));
+			}
+
 			this->_instanceBindVersion = 0;
 			RAWRBOX_DESTROY(this->_instanceBind);
 		}

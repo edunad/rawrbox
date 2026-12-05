@@ -99,6 +99,8 @@ void main(uint3 dispatchThreadID: SV_DispatchThreadID) {
 			particle.atlasIndex = CalculateAtlas(hash);
 			particle.rotation = CalculateRotation(hash);
 		} else {
+			if (particle.size == 0u && all(particle.color == 0.0F)) return; // Already cleared
+
 			particle.size = 0u;
 			particle.color = float4(0.0F, 0.0F, 0.0F, 0.0F);
 		}
