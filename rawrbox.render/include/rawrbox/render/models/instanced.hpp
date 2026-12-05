@@ -6,8 +6,6 @@
 #include <rawrbox/render/render_config.hpp>
 #include <rawrbox/utils/dirty_ranges.hpp>
 
-#include <DynamicBuffer.hpp>
-
 #include <algorithm>
 #include <cstring>
 #include <iterator>
@@ -22,7 +20,8 @@ namespace rawrbox {
 		requires(std::derived_from<M, rawrbox::MaterialBase>)
 	class InstancedModel : public rawrbox::ModelBase<M> {
 	protected:
-		std::unique_ptr<Diligent::DynamicBuffer> _dataBuffer = nullptr;
+		Diligent::RefCntAutoPtr<Diligent::IBuffer> _dataBuffer;
+		uint32_t _dirty = 0;
 		std::vector<rawrbox::Instance> _instances = {};
 
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _directIndices;
@@ -59,31 +58,53 @@ namespace rawrbox {
 		}
 
 		virtual void resizeBuffer(size_t count) {
-			auto* context = rawrbox::RENDERER->context();
-			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
-
 			const uint32_t capacity = this->bufferCapacity(count);
 			this->_instances.reserve(capacity);
 
-			Diligent::DynamicBuffer* data = &this->getDataBuffer();
-			if (data == this->_dataBuffer.get()) {
-				this->_dataBuffer->Resize(rawrbox::RENDERER->device(), context, sizeof(rawrbox::Instance) * static_cast<uint64_t>(capacity), true);
-			}
-
+			if (&this->getDataSource() == this) this->createDataBuffer(capacity);
 			this->createCullBuffers(capacity);
+		}
+
+		virtual void createDataBuffer(uint32_t capacity) {
+			auto* device = rawrbox::RENDERER->device();
+			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
+
+			Diligent::BufferDesc desc;
+			desc.Name = "RawrBox::Buffer::Instance";
+			desc.Usage = Diligent::USAGE_DEFAULT;
+			desc.Mode = Diligent::BUFFER_MODE_STRUCTURED;
+			desc.BindFlags = Diligent::BIND_SHADER_RESOURCE;
+			desc.ElementByteStride = sizeof(rawrbox::Instance);
+			desc.Size = sizeof(rawrbox::Instance) * static_cast<uint64_t>(std::max(capacity, 1U));
+
+			if (this->_dataBuffer != nullptr && this->_dataBuffer->GetDesc().Size == desc.Size) return;
+
+			RAWRBOX_DESTROY(this->_dataBuffer);
+			device->CreateBuffer(desc, nullptr, &this->_dataBuffer);
+			if (this->_dataBuffer == nullptr) RAWRBOX_CRITICAL("Failed to create instance buffer");
+
+			// Barrier ----
+			rawrbox::BarrierUtils::barrier({{this->_dataBuffer.RawPtr(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
+			// ------------
+
+			++this->_dirty;
 		}
 
 		[[nodiscard]] static bool isSame(const rawrbox::Instance& a, const rawrbox::Instance& b) {
 			return std::memcmp(&a, &b, sizeof(rawrbox::Instance)) == 0;
 		}
 
-		[[nodiscard]] Diligent::DynamicBuffer& getDataBuffer() const {
-			auto* source = this->_mesh->template getOwner<rawrbox::InstancedModel<M>>();
-			return source != nullptr && source != this ? *source->_dataBuffer : *this->_dataBuffer;
+		[[nodiscard]] const rawrbox::InstancedModel<M>& getDataSource() const {
+			const auto* source = this->_mesh->template getOwner<rawrbox::InstancedModel<M>>();
+			return source != nullptr ? *source : *this;
+		}
+
+		[[nodiscard]] Diligent::IBuffer* getDataBuffer() const {
+			return this->getDataSource()._dataBuffer;
 		}
 
 		virtual void createInstanceBind() {
-			auto* buffer = this->getDataBuffer().GetBuffer();
+			auto* buffer = this->getDataBuffer();
 			if (buffer == nullptr) RAWRBOX_CRITICAL("Instance buffer not initialized");
 
 			RAWRBOX_DESTROY(this->_instanceBind);
@@ -94,11 +115,11 @@ namespace rawrbox {
 			if (variable == nullptr) RAWRBOX_CRITICAL("Failed to find instance variable");
 
 			variable->Set(buffer->GetDefaultView(Diligent::BUFFER_VIEW_SHADER_RESOURCE));
-			this->_instanceBindVersion = this->getDataBuffer().GetVersion();
+			this->_instanceBindVersion = this->getDataSource()._dirty;
 		}
 
 		virtual void bindInstances() {
-			if (this->_instanceBind == nullptr || this->_instanceBindVersion != this->getDataBuffer().GetVersion()) this->createInstanceBind();
+			if (this->_instanceBind == nullptr || this->_instanceBindVersion != this->getDataSource()._dirty) this->createInstanceBind();
 			rawrbox::RENDERER->context()->CommitShaderResources(this->_instanceBind, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 		}
 
@@ -186,7 +207,7 @@ namespace rawrbox {
 			const bool reset = this->_resetVIS || total < this->_cullTotal;
 
 			return {
-			    .instances = this->getDataBuffer().GetBuffer(),
+			    .instances = this->getDataBuffer(),
 			    .visibility = this->_visibility,
 			    .visible = this->_visibleBuffer,
 			    .args = this->_argsBuffer,
@@ -268,8 +289,8 @@ namespace rawrbox {
 			RAWRBOX_DESTROY(this->_directIndices);
 			RAWRBOX_DESTROY(this->_shadowIndices);
 			RAWRBOX_DESTROY(this->_instanceBind);
+			RAWRBOX_DESTROY(this->_dataBuffer);
 
-			this->_dataBuffer.reset();
 			this->_instances.clear();
 		}
 
@@ -402,31 +423,10 @@ namespace rawrbox {
 		void upload(rawrbox::UploadType type = rawrbox::UploadType::STATIC) override {
 			rawrbox::ModelBase<M>::upload(type);
 
-			auto* device = rawrbox::RENDERER->device();
-			auto size = this->_instances.size();
-
-			// INSTANCE BUFFER ----
-			Diligent::BufferDesc InstBuffDesc;
-			InstBuffDesc.ElementByteStride = sizeof(rawrbox::Instance);
-			InstBuffDesc.Name = "RawrBox::Buffer::Instance";
-			InstBuffDesc.Usage = Diligent::USAGE_SPARSE;
-			InstBuffDesc.Mode = Diligent::BUFFER_MODE_STRUCTURED;
-			InstBuffDesc.BindFlags = Diligent::BIND_SHADER_RESOURCE;
-
-			Diligent::DynamicBufferCreateInfo dynamicBuff;
-			dynamicBuff.Desc = InstBuffDesc;
-			dynamicBuff.VirtualSize = sizeof(rawrbox::Instance) * this->_maxInstances;
-
+			const auto size = this->_instances.size();
 			const uint32_t capacity = this->bufferCapacity(this->_instances.capacity());
 
-			this->_dataBuffer = std::make_unique<Diligent::DynamicBuffer>(device, dynamicBuff);
-			this->_dataBuffer->Resize(device, rawrbox::RENDERER->context(), sizeof(rawrbox::Instance) * static_cast<uint64_t>(capacity), true);
-			//  ---------------------
-
-			// Barrier ----
-			rawrbox::BarrierUtils::barrier({{this->_dataBuffer->GetBuffer(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
-			// ------------
-
+			this->createDataBuffer(capacity);
 			this->createCullBuffers(capacity);
 			this->createInstanceBind();
 			if (size != 0) this->updateInstances(); // Data was already added, then update the buffer
@@ -461,8 +461,8 @@ namespace rawrbox {
 
 			this->_instanceBoundsDirty = true;
 
-			if (total == 0 || &this->getDataBuffer() != this->_dataBuffer.get()) return;
-			context->UpdateBuffer(this->_dataBuffer->GetBuffer(), sizeof(rawrbox::Instance) * start, sizeof(rawrbox::Instance) * total, &this->_instances[start], Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+			if (total == 0 || &this->getDataSource() != this) return;
+			context->UpdateBuffer(this->_dataBuffer, sizeof(rawrbox::Instance) * start, sizeof(rawrbox::Instance) * total, &this->_instances[start], Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 		}
 
 		void bindBuffers() override {
@@ -491,7 +491,7 @@ namespace rawrbox {
 			if (this->_instances.empty() || this->_mesh->empty() || !this->canCastShadows(*this->_mesh) || this->getCachedVertexBounds().isInfinite()) return false;
 
 			instances = {
-			    .instances = this->getDataBuffer().GetBuffer(),
+			    .instances = this->getDataBuffer(),
 			    .indices = this->_shadowIndices,
 			    .matrix = this->getMatrix(),
 			    .bounds = this->getCachedVertexBounds(),
