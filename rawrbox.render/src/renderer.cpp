@@ -102,6 +102,7 @@ namespace rawrbox {
 		features.PixelUAVWritesAndAtomics = Diligent::DEVICE_FEATURE_STATE_ENABLED;
 
 		features.AsyncShaderCompilation = Diligent::DEVICE_FEATURE_STATE_ENABLED;
+		features.IndependentBlend = Diligent::DEVICE_FEATURE_STATE_OPTIONAL;
 		// ---------------------------------------------------
 
 #ifdef _DEBUG

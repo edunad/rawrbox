@@ -373,7 +373,8 @@ namespace rawrbox {
 			info.GraphicsPipeline.BlendDesc = BlendState;
 		}
 
-		if (!settings.targetMasks.empty()) {
+		const bool independent = !settings.targetMasks.empty() && rawrbox::RENDERER->device()->GetDeviceInfo().Features.IndependentBlend == Diligent::DEVICE_FEATURE_STATE_ENABLED;
+		if (independent) {
 			info.GraphicsPipeline.BlendDesc.IndependentBlendEnable = true;
 			for (size_t i = 1; i < settings.renderTargets; i++) {
 				info.GraphicsPipeline.BlendDesc.RenderTargets[i] = info.GraphicsPipeline.BlendDesc.RenderTargets[0];
@@ -381,7 +382,7 @@ namespace rawrbox {
 		}
 
 		for (size_t i = 0; i < settings.renderTargets; i++) {
-			info.GraphicsPipeline.BlendDesc.RenderTargets[i].RenderTargetWriteMask = i < settings.targetMasks.size() ? settings.targetMasks[i] : settings.colorMask;
+			info.GraphicsPipeline.BlendDesc.RenderTargets[i].RenderTargetWriteMask = independent && i < settings.targetMasks.size() ? settings.targetMasks[i] : settings.colorMask;
 		}
 		// -----
 

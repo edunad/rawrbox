@@ -6,16 +6,19 @@ struct GSInput {
 	float4 POS : SV_POSITION;
 	float2 SIZE : SIZE;
 	float3x3 ROTATION : ROTATION;
-	float3 UV : TEXCOORD0;
 	float4 COLOR : COLOR;
+#ifndef UNTEXTURED
+	float3 UV : TEXCOORD0;
+#endif
 };
 
 struct GSOutput {
 	float4 Position : SV_POSITION;
-	float3 UV : TEXCOORD0;
 	float4 Color : COLOR;
-
+#ifndef UNTEXTURED
+	float3 UV : TEXCOORD0;
 	uint TextureID : TEX_ARRAY_INDEX;
+#endif
 };
 
 [maxvertexcount(4)] void main(point GSInput input[1], inout TriangleStream<GSOutput> outputStream) {
@@ -39,14 +42,18 @@ struct GSOutput {
 
 	GSOutput output;
 	output.Color = input[0].COLOR;
+#ifndef UNTEXTURED
 	output.TextureID = EmitterConstants.textureID;
+#endif
 
 	[unroll] for (int i = 0; i < 4; ++i) {
 		float3 rotatedOffset = mul(input[0].ROTATION, offsets[i]);
 		float4 billboardOffset = billboardTransform(float4(rotatedOffset, 1.0), EmitterConstants.billboard);
 
 		output.Position = mul(float4(input[0].POS.xyz + billboardOffset.xyz, 1.0f), Camera.viewProj);
+#ifndef UNTEXTURED
 		output.UV = float3(uvs[i], input[0].UV.z);
+#endif
 
 		outputStream.Append(output);
 	}

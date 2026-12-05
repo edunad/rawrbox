@@ -11,10 +11,11 @@ SamplerState g_Sampler;
 
 struct PSInput {
 	float4 POS : SV_POSITION;
-	float3 UV : TEXCOORD0;
 	float4 COLOR : COLOR;
-
+#ifndef UNTEXTURED
+	float3 UV : TEXCOORD0;
 	uint TextureID : TEX_ARRAY_INDEX;
+#endif
 };
 
 struct PSOutput {

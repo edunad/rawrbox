@@ -14,8 +14,10 @@ struct PSInput {
 	float4 POS : SV_POSITION;
 	float2 SIZE : SIZE;
 	float3x3 ROTATION : ROTATION;
-	float3 UV : TEXCOORD0;
 	float4 COLOR : COLOR;
+#ifndef UNTEXTURED
+	float3 UV : TEXCOORD0;
+#endif
 };
 
 float3x3 makeRotationMatrix(float3 rotation) {
@@ -51,7 +53,9 @@ PSInput particleVertex(uint vertexID) {
 	Particle particle = GetParticle(vertexID);
 
 	output.POS = float4(particle.position, 1.0);
+#ifndef UNTEXTURED
 	output.UV = float3(0.0, 0.0, particle.atlasIndex);
+#endif
 	output.SIZE = Unpack_RG16_FLOAT(particle.size);
 	output.ROTATION = makeRotationMatrix(particle.rotation);
 	output.COLOR = particle.color;
