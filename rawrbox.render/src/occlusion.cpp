@@ -348,9 +348,12 @@ namespace rawrbox {
 			for (const rawrbox::OcclusionInstances& batch : queue) {
 				const std::array<uint32_t, rawrbox::Occlusion::DRAW_ARGS> record = this->getRecord(batch.draw);
 
-				for (uint32_t index = 0; index < this->RECORDS; index++) {
-					context->UpdateBuffer(batch.args, index * sizeof(record), sizeof(record), record.data(), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
+				std::array<uint32_t, rawrbox::Occlusion::RECORDS * rawrbox::Occlusion::DRAW_ARGS> records = {};
+				for (uint32_t index = 0; index < rawrbox::Occlusion::RECORDS; index++) {
+					std::ranges::copy(record, records.begin() + (index * rawrbox::Occlusion::DRAW_ARGS));
 				}
+
+				context->UpdateBuffer(batch.args, 0, sizeof(records), records.data(), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY); // All records in one copy
 			}
 		}
 		// -----------

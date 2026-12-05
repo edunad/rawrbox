@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <numeric>
 #include <optional>
+#include <ranges>
 
 namespace rawrbox {
 	static constexpr uint64_t MAX_INSTANCES = RB_RENDER_MAX_INSTANCE_BUFFER_SIZE / sizeof(rawrbox::Instance);
@@ -69,6 +71,10 @@ namespace rawrbox {
 			}
 
 			this->createCullBuffers(capacity);
+		}
+
+		[[nodiscard]] static bool isSame(const rawrbox::Instance& a, const rawrbox::Instance& b) {
+			return std::memcmp(&a, &b, sizeof(rawrbox::Instance)) == 0;
 		}
 
 		[[nodiscard]] Diligent::DynamicBuffer& getDataBuffer() const {
@@ -314,6 +320,7 @@ namespace rawrbox {
 
 			if (source == nullptr && this->_dataBuffer != nullptr) {
 				this->resizeBuffer(std::max<size_t>(this->_instances.size(), this->_capacity));
+				this->updateInstances();
 			}
 
 			this->_instanceBindVersion = 0;
@@ -324,13 +331,28 @@ namespace rawrbox {
 		[[nodiscard]] virtual uint64_t getLimit() const { return this->_limit; }
 
 		virtual bool setInstances(std::vector<rawrbox::Instance>&& instances) {
-			if (instances.size() == this->_instances.size() && (instances.empty() || std::memcmp(instances.data(), this->_instances.data(), instances.size() * sizeof(rawrbox::Instance)) == 0)) return false;
+			const bool sameSize = instances.size() == this->_instances.size();
+
+			size_t first = 0;
+			size_t last = instances.size();
+
+			if (sameSize) {
+				const auto front = std::ranges::mismatch(instances, this->_instances, isSame);
+				if (front.in1 == instances.end()) return false;
+
+				const auto back = std::ranges::mismatch(instances | std::views::reverse, this->_instances | std::views::reverse, isSame);
+
+				first = static_cast<size_t>(std::distance(instances.begin(), front.in1));
+				last = instances.size() - 1 - static_cast<size_t>(std::distance(instances.rbegin(), back.in1));
+			}
 
 			this->_instances.swap(instances);
-			if (this->_dataBuffer != nullptr) {
-				this->updateInstances();
-			} else {
+			if (this->_dataBuffer == nullptr) {
 				this->_instanceBoundsDirty = true;
+			} else if (sameSize) {
+				this->updateInstances(first, last - first + 1);
+			} else {
+				this->updateInstances();
 			}
 
 			return true;

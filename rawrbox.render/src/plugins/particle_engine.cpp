@@ -81,13 +81,47 @@ namespace rawrbox {
 
 	void ParticleEnginePlugin::preRender(const rawrbox::CameraBase& camera) {
 		if (&camera != rawrbox::MAIN_CAMERA) return; // Simulate once per frame
+		if (this->_signature == nullptr) RAWRBOX_CRITICAL("Plugin not uploaded!");
 
-		for (auto* emitter : this->_registeredEmitters) {
+		auto* context = rawrbox::RENDERER->context();
+
+		// Upload ----
+		this->_barriers.clear();
+
+		for (const auto* emitter : this->_registeredEmitters) {
 			if (emitter == nullptr || !emitter->isEnabled()) continue;
 
-			this->setupEmitter(emitter);
-			this->computeEmitter(emitter);
+			auto* uniforms = emitter->getUniformBuffer();
+			context->UpdateBuffer(uniforms, 0, sizeof(rawrbox::EmitterUniforms), &emitter->getUniform(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+
+			this->_barriers.emplace_back(uniforms, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_CONSTANT_BUFFER, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE);
+			this->_barriers.emplace_back(emitter->getData(), Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::RESOURCE_STATE_UNORDERED_ACCESS, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE);
 		}
+
+		if (this->_barriers.empty()) return;
+		rawrbox::BarrierUtils::barrier(this->_barriers);
+		// --------
+
+		// Simulate ----
+		context->SetPipelineState(this->_updateProgram);
+		for (const auto* emitter : this->_registeredEmitters) {
+			if (emitter == nullptr || !emitter->isEnabled()) continue;
+
+			context->CommitShaderResources(emitter->getBind(false), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
+			context->DispatchCompute({rawrbox::MathUtils::divideRound<uint32_t>(emitter->maxParticles(), 256), 1, 1});
+		}
+		// --------
+
+		// READ ----
+		this->_barriers.clear();
+		for (const auto* emitter : this->_registeredEmitters) {
+			if (emitter == nullptr || !emitter->isEnabled()) continue;
+
+			this->_barriers.emplace_back(emitter->getData(), Diligent::RESOURCE_STATE_UNORDERED_ACCESS, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE);
+		}
+
+		rawrbox::BarrierUtils::barrier(this->_barriers);
+		// --------
 	}
 
 	Diligent::IPipelineResourceSignature* ParticleEnginePlugin::getSignature(bool draw) const { return draw ? this->_drawSignature : this->_signature; }
@@ -108,47 +142,6 @@ namespace rawrbox {
 		}
 	}
 	// -------------
-
-	// RENDERING ---
-	void ParticleEnginePlugin::setupEmitter(rawrbox::EmitterBase* emitter) {
-		if (emitter == nullptr) RAWRBOX_CRITICAL("Invalid emitter");
-		if (this->_signature == nullptr) RAWRBOX_CRITICAL("Plugin not uploaded!");
-
-		auto* uniforms = emitter->getUniformBuffer();
-
-		// Update uniforms ----
-		rawrbox::RENDERER->context()->UpdateBuffer(uniforms, 0, sizeof(rawrbox::EmitterUniforms), &emitter->getUniform(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
-		rawrbox::BarrierUtils::barrier({{uniforms, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_CONSTANT_BUFFER, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
-		// --------
-	}
-
-	void ParticleEnginePlugin::computeEmitter(rawrbox::EmitterBase* emitter) {
-		if (emitter == nullptr) RAWRBOX_CRITICAL("Invalid emitter");
-		if (this->_signature == nullptr) RAWRBOX_CRITICAL("Plugin not uploaded!");
-
-		auto* renderer = rawrbox::RENDERER;
-		auto* context = renderer->context();
-		auto* buffer = emitter->getData();
-
-		// Barrier for writting -----
-		rawrbox::BarrierUtils::barrier({
-		    {buffer, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::RESOURCE_STATE_UNORDERED_ACCESS, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE},
-		});
-		//  -----------
-
-		// Update the particles ---
-		context->SetPipelineState(this->_updateProgram);
-		context->CommitShaderResources(emitter->getBind(false), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
-		context->DispatchCompute({rawrbox::MathUtils::divideRound<uint32_t>(emitter->maxParticles(), 256), 1, 1});
-		/// ------------
-
-		// Barrier for reading -----
-		rawrbox::BarrierUtils::barrier({
-		    {buffer, Diligent::RESOURCE_STATE_UNORDERED_ACCESS, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE},
-		});
-		//  -----------
-	}
-	// ---------------------
 
 	std::string ParticleEnginePlugin::getID() { return "ParticleEngine"; }
 	// ----

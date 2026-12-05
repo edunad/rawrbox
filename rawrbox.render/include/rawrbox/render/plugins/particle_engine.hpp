@@ -8,6 +8,7 @@ namespace rawrbox {
 	class ParticleEnginePlugin : public rawrbox::RenderPlugin {
 	protected:
 		std::vector<rawrbox::EmitterBase*> _registeredEmitters = {};
+		std::vector<Diligent::StateTransitionDesc> _barriers = {}; // Reused every frame
 
 		Diligent::IPipelineState* _updateProgram = nullptr;
 
@@ -19,11 +20,6 @@ namespace rawrbox {
 		void createSignatures();
 
 		void createPipelines();
-
-		// RENDERING ---
-		void setupEmitter(rawrbox::EmitterBase* emitter);
-		void computeEmitter(rawrbox::EmitterBase* emitter);
-		// ---------
 
 	public:
 		ParticleEnginePlugin() = default;
