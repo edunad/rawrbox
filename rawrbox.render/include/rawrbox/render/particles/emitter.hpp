@@ -64,6 +64,7 @@ namespace rawrbox {
 
 		uint32_t _maxParticles = 0;
 		bool _enabled = true;
+		bool _paused = false;
 
 		// LOGGER ------
 		std::unique_ptr<rawrbox::Logger> _logger = std::make_unique<rawrbox::Logger>("RawrBox-Emitter");
@@ -138,6 +139,9 @@ namespace rawrbox {
 
 		virtual void setEnabled(bool enabled) { this->_enabled = enabled; }
 		[[nodiscard]] virtual bool isEnabled() const { return this->_enabled; }
+
+		virtual void setPaused(bool paused) { this->_paused = paused; }
+		[[nodiscard]] virtual bool isPaused() const { return this->_paused; }
 
 		[[nodiscard]] virtual Diligent::IBufferView* getBuffer(bool readOnly = true) const { return readOnly ? this->_bufferRead : this->_bufferWrite; }
 		[[nodiscard]] virtual Diligent::IBuffer* getData() const { return this->_buffer; }

@@ -16,6 +16,7 @@ namespace particle_system {
 		std::unique_ptr<rawrbox::Emitter<>> _emitter2 = std::make_unique<rawrbox::Emitter<>>(100);
 
 		bool _ready = false;
+		bool _paused = false;
 
 		void setupGLFW() override;
 		void init() override;

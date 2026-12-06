@@ -61,6 +61,18 @@ namespace particle_system {
 		rawrbox::RESOURCES::addLoader<rawrbox::TextureLoader>();
 		// --------------
 
+		// BINDS ----
+		window->onKey += [this](rawrbox::Window& /*w*/, uint32_t key, uint32_t /*scancode*/, uint32_t action, uint32_t /*mods*/) {
+			if (!this->_ready || action != rawrbox::KEY_ACTION_UP) return;
+			if (key != rawrbox::KEY_F1) return;
+
+			this->_paused = !this->_paused;
+
+			if (this->_emitter) this->_emitter->setPaused(this->_paused);
+			if (this->_emitter2) this->_emitter2->setPaused(this->_paused);
+		};
+		// -----
+
 		// Pre-compile shaders before content load
 		render->precompile<rawrbox::MaterialParticle, rawrbox::MaterialUnlit, rawrbox::MaterialText3D>();
 		// ---------------------------------------
@@ -84,7 +96,7 @@ namespace particle_system {
 		if (this->_ready) return;
 
 		// Setup model --
-		auto mesh = rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F});
+		const auto mesh = rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F});
 
 		this->_model->addMesh(mesh);
 		this->_model->upload();
@@ -166,7 +178,7 @@ namespace particle_system {
 		rawrbox::Window::update();
 		if (!this->_ready) return;
 
-		auto f = static_cast<float>(rawrbox::FRAME);
+		const auto f = static_cast<float>(rawrbox::FRAME);
 		if (this->_emitter != nullptr) this->_emitter->setPos(rawrbox::Vector3f(std::cos(f) * 2.F, 0, std::sin(f) * 2.F));
 	}
 
@@ -183,7 +195,10 @@ namespace particle_system {
 
 	void Game::drawOverlay() const {
 		auto* stencil = rawrbox::RENDERER->stencil();
-		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
+		if (stencil == nullptr) return;
+
+		stencil->drawText(fmt::format("[F1] PAUSED: {}", this->_paused), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
+		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 25.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 	}
 
 	void Game::draw() {
