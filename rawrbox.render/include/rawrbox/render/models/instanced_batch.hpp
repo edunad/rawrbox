@@ -87,8 +87,6 @@ namespace rawrbox {
 		uint32_t _argsCapacity = 0U;
 		// -----------
 
-		bool _supported = false;
-
 		[[nodiscard]] static std::tuple<bool, bool, uint32_t> getPipelineKey(const rawrbox::Mesh<typename M::vertexBufferType>& mesh) {
 			return {mesh.getWireframe(), mesh.getLineMode(), static_cast<uint32_t>(mesh.culling)};
 		}
@@ -275,35 +273,44 @@ namespace rawrbox {
 			this->_models.push_back(&model);
 		}
 
-		[[nodiscard]] virtual bool isUploaded() const { return this->_vbh != nullptr && this->_ibh != nullptr; }
-		[[nodiscard]] virtual bool isSupported() const { return this->_supported; }
-		[[nodiscard]] virtual bool isBatched(const rawrbox::InstancedModel<S>& model) const { return this->_batched.contains(&model); }
+		[[nodiscard]] virtual bool isUploaded() const {
+			return this->_vbh != nullptr && this->_ibh != nullptr;
+		}
 
-		[[nodiscard]] virtual size_t count() const { return this->_draws.size(); }
-
-		virtual void upload() {
-			if (this->isUploaded()) RAWRBOX_CRITICAL("Already uploaded!");
-			if (this->_models.empty()) return;
-
+		[[nodiscard]] virtual bool isSupported() const {
 			const auto* device = rawrbox::RENDERER->device();
 			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
 			const auto& draw = device->GetAdapterInfo().DrawCommand;
-			constexpr auto flags = Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT | Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT_FIRST_INSTANCE | Diligent::DRAW_COMMAND_CAP_FLAG_NATIVE_MULTI_DRAW_INDIRECT;
 
-			this->_supported = (draw.CapFlags & flags) == flags && this->_models.size() <= draw.MaxDrawIndirectCount;
-			if (!this->_supported) return;
+			constexpr auto flags = Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT | Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT_FIRST_INSTANCE | Diligent::DRAW_COMMAND_CAP_FLAG_NATIVE_MULTI_DRAW_INDIRECT;
+			return (draw.CapFlags & flags) == flags && this->_models.size() <= draw.MaxDrawIndirectCount;
+		}
+
+		[[nodiscard]] virtual bool isBatched(const rawrbox::InstancedModel<S>& model) const {
+			return this->_batched.contains(&model);
+		}
+
+		[[nodiscard]] virtual size_t count() const {
+			return this->_draws.size();
+		}
+
+		virtual void upload() {
+			if (!this->isSupported()) RAWRBOX_CRITICAL("Not supported by GPU!");
+			if (this->isUploaded()) RAWRBOX_CRITICAL("Already uploaded!");
+
+			if (this->_models.empty()) return;
 
 			this->createMeshBuffers();
 			this->_material->init();
 		}
 
 		virtual void update() {
+			if (!this->isUploaded()) RAWRBOX_CRITICAL("Not uploaded!");
+
 			this->_groups.clear();
 			this->_draws.clear();
 			this->_batched.clear();
-
-			if (!this->_supported || !this->isUploaded()) return;
 
 			auto* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
