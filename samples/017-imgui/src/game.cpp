@@ -4,6 +4,7 @@
 #include <rawrbox/render/resources/texture.hpp>
 #include <rawrbox/render/static.hpp>
 #include <rawrbox/resources/manager.hpp>
+#include <rawrbox/utils/keys.hpp>
 #include <rawrbox/utils/vfs.hpp>
 
 #include <imgui/game.hpp>
@@ -80,6 +81,15 @@ namespace imgui {
 		ImGuiStyle& style = ImGui::GetStyle();
 		style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.F, 0.F, 0.F, 0.F);
 		// --------------
+
+		// Setup console
+		this->_console = std::make_unique<rawrbox::Console>();
+		this->_console->registerCommand(
+		    "test", [](const std::vector<std::string>& /*args*/) {
+			    return std::make_pair<bool, std::string>(true, "OK!");
+		    },
+		    "TEST DESCRIPTION", rawrbox::ConsoleFlags::CHEAT);
+		// --------------
 	}
 
 	void Game::loadContent() {
@@ -98,11 +108,30 @@ namespace imgui {
 		if (this->_ready) return;
 
 		this->_texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/meow3.gif")->get();
+
+		// Setup console ---
+		rawrbox::Window* window = rawrbox::Window::getWindow();
+		const rawrbox::Vector2f winSize = window->getSize().cast<float>();
+
+		this->_consoleUI = std::make_unique<rawrbox::IMGUIConsole>(*this->_console);
+		this->_consoleUI->setPos({0, winSize.y - 240});
+		this->_consoleUI->setSize({winSize.x, 240});
+		this->_consoleUI->setVisible(false);
+
+		window->onKey += [this](rawrbox::Window& /*w*/, uint32_t key, uint32_t /*scancode*/, uint32_t action, uint32_t /*mods*/) {
+			if (action != rawrbox::KEY_ACTION_DOWN || key != rawrbox::KEY_F1 || this->_consoleUI == nullptr) return;
+			this->_consoleUI->setVisible(!this->_consoleUI->visible());
+		};
+		// ----------
+
 		this->_ready = true;
 	}
 
 	void Game::onThreadShutdown(rawrbox::ENGINE_THREADS thread) {
 		if (thread == rawrbox::ENGINE_THREADS::THREAD_RENDER) {
+			this->_consoleUI.reset();
+			this->_console.reset();
+
 			rawrbox::RESOURCES::shutdown();
 		}
 
@@ -195,6 +224,10 @@ flowchart LR
 ```)");
 		ImGui::End();
 #endif
+
+		// CONSOLE --
+		this->_consoleUI->draw();
+		// ----------
 	}
 
 	void Game::draw() {

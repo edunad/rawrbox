@@ -39,9 +39,9 @@ namespace rawrbox {
 		rawrbox::Event<const std::string&> onTabChange;
 
 		UITabs(rawrbox::UIRoot* root, const std::vector<rawrbox::UITab>& tabs);
-		UITabs(const UITabs&) = default;
+		UITabs(const UITabs&) = delete;
 		UITabs(UITabs&&) = delete;
-		UITabs& operator=(const UITabs&) = default;
+		UITabs& operator=(const UITabs&) = delete;
 		UITabs& operator=(UITabs&&) = delete;
 		~UITabs() override = default;
 

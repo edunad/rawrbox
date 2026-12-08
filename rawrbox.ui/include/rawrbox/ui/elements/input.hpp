@@ -50,9 +50,9 @@ namespace rawrbox {
 		// ---------------
 	public:
 		UIInput(rawrbox::UIRoot* root);
-		UIInput(const UIInput&) = default;
+		UIInput(const UIInput&) = delete;
 		UIInput(UIInput&&) = delete;
-		UIInput& operator=(const UIInput&) = default;
+		UIInput& operator=(const UIInput&) = delete;
 		UIInput& operator=(UIInput&&) = delete;
 		~UIInput() override = default;
 

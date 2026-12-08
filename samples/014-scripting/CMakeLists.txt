@@ -24,6 +24,10 @@ if(RAWRBOX_BUILD_RAWRBOX_UI)
     list(APPEND EXTRA_LIBS RAWRBOX.UI)
 endif()
 
+if(RAWRBOX_BUILD_RAWRBOX_IMGUI)
+    list(APPEND EXTRA_LIBS RAWRBOX.IMGUI)
+endif()
+
 add_executable(${output_target} ${RAWRBOX_SAMPLE_SOURCES})
 add_dependencies(${output_target} link_mods_samples)
 add_dependencies(${output_target} pack_samples)

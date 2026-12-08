@@ -35,9 +35,9 @@ namespace rawrbox {
 		rawrbox::Event<> onClose;
 
 		UIFrame(rawrbox::UIRoot* root);
-		UIFrame(const UIFrame&) = default;
+		UIFrame(const UIFrame&) = delete;
 		UIFrame(UIFrame&&) = delete;
-		UIFrame& operator=(const UIFrame&) = default;
+		UIFrame& operator=(const UIFrame&) = delete;
 		UIFrame& operator=(UIFrame&&) = delete;
 		~UIFrame() override = default;
 

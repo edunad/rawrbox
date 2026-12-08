@@ -4,58 +4,22 @@
 #include <rawrbox/math/vector2.hpp>
 #include <rawrbox/render/stencil.hpp>
 #include <rawrbox/render/text/font.hpp>
+#include <rawrbox/render/text/markdown_parser.hpp>
 
-#include <random>
 #include <string>
 
 namespace rawrbox {
-	enum class MarkdownType {
-		none,
-		corrupt,
-		text,
-		linebreak,
-	};
-
-	enum class MarkdownOffset {
-		left,
-		center,
-		right
-	};
-
-	struct MarkdownElement {
-		rawrbox::MarkdownType type = MarkdownType::none;
-		rawrbox::MarkdownOffset offset = MarkdownOffset::left;
-
-		std::string text;
-
-		rawrbox::Vector2f size = {};
-
-		rawrbox::Font* font = nullptr;
-
-		rawrbox::Colorf defaultColor = {};
-		rawrbox::Colorf color = {};
-	};
-
-	class Markdown {
+	class Markdown : public rawrbox::MarkdownParser {
 	protected:
-		std::random_device _prng;
-
-		rawrbox::MarkdownElement _currentStyle;
-		std::vector<rawrbox::MarkdownElement> _elements;
-
-		void parseChunk(const std::string& text);
-		void pushTextSoFar(const std::string& text, size_t& textStart, size_t endPos);
+		[[nodiscard]] virtual rawrbox::Font* getFont(rawrbox::MarkdownFont font) const;
 
 	public:
 		rawrbox::Font* fontItalic = nullptr;
 		rawrbox::Font* fontBold = nullptr;
 		rawrbox::Font* fontRegular = nullptr;
 
-		void clear();
-		void regenFonts();
-		void parse(const std::string& text, rawrbox::Colorf defaultColor = rawrbox::Colors::White());
+		void parse(const std::string& text, rawrbox::Colorf defaultColor = rawrbox::Colors::White()) override;
 		void render(rawrbox::Stencil& stencil, rawrbox::Vector2f pos);
 
-		[[nodiscard]] rawrbox::Vector2f getSize() const;
 	};
 } // namespace rawrbox

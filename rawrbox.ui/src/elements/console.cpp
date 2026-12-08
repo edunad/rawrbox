@@ -4,7 +4,6 @@
 #include <rawrbox/render/static.hpp>
 #include <rawrbox/resources/manager.hpp>
 #include <rawrbox/ui/elements/console.hpp>
-#include <rawrbox/ui/static.hpp>
 #include <rawrbox/utils/keys.hpp>
 #include <rawrbox/utils/string.hpp>
 

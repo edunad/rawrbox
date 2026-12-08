@@ -89,9 +89,9 @@ namespace rawrbox {
 
 	public:
 		UIGraph(rawrbox::UIRoot* root);
-		UIGraph(const UIGraph&) = default;
+		UIGraph(const UIGraph&) = delete;
 		UIGraph(UIGraph&&) = delete;
-		UIGraph& operator=(const UIGraph&) = default;
+		UIGraph& operator=(const UIGraph&) = delete;
 		UIGraph& operator=(UIGraph&&) = delete;
 		~UIGraph() override;
 

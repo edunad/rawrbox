@@ -1,5 +1,6 @@
 #pragma once
 
+#include <rawrbox/math/color.hpp>
 #include <rawrbox/utils/event.hpp>
 
 #include <fmt/format.h>
@@ -34,6 +35,20 @@ namespace rawrbox {
 		LOG,
 		WARNING,
 		ERR
+	};
+
+	struct ConsoleEntry {
+		float height = 0;
+		float tagWidth = 0;
+
+		std::string msg;
+		std::string tag;
+		std::string timestamp;
+
+		rawrbox::Colorf color;
+		rawrbox::Colorf colorTag;
+
+		rawrbox::PrintType type = rawrbox::PrintType::LOG;
 	};
 
 	using ConsoleFunction = std::function<std::pair<bool, std::string>(const std::vector<std::string>& args)>;

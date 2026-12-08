@@ -8,10 +8,18 @@
 	#include <rawrbox/ui/root.hpp>
 #endif
 
+#ifdef RAWRBOX_IMGUI
+	#include <rawrbox/imgui/elements/console.hpp>
+#endif
+
 namespace scripting_test {
 	class Game : public rawrbox::Engine {
 #ifdef RAWRBOX_UI
 		std::unique_ptr<rawrbox::UIRoot> _ROOT_UI = nullptr;
+#endif
+
+#ifdef RAWRBOX_IMGUI
+		std::unique_ptr<rawrbox::IMGUIConsole> _consoleUI = nullptr;
 #endif
 
 		std::shared_ptr<rawrbox::Model<>> _model = std::make_shared<rawrbox::Model<>>();

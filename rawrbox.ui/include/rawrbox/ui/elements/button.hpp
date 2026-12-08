@@ -34,9 +34,9 @@ namespace rawrbox {
 		rawrbox::Event<> onClick;
 
 		UIButton(rawrbox::UIRoot* root);
-		UIButton(const UIButton&) = default;
+		UIButton(const UIButton&) = delete;
 		UIButton(UIButton&&) = delete;
-		UIButton& operator=(const UIButton&) = default;
+		UIButton& operator=(const UIButton&) = delete;
 		UIButton& operator=(UIButton&&) = delete;
 		~UIButton() override {
 			this->_texture = nullptr;

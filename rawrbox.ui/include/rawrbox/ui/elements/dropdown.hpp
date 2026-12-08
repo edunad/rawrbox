@@ -23,9 +23,9 @@ namespace rawrbox {
 		rawrbox::Event<size_t, const std::string&> onSelectionChange;
 
 		UIDropdown(rawrbox::UIRoot* root, const std::vector<std::string>& options = {});
-		UIDropdown(const UIDropdown&) = default;
+		UIDropdown(const UIDropdown&) = delete;
 		UIDropdown(UIDropdown&&) = delete;
-		UIDropdown& operator=(const UIDropdown&) = default;
+		UIDropdown& operator=(const UIDropdown&) = delete;
 		UIDropdown& operator=(UIDropdown&&) = delete;
 		~UIDropdown() override = default;
 

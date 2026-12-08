@@ -21,7 +21,6 @@ namespace ui_test {
 		rawrbox::UIConsole* _consoleUI = nullptr;
 
 		bool _ready = false;
-		float _counter = 0;
 
 		void setupGLFW() override;
 		void init() override;

@@ -5,8 +5,6 @@
 #include <fmt/ranges.h>
 
 #include <filesystem>
-#include <fstream>
-#include <iostream>
 #include <sstream>
 #include <vector>
 
@@ -191,8 +189,12 @@ namespace rawrbox {
 	}
 
 	void Console::clear() {
-		const std::lock_guard<std::mutex> lock(this->_logLock);
-		this->_log.clear();
+		{
+			const std::lock_guard<std::mutex> lock(this->_logLock);
+			this->_log.clear();
+		}
+
+		this->onPrint();
 	}
 
 	std::vector<ConsoleLog> Console::getLogs() {

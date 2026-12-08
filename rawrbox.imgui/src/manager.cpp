@@ -1,8 +1,10 @@
 #include <rawrbox/engine/engine.hpp>
 #include <rawrbox/imgui/manager.hpp>
-#include <rawrbox/math/utils/math.hpp>
 #include <rawrbox/render/static.hpp>
 #include <rawrbox/render/utils/barrier.hpp>
+#include <rawrbox/utils/vfs.hpp>
+
+#include <fmt/format.h>
 
 // ---- IMGUI ----
 #include <tracy/Tracy.hpp>
@@ -18,7 +20,6 @@
 #ifdef RAWRBOX_IMGUI_RICHMD
 	#include <rawrbox/render/resources/texture.hpp>
 	#include <rawrbox/resources/manager.hpp>
-	#include <rawrbox/utils/vfs.hpp>
 
 	#include <imgui_rich_md/rich_md.h>
 	#include <imgui_rich_md/rich_md_host.h>
@@ -28,6 +29,10 @@ namespace rawrbox {
 	// PROTECTED ---
 	// TEXTURE ----
 	std::unordered_map<int, std::unique_ptr<rawrbox::TextureImage>> IMGUIManager::_textures = {};
+	// -------
+
+	// FONTS ----
+	std::unordered_map<std::string, ImFont*> IMGUIManager::_fonts = {};
 	// -------
 
 	std::string IMGUIManager::_init = {};
@@ -252,6 +257,67 @@ namespace rawrbox {
 		IMGUIManager::renderDrawData(data);
 	}
 
+	// FONTS ----
+	ImFont* IMGUIManager::loadFont(const std::filesystem::path& path, float size) {
+		if (ImGui::GetCurrentContext() == nullptr) RAWRBOX_CRITICAL("IMGUIManager not initialized");
+
+		const std::string key = fmt::format("{}-{}", path.generic_string(), size);
+		const std::unordered_map<std::string, ImFont*>::iterator& fnd = IMGUIManager::_fonts.find(key);
+		if (fnd != IMGUIManager::_fonts.end()) return fnd->second;
+
+		if (!rawrbox::VFS::contains(path)) return nullptr;
+
+		const std::vector<uint8_t> data = rawrbox::VFS::read(path);
+		if (data.empty()) return nullptr;
+
+		ImFontAtlas* fonts = ImGui::GetIO().Fonts;
+		if (fonts->Fonts.empty()) fonts->AddFontDefault();
+
+		void* fontData = IM_ALLOC(data.size()); // Thanks i hate it
+		std::memcpy(fontData, data.data(), data.size());
+
+		ImFontConfig config = {};
+		config.PixelSnapH = true;
+
+		config.OversampleH = 1;
+		config.OversampleV = 1;
+
+		ImFont* font = fonts->AddFontFromMemoryTTF(fontData, static_cast<int>(data.size()), size * IMGUIManager::getHeightPerEm(data), &config); // Match rawrbox ui
+		IMGUIManager::_fonts[key] = font;
+
+		return font;
+	}
+
+	float IMGUIManager::getHeightPerEm(const std::vector<uint8_t>& data) {
+		if (data.size() < 12) return 1.F;
+		const size_t numTables = (static_cast<size_t>(data[4]) << 8U) | data[5];
+
+		size_t head = 0;
+		size_t hhea = 0;
+
+		for (size_t i = 0; i < numTables; i++) {
+			const size_t record = 12 + (i * 16);
+			if (record + 16 > data.size()) break;
+
+			const std::string tag(data.begin() + static_cast<std::ptrdiff_t>(record), data.begin() + static_cast<std::ptrdiff_t>(record + 4));
+			const size_t offset = (static_cast<size_t>(data[record + 8]) << 24U) | (static_cast<size_t>(data[record + 9]) << 16U) | (static_cast<size_t>(data[record + 10]) << 8U) | data[record + 11];
+
+			if (tag == "head") head = offset;
+			if (tag == "hhea") hhea = offset;
+		}
+
+		if (head == 0 || hhea == 0 || head + 20 > data.size() || hhea + 8 > data.size()) return 1.F;
+
+		const uint16_t em = static_cast<uint16_t>((data[head + 18] << 8U) | data[head + 19]);
+
+		const int16_t ascent = static_cast<int16_t>((data[hhea + 4] << 8U) | data[hhea + 5]);
+		const int16_t descent = static_cast<int16_t>((data[hhea + 6] << 8U) | data[hhea + 7]);
+
+		if (em == 0) return 1.F;
+		return static_cast<float>(ascent - descent) / static_cast<float>(em);
+	}
+	// -------
+
 	void IMGUIManager::shutdown(rawrbox::ENGINE_THREADS thread) {
 		if (thread == rawrbox::ENGINE_THREADS::THREAD_RENDER) {
 #ifdef RAWRBOX_IMGUI_RICHMD
@@ -263,6 +329,7 @@ namespace rawrbox {
 				tex->SetStatus(ImTextureStatus_Destroyed);
 			}
 
+			IMGUIManager::_fonts.clear();
 			IMGUIManager::_textures.clear();
 		} else {
 			ImGui_ImplGlfw_Shutdown();
