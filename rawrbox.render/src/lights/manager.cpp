@@ -254,13 +254,13 @@ namespace rawrbox {
 		const auto& view = camera.getViewMtx();
 		const rawrbox::Vector2f nearFar = {rawrbox::MAIN_CAMERA->getZNear(), rawrbox::MAIN_CAMERA->getZFar()}; // Must match SCamera NearFar (shared, main camera)
 
-		if (!LIGHTS::_BINS_DIRTY && LIGHTS::_zbinCamera == &camera && LIGHTS::_zbinFrame == camera.getMoveRevision() && LIGHTS::_zbinNearFar == nearFar) return false;
+		if (!LIGHTS::_BINS_DIRTY && LIGHTS::_zbinCamera == &camera && LIGHTS::_zbinFrame == camera.getMoveDirty() && LIGHTS::_zbinNearFar == nearFar) return false;
 
 		LIGHTS::_BINS_DIRTY = false;
 		LIGHTS::_DIRECTIONAL_DIRTY = false;
 
 		LIGHTS::_zbinCamera = &camera;
-		LIGHTS::_zbinFrame = camera.getMoveRevision();
+		LIGHTS::_zbinFrame = camera.getMoveDirty();
 		LIGHTS::_zbinNearFar = nearFar;
 
 		// Split by type ---

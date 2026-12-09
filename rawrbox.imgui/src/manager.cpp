@@ -66,13 +66,18 @@ namespace rawrbox {
 
 				if (pCmd.ElemCount == 0) continue;
 
+				// Draw order ----
+				std::vector<uint32_t> cmdIndices(indices.begin() + pCmd.IdxOffset, indices.begin() + pCmd.IdxOffset + pCmd.ElemCount);
+				for (auto& index : cmdIndices) {
+					index += pCmd.VtxOffset;
+				}
+				// ------------
+
 				// Texturing ----
 				const auto* texture = pCmd.GetTexID();
 				if (texture == nullptr) texture = rawrbox::MISSING_TEXTURE.get();
 
-				for (uint32_t i = pCmd.IdxOffset; i < pCmd.IdxOffset + pCmd.ElemCount; i++) {
-					const auto verticeIndex = indices[i];
-
+				for (const uint32_t verticeIndex : cmdIndices) {
 					vertices[verticeIndex].textureID = texture->getTextureID();
 					vertices[verticeIndex].uv.z = static_cast<float>(texture->getSlice());
 				}
@@ -90,7 +95,7 @@ namespace rawrbox {
 				stencil->pushOptimize(false);
 				stencil->pushClipping({Scissor, true});
 
-				stencil->drawVertices(vertices, indices);
+				stencil->drawVertices(vertices, cmdIndices);
 
 				stencil->popClipping();
 				stencil->popOptimize();

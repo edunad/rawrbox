@@ -1,5 +1,5 @@
 ---
-Checks: 
+Checks:
   clang-diagnostic-*
   clang-analyzer-*
   cppcoreguidelines-*
@@ -32,5 +32,7 @@ Checks:
   -readability-convert-member-functions-to-static
   -readability-static-accessed-through-instance
   -cppcoreguidelines-pro-type-union-access
+  -modernize-use-auto
+  -modernize-use-trailing-return-type
 WarningsAsErrors: "*"
 HeaderFilterRegex: ""

@@ -13,32 +13,31 @@ namespace rawrbox {
 	}
 
 	std::string I18NWrapper::get(const luabridge::LuaRef& ref) {
-		auto* state = ref.state();
-		auto args = rawrbox::LuaUtils::argsToString(state, true);
+		lua_State* state = ref.state();
+		std::vector<std::string> args = rawrbox::LuaUtils::argsToString(state, true);
 		if (args.empty() || args.size() < 2) throw std::runtime_error("Missing params");
 
 		std::string id = args[0];
-		std::string key = args[1];
+		const std::string key = args[1];
 
 		if (id.empty()) id = rawrbox::LuaUtils::getLuaENVVar<std::string>(state, "__mod_id");
-
-		return rawrbox::I18N::get(id, key, {args.begin() + 2, args.end()});
+		return rawrbox::I18N::get(id, key, std::vector<std::string>{args.begin() + 2, args.end()});
 	}
 
 	std::optional<std::string> I18NWrapper::find(const luabridge::LuaRef& ref) {
-		auto* state = ref.state();
-		auto args = rawrbox::LuaUtils::argsToString(state, true);
+		lua_State* state = ref.state();
+		std::vector<std::string> args = rawrbox::LuaUtils::argsToString(state, true);
 		if (args.size() < 2) throw std::runtime_error("Missing params");
 
 		std::string id = args[0];
 		if (id.empty()) {
-			const auto* mod = rawrbox::SCRIPTING::getMod(state);
+			const rawrbox::Mod* mod = rawrbox::SCRIPTING::getMod(state);
 			if (mod == nullptr) throw std::runtime_error("Missing i18n id");
 
 			id = mod->getID();
 		}
 
-		return rawrbox::I18N::find(id, args[1], {args.begin() + 2, args.end()});
+		return rawrbox::I18N::find(id, args[1], std::vector<std::string>{args.begin() + 2, args.end()});
 	}
 
 	std::string I18NWrapper::resolve(const std::string& text, lua_State* L) {

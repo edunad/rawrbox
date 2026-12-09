@@ -1,5 +1,6 @@
 #include <rawrbox/scripting/manager.hpp>
 #include <rawrbox/scripting/mod.hpp>
+#include <rawrbox/utils/i18n.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,6 +8,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace rawrbox {
 	static short readModPriority(const std::string& json) {
@@ -124,6 +126,40 @@ TEST_CASE("Mod should behave as expected", "[rawrbox::Mod]") {
 		REQUIRE(rawrbox::SCRIPTING::hasLibrary(rawrbox::ScriptingLibraries::ALL));
 
 		std::filesystem::remove_all(folder);
+	}
+
+	SECTION("rawrbox::SCRIPTING::loadI18N") {
+		REQUIRE_NOTHROW(rawrbox::I18N::setLanguage("en"));
+		REQUIRE_NOTHROW(rawrbox::SCRIPTING::init({.libraries = rawrbox::ScriptingLibraries::I18N}));
+
+		const std::string root = "./rawrbox-tests-i18n-mods";
+		std::filesystem::create_directories(root + "/mod-a/i18n/subpack/nested");
+		std::filesystem::create_directories(root + "/mod-b/i18n/subpack");
+
+		std::ofstream(root + "/mod-a/mod.json", std::ios::binary | std::ios::trunc) << R"({"name": "Mod A", "priority": 10})";
+		std::ofstream(root + "/mod-a/init.luau", std::ios::binary | std::ios::trunc) << "RESULT = 1";
+		std::ofstream(root + "/mod-a/i18n/en.json", std::ios::binary | std::ios::trunc) << R"({"hello": "hi from a"})";
+		std::ofstream(root + "/mod-a/i18n/subpack/en.json", std::ios::binary | std::ios::trunc) << R"({"deep": "subpack a"})";
+		std::ofstream(root + "/mod-a/i18n/subpack/nested/en.json", std::ios::binary | std::ios::trunc) << R"({"deep": "hidden"})";
+
+		std::ofstream(root + "/mod-b/mod.json", std::ios::binary | std::ios::trunc) << R"({"name": "Mod B"})";
+		std::ofstream(root + "/mod-b/init.luau", std::ios::binary | std::ios::trunc) << "RESULT = 1";
+		std::ofstream(root + "/mod-b/i18n/subpack/en.json", std::ios::binary | std::ios::trunc) << R"({"deep": "subpack b"})";
+
+		const auto mods = rawrbox::SCRIPTING::loadMods(root);
+		REQUIRE(mods.size() == 2);
+
+		REQUIRE(rawrbox::I18N::get("mod-a", "hello") == "hi from a");
+		REQUIRE(rawrbox::I18N::get("subpack", "deep") == "subpack b");
+		REQUIRE(rawrbox::I18N::get("nested", "deep") == "$I18N FOR LANGUAGE 'nested-en' NOT FOUND$");
+		REQUIRE(rawrbox::I18N::getLanguages("subpack") == std::vector<std::string>{"en"});
+
+		for (const auto* mod : mods) {
+			REQUIRE(rawrbox::SCRIPTING::unloadMod(std::string(mod->getID())));
+		}
+
+		rawrbox::SCRIPTING::init({});
+		std::filesystem::remove_all(root);
 	}
 
 	SECTION("rawrbox::SCRIPTING::init") {

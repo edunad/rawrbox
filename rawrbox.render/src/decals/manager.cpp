@@ -162,11 +162,11 @@ namespace rawrbox {
 		const auto& view = camera.getViewMtx();
 		const rawrbox::Vector2f nearFar = {rawrbox::MAIN_CAMERA->getZNear(), rawrbox::MAIN_CAMERA->getZFar()}; // Must match SCamera NearFar (shared, main camera)
 
-		if (!rawrbox::__DECALS_DIRTY__ && DECALS::_zbinCamera == &camera && DECALS::_zbinFrame == camera.getMoveRevision() && DECALS::_zbinNearFar == nearFar) return false;
+		if (!rawrbox::__DECALS_DIRTY__ && DECALS::_zbinCamera == &camera && DECALS::_zbinFrame == camera.getMoveDirty() && DECALS::_zbinNearFar == nearFar) return false;
 		rawrbox::__DECALS_DIRTY__ = false;
 
 		DECALS::_zbinCamera = &camera;
-		DECALS::_zbinFrame = camera.getMoveRevision();
+		DECALS::_zbinFrame = camera.getMoveDirty();
 		DECALS::_zbinNearFar = nearFar;
 
 		// Sort by depth + bin ---
