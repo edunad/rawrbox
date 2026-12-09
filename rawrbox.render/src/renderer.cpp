@@ -89,6 +89,7 @@ namespace rawrbox {
 
 		// Enable required features --------------------------
 		features.WireframeFill = Diligent::DEVICE_FEATURE_STATE_ENABLED;
+		features.SparseResources = Diligent::DEVICE_FEATURE_STATE_OPTIONAL;
 
 		features.GeometryShaders = Diligent::DEVICE_FEATURE_STATE_ENABLED;
 		features.ComputeShaders = Diligent::DEVICE_FEATURE_STATE_ENABLED;
