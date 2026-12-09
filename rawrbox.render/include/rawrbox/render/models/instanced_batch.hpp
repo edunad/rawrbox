@@ -3,6 +3,7 @@
 #include <rawrbox/render/bindless.hpp>
 #include <rawrbox/render/models/instanced.hpp>
 #include <rawrbox/render/occlusion.hpp>
+#include <rawrbox/render/utils/instance.hpp>
 #include <rawrbox/render/utils/uniform_cache.hpp>
 
 #include <algorithm>
@@ -10,7 +11,6 @@
 #include <concepts>
 #include <cstring>
 #include <memory>
-#include <numeric>
 #include <tuple>
 #include <unordered_set>
 #include <vector>
@@ -78,7 +78,6 @@ namespace rawrbox {
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _ibh;
 
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _dataBuffer;
-		Diligent::RefCntAutoPtr<Diligent::IBuffer> _directIndices;
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _argsBuffer;
 
 		Diligent::RefCntAutoPtr<Diligent::IShaderResourceBinding> _instanceBind;
@@ -170,7 +169,6 @@ namespace rawrbox {
 			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
 			RAWRBOX_DESTROY(this->_dataBuffer);
-			RAWRBOX_DESTROY(this->_directIndices);
 
 			Diligent::BufferDesc desc;
 			desc.Name = "RawrBox::Buffer::Batch::Instance";
@@ -182,25 +180,6 @@ namespace rawrbox {
 
 			device->CreateBuffer(desc, nullptr, &this->_dataBuffer);
 			if (this->_dataBuffer == nullptr) RAWRBOX_CRITICAL("Failed to create batch instance buffer");
-
-			// DIRECT INDICES ---
-			std::vector<uint32_t> indices(capacity);
-			std::iota(indices.begin(), indices.end(), 0U);
-
-			Diligent::BufferDesc indicesDesc;
-			indicesDesc.Name = "RawrBox::Buffer::Batch::Instance::Direct";
-			indicesDesc.Usage = Diligent::USAGE_IMMUTABLE;
-			indicesDesc.BindFlags = Diligent::BIND_VERTEX_BUFFER;
-			indicesDesc.Size = indices.size() * sizeof(uint32_t);
-
-			const Diligent::BufferData indicesData(indices.data(), indicesDesc.Size);
-			device->CreateBuffer(indicesDesc, &indicesData, &this->_directIndices);
-			if (this->_directIndices == nullptr) RAWRBOX_CRITICAL("Failed to create batch direct instance indices");
-			// -----------
-
-			// Barrier ----
-			rawrbox::BarrierUtils::barrier({{this->_directIndices.RawPtr(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_VERTEX_BUFFER, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
-			// ------------
 
 			this->_capacity = capacity;
 			this->createInstanceBind();
@@ -261,7 +240,6 @@ namespace rawrbox {
 			RAWRBOX_DESTROY(this->_vbh);
 			RAWRBOX_DESTROY(this->_ibh);
 			RAWRBOX_DESTROY(this->_dataBuffer);
-			RAWRBOX_DESTROY(this->_directIndices);
 			RAWRBOX_DESTROY(this->_argsBuffer);
 			RAWRBOX_DESTROY(this->_instanceBind);
 
@@ -270,6 +248,8 @@ namespace rawrbox {
 
 		virtual void addModel(rawrbox::InstancedModel<S>& model) {
 			if (this->isUploaded()) RAWRBOX_CRITICAL("Already uploaded!");
+			model.setBatched(true);
+
 			this->_models.push_back(&model);
 		}
 
@@ -308,6 +288,9 @@ namespace rawrbox {
 		virtual void update() {
 			if (!this->isUploaded()) RAWRBOX_CRITICAL("Not uploaded!");
 
+			const auto* occlusion = rawrbox::RENDERER->occlusion();
+			if (occlusion != nullptr && occlusion->isRecording()) RAWRBOX_CRITICAL("'InstancedBatch::update' cannot be called while occlusion is recording");
+
 			this->_groups.clear();
 			this->_draws.clear();
 			this->_batched.clear();
@@ -330,7 +313,14 @@ namespace rawrbox {
 
 				M::batchUniforms(entry.shared.vertex, entry.shared.pixel);
 				entries.push_back(entry);
+				this->_batched.insert(&model);
 			}
+
+			// MODELS ---
+			for (auto* model : this->_models) {
+				model->setBatched(this->_batched.contains(model) || model->count() == 0U); // Empty models
+			}
+			// -----------
 
 			if (entries.empty()) return;
 			std::ranges::stable_sort(entries, [this](const rawrbox::BatchEntry& a, const rawrbox::BatchEntry& b) { return this->isBefore(a, b); });
@@ -364,15 +354,19 @@ namespace rawrbox {
 				const bool isInfinite = !mesh.isCullable() || model.getCachedVertexBounds().isInfinite();
 
 				this->_draws.push_back({.bounds = isInfinite ? rawrbox::BBOX{} : model.getInstanceBounds().transform(model.getMatrix()), .infinite = isInfinite});
-				this->_batched.insert(&model);
 			}
 			// -----------
 
 			// RESIZE ----
 			const auto total = static_cast<uint32_t>(instances.size());
 			const auto draws = static_cast<uint32_t>(this->_draws.size());
+			if (total > rawrbox::MAX_INSTANCES) RAWRBOX_CRITICAL("Too many batched instances {}! Max is {}! Increase RB_RENDER_MAX_INSTANCE_BUFFER_SIZE", total, rawrbox::MAX_INSTANCES);
 
-			if (this->_dataBuffer == nullptr || total > this->_capacity) this->createDataBuffer(std::max(total + 16U, this->_capacity + this->_capacity / 2U));
+			if (this->_dataBuffer == nullptr || total > this->_capacity) {
+				const uint64_t capacity = std::max(total + 16U, this->_capacity + (this->_capacity / 2U));
+				this->createDataBuffer(static_cast<uint32_t>(std::min(capacity, rawrbox::MAX_INSTANCES))); // offset
+			}
+
 			if (this->_argsBuffer == nullptr || draws > this->_argsCapacity) this->createArgsBuffer(std::max(draws + 16U, this->_argsCapacity + this->_argsCapacity / 2U));
 			//  ---------
 
@@ -390,7 +384,7 @@ namespace rawrbox {
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
 			constexpr std::array<uint64_t, 2> offset = {0, 0};
-			const std::array<Diligent::IBuffer*, 2> pBuffs = {this->_vbh, this->_directIndices};
+			const std::array<Diligent::IBuffer*, 2> pBuffs = {this->_vbh, rawrbox::InstanceUtils::getIndices()};
 
 			context->SetVertexBuffers(0, 2, pBuffs.data(), offset.data(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION, Diligent::SET_VERTEX_BUFFERS_FLAG_RESET);
 			context->SetIndexBuffer(this->_ibh, 0, Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);

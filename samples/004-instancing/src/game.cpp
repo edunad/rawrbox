@@ -97,8 +97,8 @@ namespace instance_test {
 	void Game::contentLoaded() {
 		if (this->_ready) return;
 
-		int total = 1000;
-		float spacing = 0.85F;
+		constexpr int total = 1000;
+		constexpr float spacing = 0.85F;
 
 		auto* t = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/instance_test.png")->get();
 		auto mesh = rawrbox::MeshUtils::generateCube({0, 0, 0}, {0.5F, 0.5F, 0.5F});
@@ -198,7 +198,7 @@ namespace instance_test {
 		stencil->drawText(fmt::format("[F2]   OCCLUSION: {}", rawrbox::RENDERER->occlusion()->isEnabled()), {15, 30});
 
 		constexpr std::array<const char*, 3> shapes = {"NONE", "CUBE", "SPHERE"};
-		stencil->drawText(fmt::format("DYNAMIC TEMPLATE: {}", shapes[this->_dynamicShape % shapes.size()]), {15, 45});
+		stencil->drawText(fmt::format("DYNAMIC TEMPLATE: {}", shapes[this->_dynamicShape % shapes.size()]), {15, 55});
 	}
 
 	void Game::draw() {

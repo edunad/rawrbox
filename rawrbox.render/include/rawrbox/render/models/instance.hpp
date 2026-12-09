@@ -3,8 +3,10 @@
 #include <rawrbox/math/color.hpp>
 #include <rawrbox/math/matrix4x4.hpp>
 #include <rawrbox/math/utils/pack.hpp>
+#include <rawrbox/render/render_config.hpp>
 
 #include <array>
+#include <cstdint>
 
 namespace rawrbox {
 	struct Instance {
@@ -45,4 +47,6 @@ namespace rawrbox {
 		[[nodiscard]] uint32_t getId() const { return this->data.z >> 8; }
 		void setId(const uint32_t id) { this->data.z = id == 0 ? 0 : (id << 8) | 0xFF; }
 	};
+
+	constexpr uint64_t MAX_INSTANCES = RB_RENDER_MAX_INSTANCE_BUFFER_SIZE / sizeof(rawrbox::Instance);
 } // namespace rawrbox
