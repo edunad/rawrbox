@@ -7,9 +7,9 @@ namespace rawrbox {
 	public:
 		UILoading(rawrbox::UIRoot* root);
 		~UILoading() override = default;
-		UILoading(const UILoading&) = default;
+		UILoading(const UILoading&) = delete;
 		UILoading(UILoading&&) = delete;
-		UILoading& operator=(const UILoading&) = default;
+		UILoading& operator=(const UILoading&) = delete;
 		UILoading& operator=(UILoading&&) = delete;
 
 		// FOCUS ---

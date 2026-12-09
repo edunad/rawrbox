@@ -25,7 +25,7 @@ namespace rawrbox {
 		this->_renderTarget->upload(Diligent::TEX_FORMAT_RGBA8_UNORM);
 
 		// ADD GPU PICKING TEXTURE
-		auto idIndex = this->_renderTarget->addTexture(Diligent::TEX_FORMAT_RGBA8_UNORM);
+		const auto idIndex = this->_renderTarget->addTexture(Diligent::TEX_FORMAT_RGBA8_UNORM);
 		this->_renderTarget->addView(idIndex, Diligent::TEXTURE_VIEW_RENDER_TARGET);
 		// --------
 	}
@@ -36,7 +36,7 @@ namespace rawrbox {
 		auto* device = rawrbox::RENDERER->device();
 		if (device == nullptr) RAWRBOX_CRITICAL("Device not initialized!");
 
-		// Shared across all the cameras
+		// SHARED
 		if (this->staticUniforms != nullptr || this->uniforms != nullptr) RAWRBOX_CRITICAL("Camera buffers already initialized!");
 		this->_uploadedStatic = this->getStaticData();
 
@@ -77,7 +77,7 @@ namespace rawrbox {
 	void CameraBase::updateStatic() {
 		if (this->staticUniforms == nullptr) return;
 
-		const auto data = this->getStaticData();
+		const rawrbox::CameraStaticUniforms data = this->getStaticData();
 		if (data == this->_uploadedStatic) return; // Shared across all the cameras
 		this->_uploadedStatic = data;
 
@@ -87,7 +87,7 @@ namespace rawrbox {
 	}
 
 	rawrbox::CameraStaticUniforms CameraBase::getStaticData() {
-		const auto targetSize = this->_renderTarget->getSize().cast<float>();
+		const rawrbox::Vector2 targetSize = this->_renderTarget->getSize().cast<float>();
 
 		rawrbox::CameraStaticUniforms data = {};
 		data.gProjection = rawrbox::Matrix4x4::mtxTranspose(this->getProjMtx());
@@ -100,10 +100,10 @@ namespace rawrbox {
 	// UTILS -----
 	void CameraBase::setPos(const rawrbox::Vector3f& pos) {
 		if (this->_pos == pos) return;
-		if ((pos - this->_pos).length() > this->TELEPORT_DISTANCE) this->_teleportRevision = rawrbox::FRAME;
+		if ((pos - this->_pos).length() > this->TELEPORT_DISTANCE) this->_teleportDirty = rawrbox::FRAME;
 
 		this->_pos = pos;
-		this->_moveRevision = rawrbox::FRAME;
+		this->_moveDirty = rawrbox::FRAME;
 		this->updateMtx();
 	}
 
@@ -118,12 +118,12 @@ namespace rawrbox {
 	void CameraBase::setAngle(const rawrbox::Vector4f& angle) {
 		if (this->_angle == angle) return;
 
-		const auto forward = this->getForward();
+		const rawrbox::Vector3f forward = this->getForward();
 		this->_angle = angle;
 
-		if (this->getForward().dot(forward) < this->TELEPORT_ANGLE) this->_teleportRevision = rawrbox::FRAME;
+		if (this->getForward().dot(forward) < this->TELEPORT_ANGLE) this->_teleportDirty = rawrbox::FRAME;
 
-		this->_moveRevision = rawrbox::FRAME;
+		this->_moveDirty = rawrbox::FRAME;
 		this->updateMtx();
 	}
 
@@ -131,8 +131,8 @@ namespace rawrbox {
 		return this->_angle;
 	}
 
-	uint64_t CameraBase::getMoveRevision() const { return this->_moveRevision; }
-	uint64_t CameraBase::getTeleportRevision() const { return this->_teleportRevision; }
+	uint64_t CameraBase::getMoveDirty() const { return this->_moveDirty; }
+	uint64_t CameraBase::getTeleportDirty() const { return this->_teleportDirty; }
 
 	float CameraBase::getZFar() const { return this->_z_far; }
 	float CameraBase::getZNear() const { return this->_z_near; }
@@ -154,10 +154,10 @@ namespace rawrbox {
 	}
 
 	rawrbox::Vector3f CameraBase::getUp() const {
-		auto right = this->getRight();
-		auto forward = this->getForward();
+		const rawrbox::Vector3f right = this->getRight();
+		const rawrbox::Vector3f forward = this->getForward();
 
-		auto up = right.cross(forward);
+		rawrbox::Vector3f up = right.cross(forward);
 		return {up.x, up.y, up.z};
 	}
 
@@ -242,12 +242,12 @@ namespace rawrbox {
 	}
 
 	rawrbox::Vector2f CameraBase::windowToTarget(const rawrbox::Vector2f& windowPos) const {
-		const auto rect = this->getPresentRect();
+		const rawrbox::AABBf rect = this->getPresentRect();
 		return (windowPos + rawrbox::Vector2f{0.5F, 0.5F} - rect.pos) * this->_renderTarget->getSize().cast<float>() / rect.size;
 	}
 
 	rawrbox::Vector2f CameraBase::targetToWindow(const rawrbox::Vector2f& targetPos) const {
-		const auto rect = this->getPresentRect();
+		const rawrbox::AABBf rect = this->getPresentRect();
 		return (targetPos * rect.size / this->_renderTarget->getSize().cast<float>()) + rect.pos - rawrbox::Vector2f{0.5F, 0.5F};
 	}
 	// ----------------
@@ -255,9 +255,9 @@ namespace rawrbox {
 	void CameraBase::updateBuffer() {
 		if (this->uniforms == nullptr) RAWRBOX_CRITICAL("Buffer not initialized! Did you call initialize?");
 
-		const auto view = rawrbox::Matrix4x4::mtxTranspose(this->getViewMtx());
-		const auto viewInv = rawrbox::Matrix4x4::mtxInverse(this->getViewMtx());
-		const auto projection = rawrbox::Matrix4x4::mtxTranspose(this->getProjMtx());
+		const rawrbox::Matrix4x4 view = rawrbox::Matrix4x4::mtxTranspose(this->getViewMtx());
+		const rawrbox::Matrix4x4 viewInv = rawrbox::Matrix4x4::mtxInverse(this->getViewMtx());
+		const rawrbox::Matrix4x4 projection = rawrbox::Matrix4x4::mtxTranspose(this->getProjMtx());
 
 		rawrbox::CameraUniforms data = {};
 		data.gView = view;

@@ -25,9 +25,9 @@ namespace rawrbox {
 		rawrbox::Event<float> onValueChange;
 
 		UIProgressBar(rawrbox::UIRoot* root);
-		UIProgressBar(const UIProgressBar&) = default;
+		UIProgressBar(const UIProgressBar&) = delete;
 		UIProgressBar(UIProgressBar&&) = delete;
-		UIProgressBar& operator=(const UIProgressBar&) = default;
+		UIProgressBar& operator=(const UIProgressBar&) = delete;
 		UIProgressBar& operator=(UIProgressBar&&) = delete;
 		~UIProgressBar() override;
 

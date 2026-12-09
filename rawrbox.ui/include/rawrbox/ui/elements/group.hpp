@@ -10,9 +10,9 @@ namespace rawrbox {
 	public:
 		UIGroup(rawrbox::UIRoot* root);
 		~UIGroup() override = default;
-		UIGroup(const UIGroup&) = default;
+		UIGroup(const UIGroup&) = delete;
 		UIGroup(UIGroup&&) = delete;
-		UIGroup& operator=(const UIGroup&) = default;
+		UIGroup& operator=(const UIGroup&) = delete;
 		UIGroup& operator=(UIGroup&&) = delete;
 
 		// UTILS ----

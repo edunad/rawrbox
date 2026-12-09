@@ -160,6 +160,7 @@ target_compile_definitions(${output_target} PUBLIC RAWRBOX_UTILS)
 target_link_libraries(${output_target} PUBLIC
         ${EXTRA_UTIL_LIBS}
 
+        RAWRBOX.MATH
         thread-pool
         spdlog
         libzstd_static

@@ -89,7 +89,7 @@ namespace rawrbox {
 		this->_barriers.clear();
 
 		for (const auto* emitter : this->_registeredEmitters) {
-			if (emitter == nullptr || !emitter->isEnabled()) continue;
+			if (emitter == nullptr || !emitter->isEnabled() || emitter->isPaused()) continue;
 
 			auto* uniforms = emitter->getUniformBuffer();
 			context->UpdateBuffer(uniforms, 0, sizeof(rawrbox::EmitterUniforms), &emitter->getUniform(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
@@ -105,7 +105,7 @@ namespace rawrbox {
 		// Simulate ----
 		context->SetPipelineState(this->_updateProgram);
 		for (const auto* emitter : this->_registeredEmitters) {
-			if (emitter == nullptr || !emitter->isEnabled()) continue;
+			if (emitter == nullptr || !emitter->isEnabled() || emitter->isPaused()) continue;
 
 			context->CommitShaderResources(emitter->getBind(false), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
 			context->DispatchCompute({rawrbox::MathUtils::divideRound<uint32_t>(emitter->maxParticles(), 256), 1, 1});
@@ -115,7 +115,7 @@ namespace rawrbox {
 		// READ ----
 		this->_barriers.clear();
 		for (const auto* emitter : this->_registeredEmitters) {
-			if (emitter == nullptr || !emitter->isEnabled()) continue;
+			if (emitter == nullptr || !emitter->isEnabled() || emitter->isPaused()) continue;
 
 			this->_barriers.emplace_back(emitter->getData(), Diligent::RESOURCE_STATE_UNORDERED_ACCESS, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE);
 		}

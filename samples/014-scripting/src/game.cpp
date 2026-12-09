@@ -1,4 +1,3 @@
-#include <rawrbox/render/lights/directional.hpp>
 #include <rawrbox/render/scripting/plugin.hpp>
 #include <rawrbox/resources/scripting/plugin.hpp>
 
@@ -16,13 +15,17 @@
 	#include <rawrbox/ui/static.hpp>
 #endif
 
+#ifdef RAWRBOX_IMGUI
+	#include <rawrbox/imgui/manager.hpp>
+	#include <rawrbox/utils/keys.hpp>
+#endif
+
 #include <rawrbox/render/cameras/orbit.hpp>
 #include <rawrbox/render/models/utils/mesh.hpp>
 #include <rawrbox/render/resources/font.hpp>
 #include <rawrbox/render/resources/texture.hpp>
 #include <rawrbox/resources/manager.hpp>
 #include <rawrbox/scripting/manager.hpp>
-#include <rawrbox/utils/timer.hpp>
 #include <rawrbox/utils/vfs.hpp>
 
 #include <scripting_test/game.hpp>
@@ -65,8 +68,13 @@ namespace scripting_test {
 		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -5.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
+#ifdef RAWRBOX_IMGUI
+		cam->canUseKeyboard([this]() { return this->_consoleUI == nullptr || !this->_consoleUI->lockKeyboard(); });
+		cam->canUseMouse([this]() { return this->_consoleUI == nullptr || !this->_consoleUI->lockScroll(); });
+#else
 		cam->canUseKeyboard([]() { return true; });
 		cam->canUseMouse([]() { return true; });
+#endif
 		// --------------
 
 		// Mount content
@@ -132,6 +140,12 @@ namespace scripting_test {
 		// ---------------------------------------
 
 		render->init();
+
+		// SETUP IMGUI
+#ifdef RAWRBOX_IMGUI
+		rawrbox::IMGUIManager::init();
+#endif
+		// ----
 	}
 
 	void Game::loadContent() {
@@ -179,6 +193,23 @@ namespace scripting_test {
 		this->_instance->setTemplate(rawrbox::MeshUtils::generateCube({0.F, 0.0F, 0.F}, {0.1F, 0.1F, 0.1F}));
 		this->_instance->upload();
 
+		// Setup console ---
+#ifdef RAWRBOX_IMGUI
+		rawrbox::Window* window = rawrbox::Window::getWindow();
+		const rawrbox::Vector2f winSize = window->getSize().cast<float>();
+
+		this->_consoleUI = std::make_unique<rawrbox::IMGUIConsole>(*this->_console);
+		this->_consoleUI->setPos({0, winSize.y - 240});
+		this->_consoleUI->setSize({winSize.x, 240});
+		this->_consoleUI->setVisible(false);
+
+		window->onKey += [this](rawrbox::Window& /*w*/, uint32_t key, uint32_t /*scancode*/, uint32_t action, uint32_t /*mods*/) {
+			if (action != rawrbox::KEY_ACTION_DOWN || key != rawrbox::KEY_F1 || this->_consoleUI == nullptr) return;
+			this->_consoleUI->setVisible(!this->_consoleUI->visible());
+		};
+#endif
+		// ----------
+
 		this->_ready = true;
 		rawrbox::SCRIPTING::call("onReady");
 	}
@@ -187,6 +218,10 @@ namespace scripting_test {
 		if (thread == rawrbox::ENGINE_THREADS::THREAD_RENDER) {
 			this->_model.reset();
 			this->_instance.reset();
+
+#ifdef RAWRBOX_IMGUI
+			this->_consoleUI.reset();
+#endif
 			this->_console.reset();
 
 #ifdef RAWRBOX_UI
@@ -196,6 +231,9 @@ namespace scripting_test {
 			rawrbox::RESOURCES::shutdown();
 		}
 
+#ifdef RAWRBOX_IMGUI
+		rawrbox::IMGUIManager::shutdown(thread);
+#endif
 		rawrbox::Window::shutdown(thread);
 	}
 
@@ -227,6 +265,12 @@ namespace scripting_test {
 
 #ifdef RAWRBOX_UI
 		this->_ROOT_UI->render();
+#endif
+
+#ifdef RAWRBOX_IMGUI
+		rawrbox::IMGUIManager::clear();
+		this->_consoleUI->draw();
+		rawrbox::IMGUIManager::render();
 #endif
 	}
 

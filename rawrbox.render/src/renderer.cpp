@@ -40,6 +40,7 @@
 #include <rawrbox/render/textures/utils/utils.hpp>
 #include <rawrbox/render/textures/webp.hpp>
 #include <rawrbox/render/utils/debug_draw.hpp>
+#include <rawrbox/render/utils/instance.hpp>
 #include <rawrbox/render/utils/loading.hpp>
 #include <rawrbox/render/utils/render.hpp>
 #include <rawrbox/render/utils/swapchain.hpp>
@@ -89,7 +90,7 @@ namespace rawrbox {
 
 		// Enable required features --------------------------
 		features.WireframeFill = Diligent::DEVICE_FEATURE_STATE_ENABLED;
-		features.SparseResources = Diligent::DEVICE_FEATURE_STATE_ENABLED;
+		features.SparseResources = Diligent::DEVICE_FEATURE_STATE_OPTIONAL;
 
 		features.GeometryShaders = Diligent::DEVICE_FEATURE_STATE_ENABLED;
 		features.ComputeShaders = Diligent::DEVICE_FEATURE_STATE_ENABLED;
@@ -449,6 +450,7 @@ namespace rawrbox {
 		// Init render utils ---
 		RenderUtils::init();
 		DebugDraw::init();
+		InstanceUtils::init();
 		// -------------------------
 
 		// Setup stencil, ready before anything else so it can draw the compile progress ---

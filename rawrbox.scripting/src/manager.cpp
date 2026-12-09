@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <set>
 #include <vector>
 
 /*⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
@@ -297,6 +298,18 @@ namespace rawrbox {
 		if (!rawrbox::VFS::contains(i18nPath)) return;
 
 		rawrbox::I18N::loadLanguagePack(mod.getID(), i18nPath);
+
+		std::set<std::filesystem::path> packFolders = {};
+		for (const std::filesystem::path& filePath : rawrbox::VFS::list(i18nPath, true)) {
+			const std::filesystem::path packPath = filePath.parent_path();
+			if (packPath == i18nPath || packPath.parent_path() != i18nPath) continue;
+
+			packFolders.emplace(packPath);
+		}
+
+		for (const std::filesystem::path& packFolder : packFolders) {
+			rawrbox::I18N::loadLanguagePack(packFolder.filename().string(), packFolder);
+		}
 	}
 	// ------------
 

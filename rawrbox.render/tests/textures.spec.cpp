@@ -83,7 +83,7 @@ TEST_CASE("STBI should behave as expected", "[rawrbox::STBI]") {
 }
 
 TEST_CASE("TextureStreaming should behave as expected", "[rawrbox::TextureStreaming]") {
-	TestStreaming texture({64, 64});
+	TestStreaming texture(rawrbox::Vector2u{64, 64});
 	texture.flushed();
 
 	SECTION("rawrbox::TextureStreaming::markDirty merges what touches") {

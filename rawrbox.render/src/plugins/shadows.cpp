@@ -579,8 +579,8 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::recordCasters() {
-		const bool cameraCut = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getTeleportRevision() + this->MOTION_FRAMES;
-		const bool cameraMoved = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getMoveRevision() + this->MOTION_FRAMES;
+		const bool cameraCut = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getTeleportDirty() + this->MOTION_FRAMES;
+		const bool cameraMoved = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getMoveDirty() + this->MOTION_FRAMES;
 
 		for (uint32_t attempt = 0; attempt < 2; attempt++) {
 			this->_batches.clear();

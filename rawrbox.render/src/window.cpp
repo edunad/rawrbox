@@ -36,6 +36,7 @@
 #include <rawrbox/render/cameras/base.hpp>
 #include <rawrbox/render/text/engine.hpp>
 #include <rawrbox/render/utils/debug_draw.hpp>
+#include <rawrbox/render/utils/instance.hpp>
 #include <rawrbox/render/window.hpp>
 #include <rawrbox/utils/string.hpp>
 
@@ -116,6 +117,7 @@ namespace rawrbox {
 	void Window::shutdown(rawrbox::ENGINE_THREADS thread) {
 		if (thread == rawrbox::ENGINE_THREADS::THREAD_RENDER) {
 			rawrbox::DebugDraw::shutdown();
+			rawrbox::InstanceUtils::shutdown();
 
 			// SHUTDOWN FONTS ----
 			rawrbox::TextEngine::shutdown();

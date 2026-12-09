@@ -36,7 +36,7 @@ namespace rawrbox {
 	}
 
 	const rawrbox::Matrix4x4& Skeleton::getInverseBindMatrix(size_t index) const {
-		if (index >= this->_inverseBindMatrices.size()) RAWRBOX_CRITICAL("Mssing joint index {}, skeleton '{}'", index, this->name);
+		if (index >= this->_inverseBindMatrices.size()) RAWRBOX_CRITICAL("Missing joint index {}, skeleton '{}'", index, this->name);
 		return this->_inverseBindMatrices[index];
 	}
 	// ---------

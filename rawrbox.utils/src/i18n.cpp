@@ -10,10 +10,11 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <ranges>
 
 namespace rawrbox {
 	// PRIVATE ----
-	rawrbox::Language I18N::_languagePacks = {};
+	std::unordered_map<std::string, rawrbox::Language> I18N::_packs = {};
 	std::string I18N::_language = "en"; // Default is ENGLISH
 
 	// LOGGER ------
@@ -26,23 +27,19 @@ namespace rawrbox {
 	}
 
 	void I18N::addToLanguagePack(const std::string& id, const std::string& lang, const rawrbox::Translation& translation) {
-		const std::string packID = fmt::format("{}-{}", id, lang);
-
-		const auto& pack = I18N::_languagePacks.find(packID);
-		if (pack == I18N::_languagePacks.end()) {
-			I18N::_languagePacks[packID] = translation;
-		} else {
-			I18N::_languagePacks[packID].insert(translation.begin(), translation.end());
+		std::unordered_map<std::string, std::string>& language = I18N::_packs[id][lang];
+		for (const std::pair<const std::string, std::string>& entry : translation) {
+			language.insert_or_assign(entry.first, entry.second);
 		}
 	}
 
 	void I18N::loadLanguagePack(const std::string& id, const std::filesystem::path& path) {
 		I18N::_logger->info("Loading i18n for id {}", fmt::styled(id, fmt::fg(fmt::color::coral)));
 
-		for (const auto& filePath : rawrbox::VFS::list(path)) {
-			auto fileCleanName = filePath.stem().string();
+		for (const std::filesystem::path& filePath : rawrbox::VFS::list(path)) {
+			std::string fileCleanName = filePath.stem().string();
 
-			const auto data = rawrbox::VFS::read(filePath);
+			const std::vector<uint8_t> data = rawrbox::VFS::read(filePath);
 			std::string langRawStr(data.begin(), data.end());
 			if (langRawStr.empty()) continue;
 
@@ -51,7 +48,7 @@ namespace rawrbox {
 				if (glz::read_json(tr, langRawStr) != glz::error_code::none) RAWRBOX_CRITICAL("Invalid JSON file");
 
 				I18N::addToLanguagePack(id, fileCleanName, tr);
-				fmt::print("- '{}' language\n", fileCleanName);
+				I18N::_logger->info("- '{}' language", fileCleanName);
 			} catch (...) {
 				I18N::_logger->warn("Invalid JSON file: {}", filePath.generic_string());
 			}
@@ -66,26 +63,37 @@ namespace rawrbox {
 		return I18N::_language;
 	}
 
-	const rawrbox::Translation* I18N::findPack(const std::string& id) {
-		auto pack = I18N::_languagePacks.find(fmt::format("{}-{}", id, I18N::_language));
-		if (pack == I18N::_languagePacks.end()) {
-			I18N::_logger->warn("Could not find language '{}' on '{}', falling back to english", I18N::_language, id);
-
-			pack = I18N::_languagePacks.find(fmt::format("{}-en", id));
-			if (pack == I18N::_languagePacks.end()) return nullptr;
-		}
+	const rawrbox::Language* I18N::findPack(const std::string& id) {
+		const auto& pack = I18N::_packs.find(id);
+		if (pack == I18N::_packs.end()) return nullptr;
 
 		return &pack->second;
 	}
 
+	std::optional<std::string> I18N::findKey(const rawrbox::Language& pack, const std::string& key) {
+		const auto& language = pack.find(I18N::_language);
+		if (language != pack.end()) {
+			const auto& val = language->second.find(key);
+			if (val != language->second.end()) return val->second;
+		}
+
+		const auto& fallback = pack.find("en");
+		if (fallback != pack.end()) {
+			const auto& val = fallback->second.find(key);
+			if (val != fallback->second.end()) return val->second;
+		}
+
+		return std::nullopt;
+	}
+
 	std::string I18N::get(const std::string& id, const std::string& key) {
-		const auto* pack = I18N::findPack(id);
+		const rawrbox::Language* pack = I18N::findPack(id);
 		if (pack == nullptr) return fmt::format("$I18N FOR LANGUAGE '{}-{}' NOT FOUND$", id, I18N::_language);
 
-		const auto& val = pack->find(key);
-		if (val == pack->end()) return fmt::format("$I18N KEY '{}' NOT FOUND$", key);
+		const std::optional<std::string> found = I18N::findKey(*pack, key);
+		if (!found.has_value()) return fmt::format("$I18N KEY '{}' NOT FOUND$", key);
 
-		return val->second;
+		return found.value();
 	}
 
 	std::string I18N::get(const std::string& id, const std::string& key, const std::vector<std::string>& values) {
@@ -98,43 +106,74 @@ namespace rawrbox {
 	}
 
 	std::optional<std::string> I18N::find(const std::string& id, const std::string& key) {
-		const auto* pack = I18N::findPack(id);
+		const rawrbox::Language* pack = I18N::findPack(id);
 		if (pack == nullptr) return std::nullopt;
 
-		const auto& val = pack->find(key);
-		if (val == pack->end()) return std::nullopt;
-
-		return val->second;
+		return I18N::findKey(*pack, key);
 	}
 
 	std::optional<std::string> I18N::find(const std::string& id, const std::string& key, const std::vector<std::string>& values) {
-		const auto text = I18N::find(id, key);
+		const std::optional<std::string> text = I18N::find(id, key);
 		if (!text.has_value()) return std::nullopt;
 
 		fmt::dynamic_format_arg_store<fmt::format_context> args;
-		for (const auto& str : values) {
+		for (const std::string& str : values) {
 			args.push_back(str);
 		}
 
 		return fmt::vformat(text.value(), args);
 	}
 
+	std::optional<std::string> I18N::find(const std::string& id, const std::string& key, const std::string& lang) {
+		const rawrbox::Language* pack = I18N::findPack(id);
+		if (pack == nullptr) return std::nullopt;
+
+		const auto& language = pack->find(lang);
+		if (language == pack->end()) return std::nullopt;
+
+		const auto& val = language->second.find(key);
+		if (val == language->second.end()) return std::nullopt;
+
+		return val->second;
+	}
+
+	std::vector<std::string> I18N::getLanguages(const std::string& id) {
+		const rawrbox::Language* pack = I18N::findPack(id);
+		if (pack == nullptr) return {};
+
+		std::vector<std::string> languages = {};
+		languages.reserve(pack->size());
+
+		for (const std::string& key : *pack | std::views::keys) {
+			languages.push_back(key);
+		}
+
+		std::ranges::sort(languages);
+		return languages;
+	}
+
 	std::optional<rawrbox::I18NKey> I18N::parseKey(std::string_view text) {
 		if (text.size() < 2 || text.front() != '#') return std::nullopt;
 
-		const auto body = text.substr(1);
-		const bool valid = std::ranges::all_of(body, [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' || c == ':'; });
-		if (!valid || std::ranges::count(body, ':') > 1) return std::nullopt;
+		const std::string_view body = text.substr(1);
+		const size_t colon = body.find(':');
+		if (colon != std::string_view::npos && (colon == 0 || colon == body.size() - 1)) return std::nullopt;
 
-		const auto colon = body.find(':');
+		const std::string_view id = colon == std::string_view::npos ? std::string_view() : body.substr(0, colon);
+		const std::string_view key = colon == std::string_view::npos ? body : body.substr(colon + 1);
+
+		const bool validId = std::ranges::all_of(id, [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' || c == '+'; });
+		if (!validId) return std::nullopt;
+
+		const bool validKey = std::ranges::all_of(key, [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'; });
+		if (!validKey) return std::nullopt;
+
 		if (colon == std::string_view::npos) return rawrbox::I18NKey{.key = body};
-		if (colon == 0 || colon == body.size() - 1) return std::nullopt;
-
-		return rawrbox::I18NKey{.id = body.substr(0, colon), .key = body.substr(colon + 1)};
+		return rawrbox::I18NKey{.id = id, .key = key};
 	}
 
 	std::string I18N::resolve(std::string_view text, std::string_view id, const std::vector<std::string>& values) {
-		const auto parsed = I18N::parseKey(text);
+		const std::optional<rawrbox::I18NKey> parsed = I18N::parseKey(text);
 		if (!parsed.has_value()) return std::string(text);
 
 		const std::string pack(parsed->id.empty() ? id : parsed->id);

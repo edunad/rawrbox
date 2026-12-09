@@ -1,27 +1,12 @@
 
 #pragma once
 
-#include <rawrbox/math/color.hpp>
 #include <rawrbox/render/text/font.hpp>
 #include <rawrbox/render/text/markdown.hpp>
 #include <rawrbox/ui/elements/input.hpp>
 #include <rawrbox/utils/console.hpp>
 
 namespace rawrbox {
-	struct ConsoleEntry {
-		float height = 0;
-		float tagWidth = 0;
-
-		std::string msg;
-		std::string tag;
-		std::string timestamp;
-
-		rawrbox::Colorf color;
-		rawrbox::Colorf colorTag;
-
-		rawrbox::PrintType type = rawrbox::PrintType::LOG;
-	};
-
 	class UIConsole : public rawrbox::UIContainer {
 		rawrbox::TextureBase* _overlay = nullptr;
 		rawrbox::UIInput* _input = nullptr;

@@ -92,7 +92,7 @@ namespace rawrbox {
 		if (this->_drawBind == nullptr) RAWRBOX_CRITICAL("Emitter not uploaded");
 
 		auto* context = rawrbox::RENDERER->context();
-		this->_uniforms.time += rawrbox::DELTA_TIME;
+		if (!this->isPaused()) this->_uniforms.time += rawrbox::DELTA_TIME;
 
 		// Bind pipeline ----
 		context->SetPipelineState(this->getMaterial()->base);

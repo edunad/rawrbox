@@ -1,11 +1,17 @@
 #pragma once
 
 #include <rawrbox/engine/engine.hpp>
+#include <rawrbox/imgui/elements/console.hpp>
 #include <rawrbox/render/models/model.hpp>
-#include <rawrbox/render/textures/image.hpp>
+#include <rawrbox/utils/console.hpp>
+
+#include <memory>
 
 namespace imgui {
 	class Game : public rawrbox::Engine {
+		std::unique_ptr<rawrbox::Console> _console = nullptr;
+		std::unique_ptr<rawrbox::IMGUIConsole> _consoleUI = nullptr;
+
 		bool _ready = false;
 
 		// Engine setup ---

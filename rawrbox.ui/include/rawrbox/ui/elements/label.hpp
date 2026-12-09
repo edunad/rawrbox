@@ -22,9 +22,9 @@ namespace rawrbox {
 
 	public:
 		UILabel(rawrbox::UIRoot* root);
-		UILabel(const UILabel&) = default;
+		UILabel(const UILabel&) = delete;
 		UILabel(UILabel&&) = delete;
-		UILabel& operator=(const UILabel&) = default;
+		UILabel& operator=(const UILabel&) = delete;
 		UILabel& operator=(UILabel&&) = delete;
 		~UILabel() override;
 
