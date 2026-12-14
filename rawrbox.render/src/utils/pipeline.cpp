@@ -121,7 +121,8 @@ namespace rawrbox {
 	void PipelineUtils::shutdown() {
 		// Save cache -----
 		Diligent::RefCntAutoPtr<Diligent::IDataBlob> pCacheData;
-		if (PipelineUtils::_stateCache->WriteToBlob(0, &pCacheData) && pCacheData != nullptr) PipelineUtils::saveCache(PipelineUtils::_stateCachePath, *pCacheData);
+		const bool write = PipelineUtils::_stateCache->WriteToBlob(0, &pCacheData);
+		if (write && pCacheData != nullptr) PipelineUtils::saveCache(PipelineUtils::_stateCachePath, *pCacheData);
 
 		Diligent::RefCntAutoPtr<Diligent::IDataBlob> pPSOCacheData;
 		if (PipelineUtils::_psoCache != nullptr) PipelineUtils::_psoCache->GetData(&pPSOCacheData);
