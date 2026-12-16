@@ -1,6 +1,7 @@
 #pragma once
 #include <rawrbox/scripting/utils/lua.hpp>
 #include <rawrbox/utils/logger.hpp>
+#include <rawrbox/utils/string.hpp>
 
 #include <tracy/Tracy.hpp>
 
@@ -25,14 +26,9 @@ namespace rawrbox {
 
 	class Hooks {
 	private:
-		struct StringHash {
-			using is_transparent = void;
-			[[nodiscard]] size_t operator()(std::string_view id) const { return std::hash<std::string_view>{}(id); }
-		};
-
 		using HookList = std::shared_ptr<const std::vector<rawrbox::Hook>>;
 
-		static std::unordered_map<std::string, HookList, StringHash, std::equal_to<>> _hooks;
+		static std::unordered_map<std::string, HookList, rawrbox::StringHash, std::equal_to<>> _hooks;
 		static uint64_t _breakPoint;
 
 		// LOGGER ------

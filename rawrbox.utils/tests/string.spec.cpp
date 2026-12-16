@@ -2,7 +2,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 
 TEST_CASE("StrUtils should behave as expected", "[rawrbox::StrUtils]") {
 	SECTION("rawrbox::StrUtils::toLower") {
@@ -54,5 +57,19 @@ TEST_CASE("StrUtils should behave as expected", "[rawrbox::StrUtils]") {
 		REQUIRE(spl2[2] == "C");
 
 		REQUIRE(spl3[0] == "abc");
+	}
+}
+
+TEST_CASE("StringHash should behave as expected", "[rawrbox::StringHash]") {
+	SECTION("rawrbox::StringHash") {
+		const std::string text = "avi";
+		REQUIRE(rawrbox::StringHash{}(text) == rawrbox::StringHash{}(std::string_view("avi")));
+		REQUIRE(rawrbox::StringHash{}("avi") == rawrbox::StringHash{}(text));
+
+		std::unordered_map<std::string, int, rawrbox::StringHash, std::equal_to<>> games = {};
+		games.emplace("bad", 1);
+
+		REQUIRE(games.find(std::string_view("bad")) != games.end());
+		REQUIRE(games.find(std::string_view("good")) == games.end());
 	}
 }

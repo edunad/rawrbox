@@ -1,9 +1,17 @@
 #pragma once
 
+#include <cstddef>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rawrbox {
+	struct StringHash {
+		using is_transparent = void;
+		[[nodiscard]] size_t operator()(std::string_view str) const noexcept { return std::hash<std::string_view>{}(str); }
+	};
+
 	class StrUtils {
 	public:
 		static std::string toLower(std::string str);

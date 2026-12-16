@@ -5,7 +5,7 @@
 
 namespace rawrbox {
 	// PRIVATE -----
-	std::unordered_map<std::string, rawrbox::Hooks::HookList, rawrbox::Hooks::StringHash, std::equal_to<>> Hooks::_hooks = {};
+	std::unordered_map<std::string, rawrbox::Hooks::HookList, rawrbox::StringHash, std::equal_to<>> Hooks::_hooks = {};
 	uint64_t Hooks::_breakPoint = 0;
 	// -------------
 
