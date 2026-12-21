@@ -192,7 +192,8 @@ namespace rawrbox {
 		[[nodiscard]] VecType normalized() const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			return (*this) / this->length();
+			auto l = this->length();
+			return l == rawrbox::ZERO<NumberType> ? VecType() : (*this) / l;
 		}
 
 		[[nodiscard]] NumberType dot(const Vector3_t<NumberType>& other) const

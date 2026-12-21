@@ -139,6 +139,7 @@ namespace rawrbox {
 		rawrbox::WindowSettings _settings = {};
 
 		std::atomic<bool> _hasFocus = false; // Window thread
+		bool _requestClose = false;          // Input thread
 
 		// Screen Utils --
 		std::unordered_map<int, rawrbox::Vector2u> _screenSizes = {};
@@ -167,6 +168,8 @@ namespace rawrbox {
 
 		Window(Diligent::RENDER_DEVICE_TYPE renderType = Diligent::RENDER_DEVICE_TYPE_UNDEFINED);
 		static void setActiveRenderer(rawrbox::RendererBase* r);
+
+		void destroy();
 
 	public:
 		Window(Window&&) = delete;

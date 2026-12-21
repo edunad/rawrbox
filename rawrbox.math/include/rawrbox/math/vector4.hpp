@@ -68,8 +68,11 @@ namespace rawrbox {
 			return static_cast<NumberType>(std::pow(this->x, 2) + std::pow(this->y, 2) + std::pow(this->z, 2) + std::pow(this->w, 2));
 		}
 
-		VecType normalized() const {
-			return (*this) / this->length();
+		[[nodiscard]] VecType normalized() const
+			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
+		{
+			auto l = this->length();
+			return l == rawrbox::ZERO<NumberType> ? VecType() : (*this) / l;
 		}
 
 		template <class ReturnType>

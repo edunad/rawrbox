@@ -45,6 +45,13 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 		REQUIRE_THAT(n.w, Catch::Matchers::WithinAbs(0.79305F, 0.0001F));
 	}
 
+	SECTION("rawrbox::Vector4::normalized zero length") {
+		auto n = rawrbox::Vector4f::zero().normalized();
+
+		REQUIRE_FALSE(n.isNAN());
+		REQUIRE(n == rawrbox::Vector4f::zero());
+	}
+
 	SECTION("rawrbox::Vector4::lerp") {
 		rawrbox::Vector4f o = rawrbox::Vector4f{1.F, 1.F, 0.F, 10.F};
 		auto n = q.lerp(o, 0.5F);

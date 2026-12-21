@@ -95,6 +95,13 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 		REQUIRE(col.a == 255);
 	}
 
+	SECTION("rawrbox::Color::toHEX") {
+		auto col = rawrbox::Colori(255, 0, 255, 255).toHEX();
+
+		REQUIRE(col == "#ff00ff");
+		REQUIRE(col.size() == 9);
+	}
+
 	SECTION("rawrbox::Color::dot") {
 		int col = rawrbox::Colori(255, 0, 255, 255).dot({255, 255, 255, 255});
 		REQUIRE(col == 195075);

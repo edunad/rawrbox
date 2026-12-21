@@ -104,10 +104,14 @@ namespace rawrbox {
 
 		// Check if the window should close
 		for (const auto& window : Window::__WINDOWS) {
-			if (glfwWindowShouldClose(window->_handle) != 0) {
-				glfwPollEvents();
-				return;
+			if (glfwWindowShouldClose(window->_handle) == 0) continue;
+
+			glfwPollEvents();
+			if (!window->_requestClose) {
+				window->_requestClose = true;
+				window->onWindowClose(*window);
 			}
+			return;
 		}
 		// ----
 
@@ -198,10 +202,10 @@ namespace rawrbox {
 	// NOLINTEND(cppcoreguidelines-pro-type-cstyle-cast)
 	// --------------------------
 
-	Window::~Window() { this->close(); }
+	Window::~Window() { this->destroy(); }
 	Window::Window(Diligent::RENDER_DEVICE_TYPE type) : _renderType(type) {
 		int count = 0;
-		auto* monitors = glfwGetMonitors(&count);
+		const auto* monitors = glfwGetMonitors(&count);
 
 		for (int i = 0; i < count; i++) {
 			const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
@@ -452,6 +456,13 @@ namespace rawrbox {
 
 	// ------UTILS
 	void Window::close() {
+		if (this->_handle == nullptr) return;
+
+		glfwSetWindowShouldClose(this->_handle, 1);
+		glfwPostEmptyEvent();
+	}
+
+	void Window::destroy() {
 		if (this->_handle != nullptr) {
 			glfwDestroyWindow(this->_handle);
 			this->_handle = nullptr;
@@ -560,6 +571,7 @@ namespace rawrbox {
 		glfwSetWindowShouldClose(whandle, 1);
 		glfwPostEmptyEvent();
 
+		window._requestClose = true;
 		window.onWindowClose(window);
 	}
 

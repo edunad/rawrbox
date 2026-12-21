@@ -93,6 +93,13 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 		REQUIRE_THAT(norm.z, Catch::Matchers::WithinAbs(0.80812F, 0.0001F));
 	}
 
+	SECTION("rawrbox::Vector3::normalized zero length") {
+		auto norm = rawrbox::Vector3f::zero().normalized();
+
+		REQUIRE_FALSE(norm.isNAN());
+		REQUIRE(norm == rawrbox::Vector3f::zero());
+	}
+
 	SECTION("rawrbox::Vector3::length") {
 		auto l = rawrbox::Vector3f(5.F, 3.F, 8.F).length();
 		REQUIRE_THAT(l, Catch::Matchers::WithinAbs(9.8995F, 0.0001F));

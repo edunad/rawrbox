@@ -41,7 +41,6 @@ namespace rawrbox {
 
 			    .addFunction("length", &VEC::length)
 			    .addFunction("sqrMagnitude", &VEC::sqrMagnitude)
-			    .addFunction("normalized", &VEC::normalized)
 
 			    .addFunction("clamp",
 				luabridge::overload<T, T>(&VEC::clamp),
@@ -102,6 +101,7 @@ namespace rawrbox {
 				classDef
 				    .addFunction("toEuler", &VEC::toEuler)
 				    .addFunction("toAxis", &VEC::toAxis)
+				    .addFunction("normalized", &VEC::normalized)
 
 				    .addStaticFunction("toQuat", &VEC::toQuat)
 				    .addStaticFunction("lookRotation", &VEC::lookRotation)

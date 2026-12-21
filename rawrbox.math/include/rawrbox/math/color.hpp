@@ -79,7 +79,7 @@ namespace rawrbox {
 				std::snprintf(hexColor.data(), sizeof(hexColor), "#%02x%02x%02x%02x", static_cast<int>(this->r), static_cast<int>(this->g), static_cast<int>(this->b), static_cast<int>(this->a));
 			}
 
-			return {hexColor.begin(), hexColor.end()};
+			return std::string(hexColor.data());
 		}
 
 		template <class ReturnType>
