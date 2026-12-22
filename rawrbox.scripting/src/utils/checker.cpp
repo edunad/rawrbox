@@ -1,6 +1,8 @@
 #include <rawrbox/scripting/utils/checker.hpp>
 #include <rawrbox/utils/vfs.hpp>
 
+#include <BS_thread_pool.hpp>
+
 #include <Luau/BuiltinDefinitions.h>
 #include <Luau/Config.h>
 #include <Luau/ConfigResolver.h>
@@ -9,12 +11,19 @@
 #include <fmt/ranges.h>
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <unordered_map>
 #include <utility>
 
 namespace rawrbox {
+#ifdef _DEBUG
+	constexpr size_t CHECK_THREADS = 2;
+#else
+	constexpr size_t CHECK_THREADS = 8;
+#endif
+
 	// PROTECTED ---
 	struct LuaChecker::VFSFiles : Luau::FileResolver {
 		std::optional<Luau::SourceCode> readSource(const Luau::ModuleName& name) override {
@@ -54,6 +63,30 @@ namespace rawrbox {
 
 	std::string LuaChecker::problem(const std::string& file, const Luau::Location& location, std::string_view kind, std::string_view message) {
 		return fmt::format("{}:{}:{}: {}: {}", file, location.begin.line + 1, location.begin.column + 1, kind, message);
+	}
+
+	std::vector<std::string> LuaChecker::errors(const std::string& name) const {
+		const Luau::CheckResult checked = this->_frontend->check(name);
+
+		std::vector<std::string> errors = std::exchange(static_cast<FolderConfig*>(this->_config.get())->errors, {});
+		for (const Luau::TypeError& error : checked.errors) {
+			const char* kind = Luau::get_if<Luau::SyntaxError>(&error.data) != nullptr ? "SyntaxError" : "TypeError";
+			errors.push_back(this->problem(name, error.location, kind, Luau::toString(error, {.fileResolver = this->_files.get()})));
+		}
+
+		for (const Luau::LintWarning& lint : checked.lintResult.errors) {
+			errors.push_back(this->problem(name, lint.location, Luau::LintWarning::getName(lint.code), lint.text));
+		}
+
+		for (const Luau::LintWarning& lint : checked.lintResult.warnings) {
+			this->_logger->warn("{}", this->problem(name, lint.location, Luau::LintWarning::getName(lint.code), lint.text));
+		}
+
+		for (const std::string& error : errors) {
+			this->_logger->error("{}", error);
+		}
+
+		return errors;
 	}
 	// -------------
 
@@ -101,27 +134,7 @@ namespace rawrbox {
 		}
 
 		this->_frontend->markDirty(name);
-		const Luau::CheckResult checked = this->_frontend->check(name);
-
-		std::vector<std::string> errors = std::exchange(static_cast<FolderConfig*>(this->_config.get())->errors, {});
-		for (const Luau::TypeError& error : checked.errors) {
-			const char* kind = Luau::get_if<Luau::SyntaxError>(&error.data) != nullptr ? "SyntaxError" : "TypeError";
-			errors.push_back(this->problem(name, error.location, kind, Luau::toString(error, {.fileResolver = this->_files.get()})));
-		}
-
-		for (const Luau::LintWarning& lint : checked.lintResult.errors) {
-			errors.push_back(this->problem(name, lint.location, Luau::LintWarning::getName(lint.code), lint.text));
-		}
-
-		for (const Luau::LintWarning& lint : checked.lintResult.warnings) {
-			this->_logger->warn("{}", this->problem(name, lint.location, Luau::LintWarning::getName(lint.code), lint.text));
-		}
-
-		for (const std::string& error : errors) {
-			this->_logger->error("{}", error);
-		}
-
-		return errors;
+		return this->errors(name);
 	}
 
 	std::vector<std::string> LuaChecker::checkFolder(const std::filesystem::path& folder) const {
@@ -133,11 +146,29 @@ namespace rawrbox {
 
 		std::ranges::sort(files);
 
-		std::vector<std::string> errors = {};
+		std::vector<std::string> names = {};
+		names.reserve(files.size());
 		for (const std::filesystem::path& file : files) {
-			std::ranges::move(this->check(file), std::back_inserter(errors));
+			names.push_back(file.lexically_normal().generic_string());
+			this->_frontend->markDirty(names.back());
 		}
 
-		return errors;
+		// Check all files at once ---
+		BS::thread_pool<> pool(CHECK_THREADS);
+
+		this->_frontend->queueModuleCheck(names);
+		this->_frontend->checkQueuedModules(std::nullopt, [&pool](std::vector<std::function<void()>> tasks) {
+			for (std::function<void()>& task : tasks) {
+				pool.detach_task(std::move(task));
+			}
+		});
+		// -------------
+
+		std::vector<std::string> err = {};
+		for (const std::string& name : names) {
+			std::ranges::move(this->errors(name), std::back_inserter(err));
+		}
+
+		return err;
 	}
 } // namespace rawrbox

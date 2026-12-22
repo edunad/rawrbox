@@ -12,6 +12,7 @@
 #pragma warning(pop)
 
 #include <algorithm>
+#include <utility>
 
 namespace rawrbox {
 	Stencil::Stencil(const rawrbox::Vector2u& size) : _size(size) {
@@ -477,7 +478,7 @@ namespace rawrbox {
 			}
 		}
 
-		this->_drawCalls.emplace_back(this->_currentDraw);
+		this->_drawCalls.push_back(std::move(this->_currentDraw));
 	}
 
 	void Stencil::internalDraw() {

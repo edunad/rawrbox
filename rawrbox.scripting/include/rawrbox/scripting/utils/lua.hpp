@@ -5,6 +5,7 @@
 #include <lualib.h>
 // --- LuaBridge.h needs to be included after lualib.h!
 #include <LuaBridge/LuaBridge.h>
+#include <LuaBridge/Variant.h>
 #pragma warning(pop)
 
 #include <rawrbox/utils/logger.hpp>
@@ -25,8 +26,10 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace rawrbox {
@@ -159,6 +162,33 @@ namespace rawrbox {
 			return {std::move(values), ""};
 			// ----
 		}
+
+		// REGISTER ---
+		template <typename T, typename... Constructors>
+		static int construct(lua_State* L) {
+			int results = 0;
+			const auto run = [L, &results]<typename Constructor>(std::type_identity<Constructor> /*constructor*/) {
+				using Arguments = luabridge::detail::function_arguments_t<Constructor>;
+
+				if (std::cmp_not_equal(std::tuple_size_v<Arguments>, lua_gettop(L) - 1)) return false;
+				if (!luabridge::detail::overload_type_checker<Arguments>(L, 2)) return false;
+
+				results = luabridge::detail::constructor_placement_proxy<T, Arguments>(L);
+				return true;
+			};
+
+			if (!(run(std::type_identity<Constructors>{}) || ...)) luaL_error(L, "No constructor found");
+			return results;
+		}
+
+		template <typename T, typename Other, typename Operator>
+		[[nodiscard]] static auto binary(Operator run) {
+			return [run](const T* self, const std::variant<T, Other>& other) {
+				if (self == nullptr) throw std::runtime_error("Left operand is nil");
+				return std::visit([&run, self](const auto& value) { return run(*self, value); }, other);
+			};
+		}
+		// ---
 
 		static void compileAndLoadFile(lua_State* L, const std::string& chunkID, const std::filesystem::path& path);
 		static void compileAndLoadScript(lua_State* L, const std::string& chunkID, const std::string& script);

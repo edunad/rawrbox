@@ -3,6 +3,8 @@
 #include <rawrbox/math/vector4.hpp>
 #include <rawrbox/scripting/utils/lua.hpp>
 
+#include <functional>
+
 namespace rawrbox {
 	class Vector4Wrapper {
 		template <typename T = int>
@@ -14,7 +16,7 @@ namespace rawrbox {
 					    .beginClass<VEC>(name.c_str());
 
 			classDef
-			    .template addConstructor<void(), void(VEC), void(T), void(T, T, T, T), void(const std::array<T, 4>&), void(rawrbox::Vector3_t<T>, T), void(rawrbox::Vector2_t<T>, T, T)>()
+			    .addStaticFunction("__call", &rawrbox::LuaUtils::construct<VEC, void(), void(VEC), void(T), void(T, T, T, T), void(const std::array<T, 4>&), void(rawrbox::Vector3_t<T>, T), void(rawrbox::Vector2_t<T>, T, T)>)
 			    .addProperty("x", &VEC::x)
 			    .addProperty("y", &VEC::y)
 			    .addProperty("z", &VEC::z)
@@ -53,25 +55,11 @@ namespace rawrbox {
 			    .addFunction("min", &VEC::min)
 			    .addFunction("max", &VEC::max)
 
-			    .addFunction("__add",
-				luabridge::overload<T>(&VEC::operator+),
-				luabridge::overload<const VEC&>(&VEC::operator+))
-
-			    .addFunction("__sub",
-				luabridge::overload<T>(&VEC::operator-),
-				luabridge::overload<const VEC&>(&VEC::operator-))
-
-			    .addFunction("__mul",
-				luabridge::overload<T>(&VEC::operator*),
-				luabridge::overload<const VEC&>(&VEC::operator*))
-
-			    .addFunction("__div",
-				luabridge::overload<T>(&VEC::operator/),
-				luabridge::overload<const VEC&>(&VEC::operator/))
-
-			    .addFunction("__eq",
-				luabridge::overload<T>(&VEC::operator==),
-				luabridge::overload<const VEC&>(&VEC::operator==))
+			    .addFunction("__add", rawrbox::LuaUtils::binary<VEC, T>(std::plus<>{}))
+			    .addFunction("__sub", rawrbox::LuaUtils::binary<VEC, T>(std::minus<>{}))
+			    .addFunction("__mul", rawrbox::LuaUtils::binary<VEC, T>(std::multiplies<>{}))
+			    .addFunction("__div", rawrbox::LuaUtils::binary<VEC, T>(std::divides<>{}))
+			    .addFunction("__eq", rawrbox::LuaUtils::binary<VEC, T>(std::equal_to<>{}))
 
 			    .addFunction("__ne",
 				luabridge::overload<T>(&VEC::operator!=),

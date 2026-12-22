@@ -13,6 +13,9 @@
 #include <imgui.h>
 // ---------------
 
+#include <cstring>
+#include <span>
+
 #ifdef RAWRBOX_IMGUI_IMPLOT
 	#include <implot.h>
 #endif
@@ -45,12 +48,12 @@ namespace rawrbox {
 
 		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 
-		for (ImDrawList* pCmdList : data->CmdLists) {
-			std::vector<uint32_t> indices(pCmdList->IdxBuffer.Size);
-			std::memcpy(indices.data(), pCmdList->IdxBuffer.Data, pCmdList->IdxBuffer.Size * sizeof(ImDrawIdx));
+		std::vector<rawrbox::PosUVColorVertexData> vertices = {};
+		std::vector<uint32_t> indices = {};
+		std::vector<uint32_t> rendered = {};
 
-			std::vector<rawrbox::PosUVColorVertexData> vertices(pCmdList->VtxBuffer.Size);
-			std::memcpy(vertices.data(), pCmdList->VtxBuffer.Data, pCmdList->VtxBuffer.Size * sizeof(ImDrawVert));
+		for (ImDrawList* pCmdList : data->CmdLists) {
+			rendered.assign(static_cast<size_t>(pCmdList->VtxBuffer.Size), 0U);
 
 			for (const ImDrawCmd& pCmd : pCmdList->CmdBuffer) {
 				if (pCmd.UserCallback != nullptr) {
@@ -66,23 +69,6 @@ namespace rawrbox {
 
 				if (pCmd.ElemCount == 0) continue;
 
-				// Draw order ----
-				std::vector<uint32_t> cmdIndices(indices.begin() + pCmd.IdxOffset, indices.begin() + pCmd.IdxOffset + pCmd.ElemCount);
-				for (uint32_t& index : cmdIndices) {
-					index += pCmd.VtxOffset;
-				}
-				// ------------
-
-				// Texturing ----
-				const rawrbox::TextureBase* texture = pCmd.GetTexID();
-				if (texture == nullptr) texture = rawrbox::MISSING_TEXTURE.get();
-
-				for (const uint32_t verticeIndex : cmdIndices) {
-					vertices[verticeIndex].textureID = texture->getTextureID();
-					vertices[verticeIndex].uv.z = static_cast<float>(texture->getSlice());
-				}
-				// ------------
-
 				// Apply scissor/clipping rectangle
 				rawrbox::AABBu Scissor(
 				    static_cast<uint32_t>((pCmd.ClipRect.x - data->DisplayPos.x) * data->FramebufferScale.x),
@@ -92,10 +78,42 @@ namespace rawrbox {
 
 				if (!Scissor.valid()) continue;
 
+				const rawrbox::TextureBase* texture = pCmd.GetTexID();
+				if (texture == nullptr) texture = rawrbox::MISSING_TEXTURE.get();
+
+				const uint32_t textureID = texture->getTextureID();
+				const float slice = static_cast<float>(texture->getSlice());
+
+				// Copy changed vertices only ----
+				vertices.clear();
+				indices.clear();
+
+				const std::span<const ImDrawIdx> used(pCmdList->IdxBuffer.Data + pCmd.IdxOffset, pCmd.ElemCount);
+
+				for (const ImDrawIdx index : used) {
+					const size_t source = static_cast<size_t>(pCmd.VtxOffset) + index;
+					if (rendered[source] == 0U) {
+						rawrbox::PosUVColorVertexData& vertex = vertices.emplace_back();
+						std::memcpy(&vertex, &pCmdList->VtxBuffer.Data[source], sizeof(ImDrawVert));
+
+						vertex.textureID = textureID;
+						vertex.uv.z = slice;
+
+						rendered[source] = static_cast<uint32_t>(vertices.size());
+					}
+
+					indices.push_back(rendered[source] - 1U);
+				}
+
+				for (const ImDrawIdx index : used) {
+					rendered[static_cast<size_t>(pCmd.VtxOffset) + index] = 0U;
+				}
+				// ------------
+
 				stencil->pushOptimize(false);
 				stencil->pushClipping({Scissor, true});
 
-				stencil->drawVertices(vertices, cmdIndices);
+				stencil->drawVertices(vertices, indices);
 
 				stencil->popClipping();
 				stencil->popOptimize();
