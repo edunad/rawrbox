@@ -98,7 +98,7 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	SECTION("rawrbox::Color::toHEX") {
 		std::string col = rawrbox::Colori(255, 0, 255, 255).toHEX();
 
-		REQUIRE(col == "#ff00ff");
+		REQUIRE(col == "#ff00ffff");
 		REQUIRE(col.size() == 9);
 	}
 
