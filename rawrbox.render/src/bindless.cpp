@@ -36,8 +36,8 @@ namespace rawrbox {
 		if (BindlessManager::signature != nullptr) RAWRBOX_CRITICAL("Signature already bound!");
 		BindlessManager::_logger->info("Initializing bindless manager");
 
-		auto* renderer = rawrbox::RENDERER;
-		auto* device = renderer->device();
+		rawrbox::RendererBase* renderer = rawrbox::RENDERER;
+		Diligent::IRenderDevice* device = renderer->device();
 
 		// Reserve max textures ---
 		BindlessManager::_textureHandles.reserve(RB_RENDER_MAX_TEXTURES);
@@ -114,8 +114,8 @@ namespace rawrbox {
 
 	// SIGNATURES ---------
 	void BindlessManager::createSignatures() {
-		auto* renderer = rawrbox::RENDERER;
-		auto* device = renderer->device();
+		rawrbox::RendererBase* renderer = rawrbox::RENDERER;
+		Diligent::IRenderDevice* device = renderer->device();
 
 		Diligent::PipelineResourceSignatureDesc PRSDesc;
 		PRSDesc.Name = "RawrBox::SIGNATURE::BINDLESS";
@@ -134,7 +134,7 @@ namespace rawrbox {
 		    {Diligent::SHADER_TYPE_VERTEX | Diligent::SHADER_TYPE_PIXEL | Diligent::SHADER_TYPE_GEOMETRY, "SCamera", 1, Diligent::SHADER_RESOURCE_TYPE_CONSTANT_BUFFER, Diligent::SHADER_RESOURCE_VARIABLE_TYPE_STATIC, Diligent::PIPELINE_RESOURCE_FLAG_NO_DYNAMIC_BUFFERS}};
 
 		// Add extra signatures ----
-		for (const auto& plugin : renderer->getPlugins()) {
+		for (const std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : renderer->getPlugins()) {
 			if (plugin.second == nullptr) continue;
 			plugin.second->signatures(resources);
 		}
@@ -193,7 +193,7 @@ namespace rawrbox {
 		BindlessManager::signature->GetStaticVariableByName(Diligent::SHADER_TYPE_PIXEL, "Constants")->Set(BindlessManager::signatureBufferPixel);
 		// ------------
 		// Add extra binds ----
-		for (const auto& plugin : rawrbox::RENDERER->getPlugins()) {
+		for (const std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : rawrbox::RENDERER->getPlugins()) {
 			if (plugin.second == nullptr) continue;
 			plugin.second->bindStatic(*BindlessManager::signature);
 		}
@@ -202,7 +202,7 @@ namespace rawrbox {
 		BindlessManager::signature->CreateShaderResourceBinding(&BindlessManager::signatureBind, true);
 
 		// Bind signature bind ----
-		for (const auto& plugin : rawrbox::RENDERER->getPlugins()) {
+		for (const std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : rawrbox::RENDERER->getPlugins()) {
 			if (plugin.second == nullptr) continue;
 			plugin.second->bindMutable(*BindlessManager::signatureBind);
 		}
@@ -233,7 +233,7 @@ namespace rawrbox {
 
 		// UPDATE TEXTURES ---
 		for (size_t i = 0; i < BindlessManager::_updateTextures.size();) {
-			auto* texture = BindlessManager::_updateTextures[i];
+			rawrbox::TextureBase* texture = BindlessManager::_updateTextures[i];
 			if (texture == nullptr || !texture->requiresUpdate()) {
 				BindlessManager::_updateTextures.erase(BindlessManager::_updateTextures.begin() + static_cast<std::ptrdiff_t>(i));
 				continue;
@@ -266,9 +266,9 @@ namespace rawrbox {
 		if (BindlessManager::signature == nullptr) RAWRBOX_CRITICAL("Signature not bound! Did you call init?");
 		if (texture.isRegistered()) return; // Check if it's already registered --
 
-		auto* pDepthSRV = texture.getDepth(); // Get depth
+		Diligent::ITextureView* pDepthSRV = texture.getDepth(); // Get depth
 		if (pDepthSRV != nullptr) {
-			auto id = BindlessManager::internalRegister(pDepthSRV, rawrbox::TEXTURE_TYPE::PIXEL);
+			uint32_t id = BindlessManager::internalRegister(pDepthSRV, rawrbox::TEXTURE_TYPE::PIXEL);
 			BindlessManager::_logger->debug("Registering {} bindless texture '{}' on slot '{}'", fmt::styled("DEPTH", fmt::fg(fmt::color::red)), fmt::styled(texture.getName(), fmt::fg(fmt::color::violet)), fmt::styled(std::to_string(id), fmt::fg(fmt::color::violet)));
 
 			// Register depth
@@ -284,11 +284,11 @@ namespace rawrbox {
 		if (BindlessManager::signature == nullptr) RAWRBOX_CRITICAL("Signature not bound! Did you call init?");
 		if (texture.isRegistered()) return; // Check if it's already registered --
 
-		auto* pTextureSRV = texture.getHandle(); // Get shader resource view from the texture
+		Diligent::ITextureView* pTextureSRV = texture.getHandle(); // Get shader resource view from the texture
 		if (pTextureSRV == nullptr) RAWRBOX_CRITICAL("Failed to register texture '{}'! Texture view is null, not uploaded?", texture.getName());
 
 		const bool isVertex = texture.getType() == rawrbox::TEXTURE_TYPE::VERTEX;
-		const auto id = BindlessManager::internalRegister(pTextureSRV, texture.getType());
+		const uint32_t id = BindlessManager::internalRegister(pTextureSRV, texture.getType());
 		BindlessManager::_logger->debug("Registering bindless {} texture '{}' on slot '{}'", isVertex ? "vertex" : "pixel", fmt::styled(texture.getName(), fmt::fg(fmt::color::violet)), fmt::styled(std::to_string(id), fmt::fg(fmt::color::violet)));
 
 		// Register for updates
@@ -301,13 +301,13 @@ namespace rawrbox {
 		if (BindlessManager::signature == nullptr) RAWRBOX_CRITICAL("Signature not bound! Did you call init?");
 		if (!texture.isRegistered()) RAWRBOX_CRITICAL("Texture '{}' is not registered!", texture.getName());
 
-		auto* view = texture.getHandle();
+		Diligent::ITextureView* view = texture.getHandle();
 		if (view == nullptr) RAWRBOX_CRITICAL("Failed to update texture '{}'! Texture view is null, not uploaded?", texture.getName());
 
 		const bool isVertex = texture.getType() == rawrbox::TEXTURE_TYPE::VERTEX;
-		auto& handler = isVertex ? BindlessManager::_vertexTextureHandles : BindlessManager::_textureHandles;
+		std::vector<Diligent::IDeviceObject*>& handler = isVertex ? BindlessManager::_vertexTextureHandles : BindlessManager::_textureHandles;
 
-		const auto id = texture.getTextureID();
+		const uint32_t id = texture.getTextureID();
 		if (id >= handler.size()) RAWRBOX_CRITICAL("Index '{}' not found!", id);
 
 		handler[id] = view;
@@ -321,8 +321,8 @@ namespace rawrbox {
 	}
 
 	void BindlessManager::updateTextureHandle(rawrbox::TextureRender& texture) {
-		auto* depth = texture.getDepth();
-		const auto depthId = texture.getDepthTextureID();
+		Diligent::ITextureView* depth = texture.getDepth();
+		const uint32_t depthId = texture.getDepthTextureID();
 
 		if (depth != nullptr && depthId != 0) {
 			if (depthId >= BindlessManager::_textureHandles.size()) RAWRBOX_CRITICAL("Depth index '{}' not found!", depthId);
@@ -338,10 +338,10 @@ namespace rawrbox {
 		if (BindlessManager::signature == nullptr || !texture.isRegistered()) return;
 
 		const bool isVertex = texture.getType() == rawrbox::TEXTURE_TYPE::VERTEX;
-		auto& handler = isVertex ? BindlessManager::_vertexTextureHandles : BindlessManager::_textureHandles;
+		std::vector<Diligent::IDeviceObject*>& handler = isVertex ? BindlessManager::_vertexTextureHandles : BindlessManager::_textureHandles;
 
-		const auto id = texture.getTextureID();
-		const auto depthId = texture.getDepthTextureID();
+		const uint32_t id = texture.getTextureID();
+		const uint32_t depthId = texture.getDepthTextureID();
 
 		if (id >= handler.size()) RAWRBOX_CRITICAL("Index '{}' not found!", id);
 		if (depthId >= handler.size()) RAWRBOX_CRITICAL("Depth index '{}' not found!", depthId);
@@ -369,8 +369,8 @@ namespace rawrbox {
 
 	uint32_t BindlessManager::internalRegister(Diligent::ITextureView* view, rawrbox::TEXTURE_TYPE type) {
 		const bool isVertex = type == rawrbox::TEXTURE_TYPE::VERTEX;
-		const auto max = isVertex ? RB_RENDER_MAX_VERTEX_TEXTURES : RB_RENDER_MAX_TEXTURES;
-		auto& handler = isVertex ? BindlessManager::_vertexTextureHandles : BindlessManager::_textureHandles;
+		const int max = isVertex ? RB_RENDER_MAX_VERTEX_TEXTURES : RB_RENDER_MAX_TEXTURES;
+		std::vector<Diligent::IDeviceObject*>& handler = isVertex ? BindlessManager::_vertexTextureHandles : BindlessManager::_textureHandles;
 
 		const int size = static_cast<int>(handler.size());
 		if (size == static_cast<int>(max / 1.2F)) BindlessManager::_logger->warn("Aproaching max texture limit of {}", fmt::styled(std::to_string(max), fmt::fg(fmt::color::red)));

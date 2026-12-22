@@ -20,14 +20,14 @@ namespace rawrbox {
 			    .beginNamespace("bass", {})
 
 			    // UTILS -----
-			    .addFunction("getMasterVolume", &BASS::getMasterVolume)
-			    .addFunction("setMasterVolume", &BASS::setMasterVolume)
-			    .addFunction("setListenerLocation", &BASS::setListenerLocation)
+			    .addFunction("getMasterVolume", &rawrbox::BASS::getMasterVolume)
+			    .addFunction("setMasterVolume", &rawrbox::BASS::setMasterVolume)
+			    .addFunction("setListenerLocation", &rawrbox::BASS::setListenerLocation)
 			    // -----
 
 			    // LOAD -----
 			    .addFunction("loadSound", [](const std::string& path, std::optional<uint32_t> flags, lua_State* L) {
-				    const auto fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
+				    const std::expected<std::filesystem::path, std::string> fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
 				    if (!fixedPath) throw std::runtime_error(fixedPath.error());
 
 #ifdef RAWRBOX_RESOURCES
@@ -35,13 +35,13 @@ namespace rawrbox {
 					    fmt::print("Loading '{}' RUNTIME! You should load content on the mod's load stage!\n", fixedPath.value().generic_string());
 				    }
 #endif
-				    auto* sound = BASS::loadSound(fixedPath.value(), flags.value_or(0));
+				    rawrbox::SoundBase* sound = rawrbox::BASS::loadSound(fixedPath.value(), flags.value_or(0));
 				    if (sound == nullptr) throw std::runtime_error(fmt::format("Failed to load sound '{}'", path));
 
 				    return sound->createInstance();
 			    })
 			    .addFunction("loadHTTPSound", [](const std::string& url, std::optional<uint32_t> flags) {
-				    auto* sound = BASS::loadHTTPSound(url, flags.value_or(0));
+				    rawrbox::SoundBase* sound = rawrbox::BASS::loadHTTPSound(url, flags.value_or(0));
 				    if (sound == nullptr) throw std::runtime_error(fmt::format("[RawrBox-Resources] Failed to load http sound '{}'", url));
 
 				    return sound->createInstance();

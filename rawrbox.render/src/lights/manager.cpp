@@ -25,7 +25,7 @@ namespace rawrbox {
 	std::vector<uint32_t> LIGHTS::_zbins = {};
 
 	const rawrbox::CameraBase* LIGHTS::_zbinCamera = nullptr;
-	uint64_t LIGHTS::_zbinFrame = 0;
+	rawrbox::Matrix4x4 LIGHTS::_zbinViewProj = {};
 	rawrbox::Vector2f LIGHTS::_zbinNearFar = {};
 
 	bool LIGHTS::_BINS_DIRTY = true;
@@ -57,7 +57,7 @@ namespace rawrbox {
 	void LIGHTS::init() {
 		LIGHTS::_lights.reserve(16); // OFFSET
 
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
 		// Init uniforms
 		{
@@ -67,7 +67,7 @@ namespace rawrbox {
 			BuffDesc.BindFlags = Diligent::BIND_UNIFORM_BUFFER;
 			BuffDesc.Size = sizeof(rawrbox::LightConstants);
 
-			auto settings = LIGHTS::getGPUConstants();
+			rawrbox::LightConstants settings = LIGHTS::getGPUConstants();
 
 			Diligent::BufferData data;
 			data.pData = &settings;
@@ -164,7 +164,7 @@ namespace rawrbox {
 	}
 
 	rawrbox::LightConstants LIGHTS::getGPUConstants() {
-		auto settings = LIGHTS::_settings;
+		rawrbox::LightConstants settings = LIGHTS::_settings;
 		settings.ambientColor = LIGHTS::_settings.ambientColor.toLinear();
 
 		if (!LIGHTS::_BINNED) settings.lightSettings.y = settings.lightSettings.z; // Directional only, they are first on the buffer
@@ -175,7 +175,7 @@ namespace rawrbox {
 		if (!LIGHTS::_CONSTANTS_DIRTY) return;
 		LIGHTS::_CONSTANTS_DIRTY = false;
 
-		auto settings = LIGHTS::getGPUConstants();
+		rawrbox::LightConstants settings = LIGHTS::getGPUConstants();
 
 		// BARRIER -----
 		rawrbox::BarrierUtils::barrier({{LIGHTS::uniforms, Diligent::RESOURCE_STATE_CONSTANT_BUFFER, Diligent::RESOURCE_STATE_COPY_DEST, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
@@ -195,7 +195,7 @@ namespace rawrbox {
 		// Active lights ---
 		LIGHTS::_data.clear();
 
-		for (auto& l : LIGHTS::_lights) {
+		for (std::shared_ptr<rawrbox::LightBase>& l : LIGHTS::_lights) {
 			if (!l->isActive()) continue;
 			if (LIGHTS::_data.size() >= RB_RENDER_MAX_LIGHTS) {
 				LIGHTS::_logger->warn("Too many active lights, only the first {} will be rendered", RB_RENDER_MAX_LIGHTS);
@@ -206,7 +206,7 @@ namespace rawrbox {
 		}
 		// ----
 
-		const auto total = static_cast<uint32_t>(LIGHTS::_data.size());
+		const uint32_t total = static_cast<uint32_t>(LIGHTS::_data.size());
 		if (LIGHTS::_settings.lightSettings.y != total) {
 			LIGHTS::_settings.lightSettings.y = total;
 			LIGHTS::_CONSTANTS_DIRTY = true;
@@ -220,7 +220,7 @@ namespace rawrbox {
 		LIGHTS::_DIRECTIONAL_DIRTY = true;
 
 		size_t index = 0;
-		for (auto& l : LIGHTS::_lights) {
+		for (std::shared_ptr<rawrbox::LightBase>& l : LIGHTS::_lights) {
 			if (!l->isActive()) continue;
 			if (index >= LIGHTS::_data.size()) break;
 
@@ -234,7 +234,7 @@ namespace rawrbox {
 		LIGHTS::_DIRECTIONAL_DIRTY = false;
 
 		size_t directional = 0;
-		for (const auto& light : LIGHTS::_data) {
+		for (const rawrbox::LightDataVertex& light : LIGHTS::_data) {
 			if (static_cast<rawrbox::LightType>(light.type & rawrbox::LightDataVertex::TYPE_MASK) != rawrbox::LightType::DIRECTIONAL) continue;
 			if (directional >= LIGHTS::_sorted.size()) break;
 
@@ -242,7 +242,7 @@ namespace rawrbox {
 		}
 
 		if (directional == 0) return;
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 		if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
 		rawrbox::BarrierUtils::barrier({{LIGHTS::_buffer, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::RESOURCE_STATE_COPY_DEST, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
@@ -251,16 +251,17 @@ namespace rawrbox {
 	}
 
 	bool LIGHTS::updateBins(const rawrbox::CameraBase& camera) {
-		const auto& view = camera.getViewMtx();
-		const rawrbox::Vector2f nearFar = {rawrbox::MAIN_CAMERA->getZNear(), rawrbox::MAIN_CAMERA->getZFar()}; // Must match SCamera NearFar (shared, main camera)
+		const rawrbox::Matrix4x4& view = camera.getViewMtx();
+		const rawrbox::Matrix4x4 viewProj = camera.getProjMtx() * view;
+		const rawrbox::Vector2f nearFar = {camera.getZNear(), camera.getZFar()};
 
-		if (!LIGHTS::_BINS_DIRTY && LIGHTS::_zbinCamera == &camera && LIGHTS::_zbinFrame == camera.getMoveDirty() && LIGHTS::_zbinNearFar == nearFar) return false;
+		if (!LIGHTS::_BINS_DIRTY && LIGHTS::_zbinCamera == &camera && LIGHTS::_zbinViewProj == viewProj && LIGHTS::_zbinNearFar == nearFar) return false;
 
 		LIGHTS::_BINS_DIRTY = false;
 		LIGHTS::_DIRECTIONAL_DIRTY = false;
 
 		LIGHTS::_zbinCamera = &camera;
-		LIGHTS::_zbinFrame = camera.getMoveDirty();
+		LIGHTS::_zbinViewProj = viewProj;
 		LIGHTS::_zbinNearFar = nearFar;
 
 		// Split by type ---
@@ -271,7 +272,7 @@ namespace rawrbox {
 		LIGHTS::_viewBounds.resize(LIGHTS::_data.size());
 
 		for (size_t i = 0; i < LIGHTS::_data.size(); i++) {
-			const auto& light = LIGHTS::_data[i];
+			const rawrbox::LightDataVertex& light = LIGHTS::_data[i];
 
 			if (static_cast<rawrbox::LightType>(light.type & rawrbox::LightDataVertex::TYPE_MASK) == rawrbox::LightType::DIRECTIONAL) {
 				LIGHTS::_sorted.push_back(light);
@@ -282,7 +283,7 @@ namespace rawrbox {
 			}
 		}
 
-		const auto directional = static_cast<uint32_t>(LIGHTS::_sorted.size());
+		const uint32_t directional = static_cast<uint32_t>(LIGHTS::_sorted.size());
 		if (LIGHTS::_settings.lightSettings.z != directional) {
 			LIGHTS::_settings.lightSettings.z = directional;
 			LIGHTS::_CONSTANTS_DIRTY = true;
@@ -292,14 +293,14 @@ namespace rawrbox {
 		// Sort by depth ---
 		rawrbox::ClusteredUtils::build(LIGHTS::_entries, directional, nearFar.x, nearFar.y, LIGHTS::_zbins);
 
-		for (const auto& entry : LIGHTS::_entries) {
+		for (const rawrbox::ZBinEntry& entry : LIGHTS::_entries) {
 			LIGHTS::_sorted.push_back(LIGHTS::_data[entry.index]);
 			LIGHTS::_bounds.push_back(LIGHTS::_viewBounds[entry.index]);
 		}
 		// ----
 
 		// Upload ---
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		if (!LIGHTS::_sorted.empty()) {
 			rawrbox::BarrierUtils::barrier({{LIGHTS::_buffer, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::RESOURCE_STATE_COPY_DEST, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
@@ -341,7 +342,7 @@ namespace rawrbox {
 
 	// UTILS ----
 	void LIGHTS::setEnabled(bool enabled) {
-		auto fullbright = static_cast<uint32_t>(enabled);
+		uint32_t fullbright = static_cast<uint32_t>(enabled);
 		if (LIGHTS::_settings.lightSettings.x == fullbright) return;
 
 		LIGHTS::_settings.lightSettings.x = fullbright;
@@ -352,7 +353,7 @@ namespace rawrbox {
 
 #ifdef _DEBUG
 	void LIGHTS::setDebug(bool enabled) {
-		auto debug = static_cast<uint32_t>(enabled);
+		uint32_t debug = static_cast<uint32_t>(enabled);
 		if (LIGHTS::_settings.lightSettings.w == debug) return;
 
 		LIGHTS::_settings.lightSettings.w = debug;
@@ -385,25 +386,25 @@ namespace rawrbox {
 		data.direction = light.getDirection();
 
 		// Encode shadow slot into the type
-		const auto shadowSlot = light.getShadowSlot();
+		const std::optional<uint32_t> shadowSlot = light.getShadowSlot();
 		data.type = static_cast<uint32_t>(light.getType()) | ((shadowSlot.has_value() ? shadowSlot.value() + 1U : 0U) << rawrbox::LightDataVertex::SHADOW_SHIFT);
 		// ------
 
-		const auto color = light.getColor();
+		const rawrbox::Colorf color = light.getColor();
 		const float scale = std::max({color.r, color.g, color.b, 1.F});
-		const auto radiance = (color / scale).toLinear().rgb() * (scale * light.getIntensity());
+		const rawrbox::Vector3f radiance = (color / scale).toLinear().rgb() * (scale * light.getIntensity());
 
 		data.radiance = {
 		    static_cast<uint32_t>(rawrbox::PackUtils::toFP16(radiance.x)) | (static_cast<uint32_t>(rawrbox::PackUtils::toFP16(radiance.y)) << 16U),
 		    static_cast<uint32_t>(rawrbox::PackUtils::toFP16(radiance.z))};
 
 		if (light.getType() == rawrbox::LightType::SPOT) {
-			const auto spot = light.getData();
+			const rawrbox::Vector4f spot = light.getData();
 
 			data.cosPenumbra = std::cos(rawrbox::MathUtils::toRad(spot.x) / 2.F);
 			data.cosUmbra = std::cos(rawrbox::MathUtils::toRad(spot.y) / 2.F);
 		} else if (light.getType() == rawrbox::LightType::RECT) {
-			const auto rect = light.getData();
+			const rawrbox::Vector4f rect = light.getData();
 
 			// RE-USE UMBRA AND PENUMBRA
 			data.cosUmbra = std::bit_cast<float>(static_cast<uint32_t>(rawrbox::PackUtils::toFP16(rect.x)) | (static_cast<uint32_t>(rawrbox::PackUtils::toFP16(rect.y)) << 16U));
@@ -420,7 +421,7 @@ namespace rawrbox {
 			return {light.position.x, light.position.y, light.position.z, light.radius};
 
 		// https://bartwronski.com/2017/04/13/cull-that-cone/
-		const auto dir = light.direction / dirLength;
+		const rawrbox::Vector3f dir = light.direction / dirLength;
 		const float cosAngle = light.cosUmbra;
 		if (cosAngle <= 0.F) return {light.position.x, light.position.y, light.position.z, light.radius}; // Cone wider than 180 degrees
 

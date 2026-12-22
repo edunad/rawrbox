@@ -47,8 +47,8 @@ namespace rawrbox {
 		    .addStaticFunction("mtxProj", &rawrbox::Matrix4x4::mtxProj)
 		    .addStaticFunction("mtxProject", &rawrbox::Matrix4x4::mtxProject)
 
-		    .addFunction("__mul", luabridge::overload<rawrbox::Vector3f>(&Matrix4x4::operator*), luabridge::overload<Matrix4x4>(&Matrix4x4::operator*))
-		    .addFunction("__add", luabridge::overload<rawrbox::Vector3f>(&Matrix4x4::operator+), luabridge::overload<Matrix4x4>(&Matrix4x4::operator+))
+		    .addFunction("__mul", luabridge::overload<rawrbox::Vector3f>(&rawrbox::Matrix4x4::operator*), luabridge::overload<rawrbox::Matrix4x4>(&rawrbox::Matrix4x4::operator*))
+		    .addFunction("__add", luabridge::overload<rawrbox::Vector3f>(&rawrbox::Matrix4x4::operator+), luabridge::overload<rawrbox::Matrix4x4>(&rawrbox::Matrix4x4::operator+))
 		    .addFunction("__div", &rawrbox::Matrix4x4::operator/)
 		    .addFunction("__eq", &rawrbox::Matrix4x4::operator==)
 		    .addFunction("__ne", &rawrbox::Matrix4x4::operator!=)

@@ -75,12 +75,12 @@ namespace rawrbox {
 		RAWRBOX_DESTROY(this->_pool);
 		RAWRBOX_DESTROY(this->_canvas);
 
-		RAWRBOX_DESTROY(this->_signature);
 		RAWRBOX_DESTROY(this->_signatureBind);
-		RAWRBOX_DESTROY(this->_markSignature);
+		RAWRBOX_DESTROY(this->_signature);
 		RAWRBOX_DESTROY(this->_markBind);
-		RAWRBOX_DESTROY(this->_casterSignature);
+		RAWRBOX_DESTROY(this->_markSignature);
 		RAWRBOX_DESTROY(this->_casterBind);
+		RAWRBOX_DESTROY(this->_casterSignature);
 		// -------------
 	}
 
@@ -91,7 +91,7 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::initialize(const rawrbox::Vector2u& /*size*/) {
-		const auto& settings = this->_settings;
+		const rawrbox::ShadowSettings& settings = this->_settings;
 
 		// VALIDATE -----
 		if (!std::has_single_bit(settings.virtualSize) || !std::has_single_bit(settings.pageSize) || !std::has_single_bit(settings.poolSize))
@@ -122,7 +122,12 @@ namespace rawrbox {
 			RAWRBOX_CRITICAL("Invalid ShadowSettings! clipmapExtent must be bigger than 0");
 
 		if (this->_totalPages > 65535 || this->_totalPages < this->_totalFaces)
-			RAWRBOX_CRITICAL("Invalid ShadowSettings! shadow pool needs to be between {} 65535 pages", this->_totalFaces);
+			RAWRBOX_CRITICAL("Invalid ShadowSettings! shadow pool needs to be between {} and 65535 pages", this->_totalFaces);
+
+		const uint64_t groups = rawrbox::MathUtils::divideRound<uint64_t>(static_cast<uint64_t>(this->total()) * settings.maxLights, this->THREADS);
+		const uint32_t maxGroups = rawrbox::RENDERER->device()->GetAdapterInfo().ComputeShader.MaxThreadGroupCountX;
+		if (groups > maxGroups)
+			RAWRBOX_CRITICAL("Invalid ShadowSettings! Too many shadow pages, needs {} compute groups but the device only supports {}. Lower maxLights / virtualSize or increase pageSize", groups, maxGroups);
 		// --------------
 
 		// Setup buffers ---
@@ -151,7 +156,7 @@ namespace rawrbox {
 		if (this->_signature == nullptr) RAWRBOX_CRITICAL("Signature not initialized, did you call 'initialize'?");
 		if (rawrbox::MAIN_CAMERA == nullptr) RAWRBOX_CRITICAL("Main camera not initialized");
 
-		auto* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
+		rawrbox::ClusteredPlugin* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
 		if (cluster == nullptr) RAWRBOX_CRITICAL("The shadow plugin requires the `Clustered` renderer plugin");
 
 		// Setup buffers ---
@@ -231,7 +236,7 @@ namespace rawrbox {
 
 	void ShadowPlugin::setEnabled(const bool enabled) {
 		if (!enabled) {
-			for (const auto& light : rawrbox::LIGHTS::getLights()) {
+			for (const std::shared_ptr<rawrbox::LightBase>& light : rawrbox::LIGHTS::getLights()) {
 				light->setShadowSlot(std::nullopt);
 			}
 
@@ -246,15 +251,15 @@ namespace rawrbox {
 		if (rawrbox::MAIN_CAMERA == nullptr || this->_slots.empty()) return;
 
 		// Sort shadows based on camera distance ---
-		const auto& cameraPos = rawrbox::MAIN_CAMERA->getPos();
-		const auto cameraForward = rawrbox::MAIN_CAMERA->getForward();
-		const auto& proj = rawrbox::MAIN_CAMERA->getProjMtx();
+		const rawrbox::Vector3f cameraPos = rawrbox::MAIN_CAMERA->getEyePos();
+		const rawrbox::Vector3f cameraForward = rawrbox::MAIN_CAMERA->getForward();
+		const rawrbox::Matrix4x4& proj = rawrbox::MAIN_CAMERA->getProjMtx();
 
 		const float viewAngle = std::atan(std::sqrt(1.F / (proj[0] * proj[0]) + 1.F / (proj[5] * proj[5])));
 
 		this->_lightCandidate.clear();
-		for (const auto& light : rawrbox::LIGHTS::getLights()) {
-			const auto held = light->getShadowSlot();
+		for (const std::shared_ptr<rawrbox::LightBase>& light : rawrbox::LIGHTS::getLights()) {
+			const std::optional<uint32_t> held = light->getShadowSlot();
 			if (held.has_value() && (held.value() >= this->_slots.size() || this->_slots[held.value()].light.lock() != light)) light->setShadowSlot(std::nullopt);
 
 			if (!this->requestShadow(*light)) continue;
@@ -264,7 +269,7 @@ namespace rawrbox {
 				continue;
 			}
 
-			const auto offset = light->getWorldPos() - cameraPos;
+			const rawrbox::Vector3f offset = light->getWorldPos() - cameraPos;
 			const float distance = offset.length();
 			const float radius = light->getRadius();
 
@@ -274,7 +279,7 @@ namespace rawrbox {
 			this->_lightCandidate.push_back({.light = light, .hidden = !visible, .priority = distance / std::max(radius, 1e-4F) * keep});
 		}
 
-		const auto winners = std::min(this->_lightCandidate.size(), this->_slots.size());
+		const size_t winners = std::min(this->_lightCandidate.size(), this->_slots.size());
 		std::ranges::partial_sort(this->_lightCandidate, this->_lightCandidate.begin() + static_cast<std::ptrdiff_t>(winners), {}, [](const auto& candidate) {
 			return std::pair{candidate.hidden, candidate.priority};
 		});
@@ -283,15 +288,15 @@ namespace rawrbox {
 		// CLEANUP SLOTS ---
 		std::ranges::fill(this->_keepSlots, false);
 		for (size_t i = 0; i < winners; i++) {
-			const auto slot = this->_lightCandidate[i].light->getShadowSlot();
+			const std::optional<uint32_t> slot = this->_lightCandidate[i].light->getShadowSlot();
 			if (slot.has_value()) this->_keepSlots[slot.value()] = true;
 		}
 
 		for (uint32_t i = 0; i < this->_slots.size(); i++) {
-			auto& slot = this->_slots[i];
+			rawrbox::ShadowSlot& slot = this->_slots[i];
 			if (this->_keepSlots[i]) continue;
 
-			const auto light = slot.light.lock();
+			const std::shared_ptr<rawrbox::LightBase> light = slot.light.lock();
 			if (light == nullptr) continue;
 
 			light->setShadowSlot(std::nullopt);
@@ -302,13 +307,13 @@ namespace rawrbox {
 
 		auto freeSlot = this->_slots.begin();
 		for (size_t i = 0; i < winners; i++) {
-			const auto& light = this->_lightCandidate[i].light;
+			const std::shared_ptr<rawrbox::LightBase>& light = this->_lightCandidate[i].light;
 			if (light->getShadowSlot().has_value()) continue;
 
 			freeSlot = std::ranges::find_if(freeSlot, this->_slots.end(), [](const auto& slot) { return slot.light.expired(); });
 			*freeSlot = {.light = light};
 
-			const auto index = static_cast<uint32_t>(std::distance(this->_slots.begin(), freeSlot));
+			const uint32_t index = static_cast<uint32_t>(std::distance(this->_slots.begin(), freeSlot));
 			this->_slotFrames[index] = this->_frame + 1U;
 			this->resetFeedback(index);
 
@@ -341,8 +346,8 @@ namespace rawrbox {
 		if (!rawrbox::LIGHTS::isEnabled()) return;                              // Full bright, no shadows needed
 		if (&camera != rawrbox::MAIN_CAMERA || this->_activeSlots == 0) return; // Skip non-main cameras
 
-		auto* context = rawrbox::RENDERER->context();
-		const auto& size = camera.getRenderTarget()->getSize();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
+		const rawrbox::Vector2u& size = camera.getRenderTarget()->getSize();
 
 		this->_markBind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "CameraDepth")->Set(camera.getDepth());
 
@@ -364,10 +369,10 @@ namespace rawrbox {
 	// FRAME ---
 	void ShadowPlugin::readFeedback() {
 		// New first ---
-		auto staging = this->_readback->GetFirstCompleted();
+		rawrbox::ShadowReadback staging = this->_readback->GetFirstCompleted();
 		if (staging.buffer == nullptr) return;
 
-		for (auto newer = this->_readback->GetFirstCompleted(); newer.buffer != nullptr; newer = this->_readback->GetFirstCompleted()) {
+		for (rawrbox::ShadowReadback newer = this->_readback->GetFirstCompleted(); newer.buffer != nullptr; newer = this->_readback->GetFirstCompleted()) {
 			this->_readback->Recycle(std::move(staging));
 			this->_readbackPending--;
 
@@ -413,9 +418,9 @@ namespace rawrbox {
 
 		this->_activeSlots = 0;
 		for (uint32_t i = 0; i < this->_slots.size(); i++) {
-			auto& slot = this->_slots[i];
+			rawrbox::ShadowSlot& slot = this->_slots[i];
 
-			const auto light = slot.light.lock();
+			const std::shared_ptr<rawrbox::LightBase> light = slot.light.lock();
 			if (light == nullptr || !this->requestShadow(*light)) {
 				if (light != nullptr) light->setShadowSlot(std::nullopt);
 
@@ -425,10 +430,10 @@ namespace rawrbox {
 			}
 
 			const bool directional = light->getType() == rawrbox::LightType::DIRECTIONAL;
-			const auto position = directional ? rawrbox::Vector3f{} : light->getWorldPos();
+			const rawrbox::Vector3f position = directional ? rawrbox::Vector3f{} : light->getWorldPos();
 
 			const float radius = directional ? 1.F : light->getRadius();
-			const auto direction = light->getDirection();
+			const rawrbox::Vector3f direction = light->getDirection();
 
 			if (slot.position != position || slot.radius != radius || slot.directional != directional || (directional && slot.direction != direction)) {
 				slot.position = position;
@@ -460,9 +465,9 @@ namespace rawrbox {
 	void ShadowPlugin::updateCasters() {
 		rawrbox::SHADOWS::update();
 
-		for (const auto& bounds : rawrbox::SHADOWS::getInvalid()) {
+		for (const rawrbox::BBOX& bounds : rawrbox::SHADOWS::getInvalid()) {
 			for (uint32_t i = 0; i < this->_activeSlots; i++) {
-				const auto& slot = this->_slots[i];
+				const rawrbox::ShadowSlot& slot = this->_slots[i];
 				if (slot.light.expired() || !this->sphereIntersects(bounds, slot)) continue;
 
 				const uint32_t faces = this->getCasterFaces(bounds, slot);
@@ -475,7 +480,7 @@ namespace rawrbox {
 		rawrbox::SHADOWS::clearInvalid();
 
 		for (uint32_t i = 0; i < this->_activeSlots * 6U; i++) {
-			const auto& rect = this->_rects[i];
+			const rawrbox::Recti& rect = this->_rects[i];
 			if (rect.isEmpty()) continue;
 
 			this->_invalids.emplace_back((i / 6U) | ((i % 6U) << this->VIEW_FACE_SHIFT), rect.pack());
@@ -485,13 +490,13 @@ namespace rawrbox {
 	void ShadowPlugin::updateClipmaps(const rawrbox::CameraBase& camera) {
 		if (this->_activeSlots == 0) return;
 
-		const auto& pos = camera.getPos();
+		const rawrbox::Vector3f& pos = camera.getPos();
 		const int pageSize = static_cast<int>(this->_settings.pageSize);
 		const int half = static_cast<int>(this->_settings.virtualSize / 2U);
 
 		for (uint32_t i = 0; i < this->_activeSlots; i++) {
-			auto& slot = this->_slots[i];
-			auto& clipmap = this->_slotData[i];
+			rawrbox::ShadowSlot& slot = this->_slots[i];
+			rawrbox::ShadowSlotData& clipmap = this->_slotData[i];
 
 			if (slot.light.expired() || !slot.directional) {
 				clipmap = {.params = clipmap.params, .light = clipmap.light};
@@ -499,7 +504,7 @@ namespace rawrbox {
 			}
 
 			// Light space ---
-			const auto& forward = slot.direction;
+			const rawrbox::Vector3f& forward = slot.direction;
 			const rawrbox::Vector3f reference = std::abs(forward.y) < 0.99F ? rawrbox::Vector3f{0.F, 1.F, 0.F} : rawrbox::Vector3f{1.F, 0.F, 0.F};
 
 			slot.right = reference.cross(forward).normalized();
@@ -526,7 +531,7 @@ namespace rawrbox {
 				const rawrbox::Vector2i page = {static_cast<int>(std::floor(static_cast<float>(center.x) / static_cast<float>(pageSize))), static_cast<int>(std::floor(static_cast<float>(center.y) / static_cast<float>(pageSize)))};
 				const rawrbox::Vector2i origin = {page.x * pageSize - half, page.y * pageSize - half};
 
-				auto& current = slot.origins[level];
+				rawrbox::Vector2i& current = slot.origins[level];
 				if (current != origin) {
 					const rawrbox::Vector2i pages = {(origin.x - current.x) / pageSize, (origin.y - current.y) / pageSize};
 					const int last = static_cast<int>(this->_pages) - 1;
@@ -544,7 +549,7 @@ namespace rawrbox {
 
 				current = origin;
 
-				auto& packed = clipmap.origins[level / 2U];
+				rawrbox::Vector4i& packed = clipmap.origins[level / 2U];
 				if ((level & 1U) == 0) {
 					packed.x = origin.x;
 					packed.y = origin.y;
@@ -562,7 +567,7 @@ namespace rawrbox {
 	// -----------
 
 	void ShadowPlugin::updateConstants(const rawrbox::CameraBase& camera) {
-		const auto& size = camera.getRenderTarget()->getSize();
+		const rawrbox::Vector2u& size = camera.getRenderTarget()->getSize();
 
 		rawrbox::ShadowConstants constants = {};
 		constants.invView = rawrbox::Matrix4x4::mtxTranspose(rawrbox::Matrix4x4::mtxInverse(camera.getViewMtx()));
@@ -579,7 +584,7 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::recordCasters() {
-		const bool cameraCut = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getTeleportDirty() + this->MOTION_FRAMES;
+		this->_cameraCut = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getTeleportDirty() + this->MOTION_FRAMES;
 		const bool cameraMoved = rawrbox::FRAME <= rawrbox::MAIN_CAMERA->getMoveDirty() + this->MOTION_FRAMES;
 
 		for (uint32_t attempt = 0; attempt < 2; attempt++) {
@@ -596,7 +601,7 @@ namespace rawrbox {
 			this->_revision = rawrbox::SHADOWS::revision();
 
 			for (uint32_t i = 0; i < this->_activeSlots; i++) {
-				const auto& slot = this->_slots[i];
+				const rawrbox::ShadowSlot& slot = this->_slots[i];
 				if (slot.light.expired()) continue;
 
 				// SPOT CONES ---
@@ -613,7 +618,7 @@ namespace rawrbox {
 
 				// CASTER IN RANGE? ---
 				this->_slotCasters.clear();
-				for (const auto& entry : rawrbox::SHADOWS::getCasters()) {
+				for (const rawrbox::ShadowCasterEntry& entry : rawrbox::SHADOWS::getCasters()) {
 					if (!entry.caster->canCastShadows() || !this->sphereIntersects(entry.bounds, slot)) continue;
 
 					const uint32_t faces = this->getCasterFaces(entry.bounds, slot);
@@ -626,15 +631,12 @@ namespace rawrbox {
 				for (uint32_t face = 0; face < 6; face++) {
 					const uint32_t index = i * 6U + face;
 
-					if (((cone >> face) & 1U) == 0) {
-						if (this->_facePending[index] != 0) this->_batchRects[this->getBatch(i, face, rawrbox::ShadowMode::STATIC)] = this->getFullRect().pack();
-						continue;
-					}
+					if (((cone >> face) & 1U) == 0) continue;
 
 					rawrbox::Recti rect = rawrbox::Recti::empty();
-					const auto& requested = this->_faceRects[index];
+					const rawrbox::Recti& requested = this->_faceRects[index];
 
-					if (cameraCut || !this->_rects[index].isEmpty()) {
+					if (this->_cameraCut || !this->_rects[index].isEmpty()) {
 						rect = this->getFullRect();
 					} else if ((cameraMoved || this->_facePending[index] != 0) && !requested.isEmpty()) {
 						rect = requested.expand(this->MOTION_MARGIN).clamp(this->getFullRect());
@@ -652,7 +654,7 @@ namespace rawrbox {
 		if (this->_cullCasters.empty()) return;
 		rawrbox::RENDERER->context()->UpdateBuffer(this->_cullBuffer, 0, this->_cullData.size() * sizeof(rawrbox::Vector4u), this->_cullData.data(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 
-		for (const auto& cull : this->_cullCasters) {
+		for (const rawrbox::ShadowCullCaster& cull : this->_cullCasters) {
 			this->_signatureBind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "Instances")->Set(cull.instances.instances->GetDefaultView(Diligent::BUFFER_VIEW_SHADER_RESOURCE));
 			this->_signatureBind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "ShadowIndices")->Set(cull.instances.indices->GetDefaultView(Diligent::BUFFER_VIEW_UNORDERED_ACCESS));
 
@@ -672,8 +674,8 @@ namespace rawrbox {
 
 		if (mode == rawrbox::ShadowMode::STATIC) this->_batchRects[batch.batch] = rect.pack();
 
-		const auto draw = this->getDraw(batch, false);
-		for (const auto& caster : this->_slotCasters) {
+		const rawrbox::ShadowDraw draw = this->getDraw(batch, false);
+		for (const rawrbox::ShadowSlotCaster& caster : this->_slotCasters) {
 			if (caster.mode != mode || ((caster.faces >> face) & 1U) == 0) continue;
 			if (!this->getFaceRect(caster.bounds, this->_slots[slot], face).overlaps(rect)) continue;
 			if (mode == rawrbox::ShadowMode::DYNAMIC && this->isBehindReceivers(caster.bounds, slot, face)) continue;
@@ -685,9 +687,16 @@ namespace rawrbox {
 				auto cull = std::ranges::find(this->_cullCasters, caster.caster, &rawrbox::ShadowCullCaster::caster);
 				rawrbox::ShadowInstances instances = {};
 
-				if (cull == this->_cullCasters.end() && this->_cullData.size() + this->CULL_PARAMS + this->_activeSlots <= this->MAX_CULL_ENTRIES && caster.caster->getShadowInstances(instances)) {
-					const auto& mtx = instances.matrix;
-					const auto center = (instances.bounds.min + instances.bounds.max) * 0.5F;
+				uint32_t lights = 0;
+				if (cull == this->_cullCasters.end() && this->_cullData.size() + this->CULL_PARAMS + this->_activeSlots <= this->MAX_CULL_ENTRIES) {
+					for (uint32_t i = 0; i < this->_activeSlots; i++) {
+						if (this->canCullInstances(caster.bounds, this->_slots[i])) lights++;
+					}
+				}
+
+				if (lights != 0 && caster.caster->getShadowInstances(instances, lights)) {
+					const rawrbox::Matrix4x4& mtx = instances.matrix;
+					const rawrbox::Vector3f center = (instances.bounds.min + instances.bounds.max) * 0.5F;
 
 					this->_cullCasters.push_back({caster.caster, static_cast<uint32_t>(this->_cullData.size()), instances});
 					cull = std::prev(this->_cullCasters.end());
@@ -698,7 +707,10 @@ namespace rawrbox {
 
 					this->_cullData.push_back({std::bit_cast<uint32_t>(center.x), std::bit_cast<uint32_t>(center.y), std::bit_cast<uint32_t>(center.z), std::bit_cast<uint32_t>(instances.bounds.size.length() * 0.5F)});
 					this->_cullData.push_back({instances.total, this->_activeSlots, instances.capacity, 0U});
-					this->_cullData.resize(this->_cullData.size() + this->_activeSlots);
+
+					for (uint32_t i = 0; i < this->_activeSlots; i++) {
+						this->_cullData.emplace_back(0U, 0U, 0U, this->canCullInstances(caster.bounds, this->_slots[i]) ? 1U : 0U);
+					}
 				}
 
 				if (cull != this->_cullCasters.end()) this->_drawCounter = cull->entry + this->CULL_PARAMS + slot;
@@ -715,17 +727,17 @@ namespace rawrbox {
 		if (mode == rawrbox::ShadowMode::STATIC && this->_drawOverflow) this->_batchRects[batch.batch] = this->EMPTY_PACKED_RECT;
 		if (this->_drawRecords.size() == firstDraw) return;
 
-		auto& recorded = this->_batches.emplace_back(batch);
+		rawrbox::ShadowFaceBatch& recorded = this->_batches.emplace_back(batch);
 		recorded.casters = this->_batchCasters.size() - firstCaster;
 	}
 
 	rawrbox::ShadowDraw ShadowPlugin::getDraw(const rawrbox::ShadowFaceBatch& batch, bool bind) {
 		rawrbox::ShadowDraw draw = {};
 
-		draw.views = this->_mips;
+		draw.views = this->_slots[batch.slot].directional ? 1U : this->_mips;
 		draw.bind = bind;
 		draw.isVisible = [this, batch](const rawrbox::BBOX& bounds) {
-			const auto& data = this->_slots[batch.slot];
+			const rawrbox::ShadowSlot& data = this->_slots[batch.slot];
 
 			if (!this->sphereIntersects(bounds, data) || ((this->getCasterFaces(bounds, data) >> batch.face) & 1U) == 0) return false;
 			if (!this->getFaceRect(bounds, data, batch.face).overlaps(batch.rect)) return false;
@@ -753,14 +765,14 @@ namespace rawrbox {
 			draw.submit = [this, batch](const rawrbox::ShadowSubmit& submit) {
 				if (this->_drawRecords.size() >= this->MAX_DRAWS) {
 #ifdef _DEBUG
-					this->_logger->warn("Too many shadow caster draws! Only drawing {}", this->MAX_DRAWS);
+					if (!this->_drawOverflow) this->_logger->warn("Too many shadow caster draws! Only drawing {}", this->MAX_DRAWS);
 #endif
 
 					this->_drawOverflow = true;
 					return;
 				}
 
-				const auto rect = this->getFaceRect(submit.bounds, this->_slots[batch.slot], batch.face);
+				const rawrbox::Recti rect = this->getFaceRect(submit.bounds, this->_slots[batch.slot], batch.face);
 
 				this->_drawRecords.push_back({batch.batch, submit.view, this->_drawCounter == this->NO_COUNTER ? submit.instances : this->COUNTED | this->_drawCounter, rect.pack()});
 				this->_drawArgs.insert(this->_drawArgs.end(), {submit.indices, 0U, submit.firstIndex, submit.baseVertex, 0U});
@@ -771,7 +783,7 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::allocatePages() {
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 		const uint32_t entries = rawrbox::MathUtils::divideRound<uint32_t>(this->_activeSlots * this->total(), this->THREADS);
 
 		if (!this->_invalids.empty()) {
@@ -812,7 +824,7 @@ namespace rawrbox {
 
 	void ShadowPlugin::render() {
 		if (this->_batches.empty()) return;
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		const std::array<Diligent::StateTransitionDesc, 4> barriers = {{
 		    {this->_pageTable, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE},
@@ -827,8 +839,8 @@ namespace rawrbox {
 		context->CommitShaderResources(this->_casterBind, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 
 		// Create viewports ---
-		std::array<Diligent::Viewport, MAX_MIPS> viewports = {};
-		std::array<Diligent::Rect, MAX_MIPS> scissors = {};
+		std::array<Diligent::Viewport, ShadowPlugin::MAX_MIPS> viewports = {};
+		std::array<Diligent::Rect, ShadowPlugin::MAX_MIPS> scissors = {};
 
 		for (uint32_t mip = 0; mip < this->_mips; mip++) {
 			const uint32_t size = this->_settings.virtualSize >> mip;
@@ -845,8 +857,8 @@ namespace rawrbox {
 		this->_drawCursor = 0;
 
 		size_t caster = 0;
-		for (const auto& batch : this->_batches) {
-			auto draw = this->getDraw(batch, true);
+		for (const rawrbox::ShadowFaceBatch& batch : this->_batches) {
+			rawrbox::ShadowDraw draw = this->getDraw(batch, true);
 			this->bindDrawView(batch.batch * this->_mips, 0);
 
 			for (const size_t end = caster + batch.casters; caster < end; caster++) {
@@ -862,7 +874,7 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::resolvePages() {
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 		if (this->_activeSlots > 0) this->dispatch(this->_revision != rawrbox::SHADOWS::revision() ? this->_discardProgram : this->_resolveProgram, rawrbox::MathUtils::divideRound<uint32_t>(this->_activeSlots * this->total(), this->THREADS));
 
 		// Read compute data ---
@@ -870,7 +882,7 @@ namespace rawrbox {
 			const uint64_t faces = this->_totalFaces * sizeof(uint32_t);
 			constexpr uint64_t allocator = this->ALLOCATOR_ENTRIES * sizeof(uint32_t);
 
-			auto staging = this->_readback->GetRecycled();
+			rawrbox::ShadowReadback staging = this->_readback->GetRecycled();
 			if (staging.buffer == nullptr) {
 				Diligent::BufferDesc desc;
 				desc.Name = "RawrBox::Shadows::Readback";
@@ -905,11 +917,11 @@ namespace rawrbox {
 
 #ifdef _DEBUG
 	void ShadowPlugin::drawDebug(const rawrbox::CameraBase& camera) {
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		// COLOR, NO DEPTH ---
-		auto* target = camera.getColor(true);
-		auto* depth = camera.getDepth()->GetTexture();
+		Diligent::ITextureView* target = camera.getColor(true);
+		Diligent::ITexture* depth = camera.getDepth()->GetTexture();
 
 		rawrbox::BarrierUtils::barrier({
 		    {target->GetTexture(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_RENDER_TARGET, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE},
@@ -926,7 +938,7 @@ namespace rawrbox {
 		// -----------
 
 		// RECORD ---
-		auto* backBuffer = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
+		Diligent::ITextureView* backBuffer = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
 		context->SetRenderTargets(1, &backBuffer, rawrbox::RENDERER->swapChain()->GetDepthBufferDSV(), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
 
 		rawrbox::BarrierUtils::barrier({
@@ -939,7 +951,7 @@ namespace rawrbox {
 
 	void ShadowPlugin::dispatch(Diligent::IPipelineState* program, uint32_t groups) {
 		if (groups == 0) return;
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		context->SetPipelineState(program);
 		context->CommitShaderResources(this->_signatureBind, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
@@ -971,9 +983,9 @@ namespace rawrbox {
 
 	bool ShadowPlugin::isBehindReceivers(const rawrbox::BBOX& bounds, uint32_t slot, uint32_t face) const {
 		const float receiver = this->_receiverDepth[slot * 6U + face];
-		if (receiver <= 0.F || this->_slots[slot].directional) return false;
+		if (receiver <= 0.F || this->_cameraCut || this->_slots[slot].directional) return false;
 
-		const auto& data = this->_slots[slot];
+		const rawrbox::ShadowSlot& data = this->_slots[slot];
 		const rawrbox::Vector3f closest = {
 		    std::clamp(data.position.x, bounds.min.x, bounds.max.x),
 		    std::clamp(data.position.y, bounds.min.y, bounds.max.y),
@@ -1037,7 +1049,7 @@ namespace rawrbox {
 	}
 
 	bool ShadowPlugin::requestShadow(const rawrbox::LightBase& light) {
-		const auto type = light.getType();
+		const rawrbox::LightType type = light.getType();
 		if (!light.castShadows() || !light.isActive()) return false;
 		if (type == rawrbox::LightType::DIRECTIONAL) return true;
 
@@ -1052,8 +1064,12 @@ namespace rawrbox {
 		    std::clamp(slot.position.y, bounds.min.y, bounds.max.y),
 		    std::clamp(slot.position.z, bounds.min.z, bounds.max.z)};
 
-		const auto delta = closest - slot.position;
+		const rawrbox::Vector3f delta = closest - slot.position;
 		return delta.dot(delta) <= slot.radius * slot.radius;
+	}
+
+	bool ShadowPlugin::canCullInstances(const rawrbox::BBOX& bounds, const rawrbox::ShadowSlot& slot) {
+		return !slot.directional && !slot.light.expired() && ShadowPlugin::sphereIntersects(bounds, slot);
 	}
 
 	uint32_t ShadowPlugin::getCasterFaces(const rawrbox::BBOX& bounds, const rawrbox::ShadowSlot& slot) const {
@@ -1066,8 +1082,8 @@ namespace rawrbox {
 			return levels;
 		}
 
-		const auto min = bounds.min - slot.position;
-		const auto max = bounds.max - slot.position;
+		const rawrbox::Vector3f min = bounds.min - slot.position;
+		const rawrbox::Vector3f max = bounds.max - slot.position;
 
 		const auto closest = [](const float low, const float high) { return low > 0.F ? low : (high < 0.F ? -high : 0.F); };
 		const std::array<float, 3> closestAxis = {closest(min.x, max.x), closest(min.y, max.y), closest(min.z, max.z)};
@@ -1100,7 +1116,7 @@ namespace rawrbox {
 			    (corner & 2U) != 0 ? bounds.max.y : bounds.min.y,
 			    (corner & 4U) != 0 ? bounds.max.z : bounds.min.z};
 
-			const auto dir = point - slot.position;
+			const rawrbox::Vector3f dir = point - slot.position;
 			const float depth = dir.dot(FACE_FORWARD[face]);
 			if (depth <= 0.F || !std::isfinite(depth)) return this->getFullRect();
 
@@ -1135,11 +1151,11 @@ namespace rawrbox {
 
 		const float texelSize = this->getClipmapTexelSize(level);
 		const float pageSize = static_cast<float>(this->_settings.pageSize);
-		const auto origin = slot.origins[level].cast<float>();
+		const rawrbox::Vector2f origin = slot.origins[level].cast<float>();
 		const float pages = static_cast<float>(this->_pages);
 
-		const auto first = ((low / texelSize - origin) / pageSize).floor();
-		const auto last = ((high / texelSize - origin) / pageSize).floor();
+		const rawrbox::Vector2f first = ((low / texelSize - origin) / pageSize).floor();
+		const rawrbox::Vector2f last = ((high / texelSize - origin) / pageSize).floor();
 		if (last.x < 0.F || last.y < 0.F || first.x >= pages || first.y >= pages) return rawrbox::Recti::empty();
 
 		return {first.clamp(0.F, pages - 1.F).cast<int>(), last.clamp(0.F, pages - 1.F).cast<int>()};
@@ -1227,7 +1243,7 @@ namespace rawrbox {
 
 	// BUILD ---
 	void ShadowPlugin::buildBuffers() {
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
 		// Constants ---
 		{
@@ -1261,7 +1277,7 @@ namespace rawrbox {
 		const std::vector<uint32_t> ages(this->_settings.pageCache + 1U, 0U);
 		// -------------
 
-		const auto rw = Diligent::BIND_UNORDERED_ACCESS | Diligent::BIND_SHADER_RESOURCE;
+		const Diligent::BIND_FLAGS rw = Diligent::BIND_UNORDERED_ACCESS | Diligent::BIND_SHADER_RESOURCE;
 
 		this->_pageTable = this->createBuffer("RawrBox::Shadows::PageTable", sizeof(uint32_t), this->total() * this->_settings.maxLights, rw, pageTable.data());
 		this->_requests = this->createBuffer("RawrBox::Shadows::Requests", sizeof(uint32_t), this->total() * this->_settings.maxLights, rw, requests.data());
@@ -1329,7 +1345,7 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::buildTextures() {
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
 		// Physical pool ---
 		{
@@ -1384,8 +1400,8 @@ namespace rawrbox {
 	void ShadowPlugin::buildSignatures() {
 		if (this->_signature != nullptr || this->_markSignature != nullptr || this->_casterSignature != nullptr) RAWRBOX_CRITICAL("Signatures already bound!");
 
-		const auto buffer = Diligent::PIPELINE_RESOURCE_FLAG_NO_DYNAMIC_BUFFERS;
-		const auto stat = Diligent::SHADER_RESOURCE_VARIABLE_TYPE_STATIC;
+		const Diligent::PIPELINE_RESOURCE_FLAGS buffer = Diligent::PIPELINE_RESOURCE_FLAG_NO_DYNAMIC_BUFFERS;
+		const Diligent::SHADER_RESOURCE_VARIABLE_TYPE stat = Diligent::SHADER_RESOURCE_VARIABLE_TYPE_STATIC;
 
 		// Bookkeeping ---
 		this->createSignature("RawrBox::SIGNATURE::Shadows", 0,
@@ -1463,7 +1479,7 @@ namespace rawrbox {
 	}
 
 	void ShadowPlugin::buildPipelines() {
-		auto* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
+		rawrbox::ClusteredPlugin* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
 		if (cluster == nullptr) RAWRBOX_CRITICAL("The shadow plugin requires the `Clustered` renderer plugin");
 
 		rawrbox::PipeComputeSettings settings;

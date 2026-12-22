@@ -41,7 +41,7 @@ namespace rawrbox {
 		if (!this->isValid()) return 0;
 		if (this->_stream) return this->_sample; // streams only need 1 channel instance
 
-		const auto newInstance = BASS_SampleGetChannel(this->_sample, this->is3D() ? BASS_SAMPLE_OVER_DIST : BASS_SAMPLE_OVER_POS);
+		const DWORD newInstance = BASS_SampleGetChannel(this->_sample, this->is3D() ? BASS_SAMPLE_OVER_DIST : BASS_SAMPLE_OVER_POS);
 		rawrbox::BASSUtils::checkBASSError();
 
 		return newInstance;
@@ -145,7 +145,7 @@ namespace rawrbox {
 		std::vector<float> buffer;
 		if (!this->isCreated()) return buffer;
 
-		auto flag = BASS_DATA_FFT256;
+		uint32_t flag = BASS_DATA_FFT256;
 		switch (bass_length) {
 			case 256:
 				flag = BASS_DATA_FFT256;

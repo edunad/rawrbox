@@ -127,7 +127,7 @@ namespace rawrbox {
 			if (this->getItemSize == nullptr) throw std::runtime_error("[VirtualList] Missing 'getItemSize' implementation");
 			if (this->renderItem == nullptr) throw std::runtime_error("[VirtualList] Missing 'renderItem' implementation");
 
-			const auto& size = this->getSize();
+			const rawrbox::Vector2f& size = this->getSize();
 
 			int yPosOffset = 0;
 			int xPosOffset = 0;
@@ -139,10 +139,10 @@ namespace rawrbox {
 			stencil.drawBox({}, size, this->_backgroundColor);
 
 			for (size_t indx = 0; indx < this->_items.size(); indx++) {
-				auto& itm = this->_items[indx];
+				T& itm = this->_items[indx];
 
 				if (this->shouldRender != nullptr && !this->shouldRender(indx, itm)) continue;
-				auto itemSize = this->getItemSize(indx);
+				rawrbox::Vector2i itemSize = this->getItemSize(indx);
 
 				// Check if item fits
 				int nextX = itemSize.x + this->_padding;

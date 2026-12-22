@@ -76,10 +76,10 @@ namespace rawrbox {
 		template <class T, typename... CallbackArgs>
 			requires(std::derived_from<T, rawrbox::UIContainer>)
 		T* createChild(CallbackArgs&&... args) {
-			auto elm = std::make_shared<T>(this->_root, std::forward<CallbackArgs>(args)...);
+			std::shared_ptr<T> elm = std::make_shared<T>(this->_root, std::forward<CallbackArgs>(args)...);
 			elm->setParent(this);
 
-			auto& childn = this->getChildren();
+			std::vector<std::shared_ptr<rawrbox::UIContainer>>& childn = this->getChildren();
 			childn.push_back(std::move(elm));
 
 			return dynamic_cast<T*>(childn.back().get());

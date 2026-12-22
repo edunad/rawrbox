@@ -8,17 +8,17 @@ namespace rawrbox {
 		    .beginClass<rawrbox::Instance>("Instance")
 		    .addConstructor<void(), void(rawrbox::Instance), void(const rawrbox::Matrix4x4&, const rawrbox::Colorf&, uint16_t, uint32_t)>()
 
-		    .addFunction("getColor", &Instance::getColor)
-		    .addFunction("setColor", &Instance::setColor)
+		    .addFunction("getColor", &rawrbox::Instance::getColor)
+		    .addFunction("setColor", &rawrbox::Instance::setColor)
 
-		    .addFunction("getMatrix", &Instance::getMatrix)
-		    .addFunction("setMatrix", &Instance::setMatrix)
+		    .addFunction("getMatrix", &rawrbox::Instance::getMatrix)
+		    .addFunction("setMatrix", &rawrbox::Instance::setMatrix)
 
-		    .addFunction("getSlice", &Instance::getSlice)
-		    .addFunction("setSlice", &Instance::setSlice)
+		    .addFunction("getSlice", &rawrbox::Instance::getSlice)
+		    .addFunction("setSlice", &rawrbox::Instance::setSlice)
 
-		    .addFunction("getId", &Instance::getId)
-		    .addFunction("setId", &Instance::setId)
+		    .addFunction("getId", &rawrbox::Instance::getId)
+		    .addFunction("setId", &rawrbox::Instance::setId)
 
 		    .endClass();
 	}

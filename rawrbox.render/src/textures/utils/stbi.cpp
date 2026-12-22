@@ -73,7 +73,7 @@ namespace rawrbox {
 	std::optional<rawrbox::ImageInfo> STBI::info(const std::filesystem::path& path) {
 		if (!rawrbox::VFS::contains(path)) return std::nullopt;
 
-		const auto data = rawrbox::VFS::read(path);
+		const std::vector<uint8_t> data = rawrbox::VFS::read(path);
 		return STBI::info(std::span<const uint8_t>(data));
 	}
 
@@ -99,8 +99,8 @@ namespace rawrbox {
 
 		std::vector<uint8_t> png = {};
 		const auto write = [](void* context, void* data, int length) {
-			auto* out = static_cast<std::vector<uint8_t>*>(context);
-			const auto* bytes = static_cast<const uint8_t*>(data);
+			std::vector<uint8_t>* out = static_cast<std::vector<uint8_t>*>(context);
+			const uint8_t* bytes = static_cast<const uint8_t*>(data);
 
 			out->insert(out->end(), bytes, bytes + length);
 		};
@@ -110,7 +110,7 @@ namespace rawrbox {
 	}
 
 	bool STBI::writePNG(const std::filesystem::path& path, const rawrbox::Vector2u& size, uint8_t channels, std::span<const uint8_t> pixels, uint64_t stride) {
-		const auto png = STBI::encodePNG(size, channels, pixels, stride);
+		const std::vector<uint8_t> png = STBI::encodePNG(size, channels, pixels, stride);
 		if (png.empty()) return false;
 
 		std::error_code error;

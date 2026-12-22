@@ -15,6 +15,7 @@
 namespace rawrbox {
 	// STATIC ---
 	Diligent::VariableSizeAllocationsManager Occlusion::_slots(RB_RENDER_MAX_OCCLUSION_MESHES, Diligent::DefaultRawMemoryAllocator::GetAllocator());
+	std::mutex Occlusion::_slotLock;
 	// -------------
 
 	// PROTECTED ---
@@ -81,6 +82,7 @@ namespace rawrbox {
 	Occlusion::~Occlusion() {
 		this->_late.clear();
 		this->_lateDraw.clear();
+		this->_transparentDraw.clear();
 		this->_meshQueue.clear();
 		this->_instanceQueue.clear();
 		this->_mips.clear();
@@ -163,14 +165,15 @@ namespace rawrbox {
 		this->_meshQueue.resize(contexts);
 		this->_instanceQueue.resize(contexts);
 		this->_lateDraw.resize(contexts);
+		this->_transparentDraw.resize(contexts);
 
 		for (uint32_t i = 0; i < contexts; i++) {
-			auto& bind = this->_cullBinds[i];
+			Diligent::RefCntAutoPtr<Diligent::IShaderResourceBinding>& bind = this->_cullBinds[i];
 
 			this->_cullProgram->CreateShaderResourceBinding(&bind, true);
 			if (bind == nullptr) RAWRBOX_CRITICAL("Failed to create culling binding");
 
-			auto& vars = this->_cullVariables[i];
+			rawrbox::CullVariables& vars = this->_cullVariables[i];
 			vars.constants = bind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "CullConstants");
 			vars.instances = bind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "Instances");
 			vars.visibleInstances = bind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "VisibleInstances");
@@ -266,7 +269,7 @@ namespace rawrbox {
 			view.MostDetailedMip = mip;
 			view.NumMipLevels = 1;
 
-			auto& handle = this->_mips.emplace_back();
+			Diligent::RefCntAutoPtr<Diligent::ITextureView>& handle = this->_mips.emplace_back();
 			this->_hiz->CreateView(view, &handle);
 
 			if (handle == nullptr) RAWRBOX_CRITICAL("Failed to create hi-z mip {} view", mip);
@@ -280,6 +283,7 @@ namespace rawrbox {
 	// SLOTS ---
 	uint32_t Occlusion::allocateSlots(uint32_t count) {
 		if (count == 0) return Occlusion::NO_SLOT;
+		std::lock_guard<std::mutex> lock(Occlusion::_slotLock);
 
 		const Diligent::VariableSizeAllocationsManager::Allocation allocation = Occlusion::_slots.Allocate(count, 1U);
 		if (!allocation.IsValid()) return Occlusion::NO_SLOT;
@@ -288,6 +292,7 @@ namespace rawrbox {
 	}
 
 	void Occlusion::freeSlots(uint32_t slot, uint32_t count) {
+		std::lock_guard<std::mutex> lock(Occlusion::_slotLock);
 		Occlusion::_slots.Free(slot, count);
 	}
 	// -------------
@@ -298,6 +303,7 @@ namespace rawrbox {
 			this->_meshQueue[i].clear();
 			this->_instanceQueue[i].clear();
 			this->_lateDraw[i].clear();
+			this->_transparentDraw[i].clear();
 		}
 
 		this->_recording = this->_enabled;
@@ -307,9 +313,19 @@ namespace rawrbox {
 		this->_recording = false;
 		this->_late.clear();
 
+		// QUEUES ---
 		for (const std::vector<rawrbox::OcclusionDraw*>& queue : this->_lateDraw) {
-			this->_late.insert(this->_late.end(), queue.begin(), queue.end());
+			for (rawrbox::OcclusionDraw* draw : queue) {
+				this->_late.push_back({.draw = draw, .transparent = false});
+			}
 		}
+
+		for (const std::vector<rawrbox::OcclusionDraw*>& queue : this->_transparentDraw) {
+			for (rawrbox::OcclusionDraw* draw : queue) {
+				this->_late.push_back({.draw = draw, .transparent = true});
+			}
+		}
+		// -----------
 
 		if (this->_late.empty()) return;
 		RAWRBOX_RENDER_ZONE("Occlusion::end");
@@ -359,6 +375,7 @@ namespace rawrbox {
 		// -----------
 
 		// REGEN HI-Z ---
+		const bool culling = meshes != 0 || std::ranges::any_of(this->_instanceQueue, [](const std::vector<rawrbox::OcclusionInstances>& queue) { return !queue.empty(); });
 #ifdef _DEBUG
 		const bool frozen = camera.isCullFrozen();
 		const bool rebuild = !frozen || !this->_frozen || !this->_built;
@@ -367,11 +384,11 @@ namespace rawrbox {
 		constexpr bool rebuild = true;
 #endif
 
-		if (rebuild) {
+		if (culling && rebuild) {
 			RAWRBOX_RENDER_ZONE("Occlusion::hiz");
 
 			for (uint32_t mip = 0; mip < this->_mips.size(); mip++) {
-				auto* bind = mip == 0 ? this->_depthBind.RawPtr() : this->_reduceBind.RawPtr();
+				Diligent::IShaderResourceBinding* bind = mip == 0 ? this->_depthBind.RawPtr() : this->_reduceBind.RawPtr();
 				if (mip == 0) {
 					bind->GetVariableByName(Diligent::SHADER_TYPE_COMPUTE, "Depth")->Set(camera.getDepth());
 				} else {
@@ -454,9 +471,14 @@ namespace rawrbox {
 
 		rawrbox::RENDERER->parallelRender(static_cast<uint32_t>(this->_late.size()), [this](Diligent::IDeviceContext& /*context*/, uint32_t first, uint32_t last) {
 			for (uint32_t i = first; i < last; i++) {
-				this->_late[i]->drawLate();
-			}
-		});
+				const rawrbox::OcclusionLateDraw& late = this->_late[i];
+
+				if (late.transparent) {
+					late.draw->drawTransparent();
+				} else {
+					late.draw->drawLate();
+				}
+			} }, {}, RB_RENDER_MIN_LATE_DRAWS);
 
 		target->stopRecord();
 		// -----------
@@ -464,6 +486,10 @@ namespace rawrbox {
 
 	void Occlusion::queue(rawrbox::OcclusionDraw& draw) {
 		this->_lateDraw[this->getQueueIndex()].push_back(&draw);
+	}
+
+	void Occlusion::queueTransparent(rawrbox::OcclusionDraw& draw) {
+		this->_transparentDraw[this->getQueueIndex()].push_back(&draw);
 	}
 
 	void Occlusion::queue(const rawrbox::OcclusionMesh& mesh) {

@@ -55,7 +55,7 @@ namespace rawrbox {
 
 		rawrbox::DeltaData<size_t, T> calculate() {
 			rawrbox::DeltaData<size_t, T> diff = {};
-			for (auto& indx : this->changelog) {
+			for (std::pair<bool, size_t>& indx : this->changelog) {
 				if (indx.first)
 					diff.push_back({indx.second, this->at(indx.second)});
 				else

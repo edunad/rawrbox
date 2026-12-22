@@ -32,10 +32,10 @@ namespace rawrbox {
 
 	// DRAWING ---
 	void UIProgressBar::draw(rawrbox::Stencil& stencil) {
-		const auto& size = this->getSize();
+		const rawrbox::Vector2f& size = this->getSize();
 
 		// BG
-		stencil.drawTexture({0, 0}, {size.x, size.y}, *this->_bg, Color::RGBAHex(0xFFFFFFA4), {}, {static_cast<float>(size.x) / static_cast<float>(this->_bg->getSize().x), static_cast<float>(size.y) / static_cast<float>(this->_bg->getSize().y)});
+		stencil.drawTexture({0, 0}, {size.x, size.y}, *this->_bg, rawrbox::Color::RGBAHex(0xFFFFFFA4), {}, {static_cast<float>(size.x) / static_cast<float>(this->_bg->getSize().x), static_cast<float>(size.y) / static_cast<float>(this->_bg->getSize().y)});
 		// ------
 
 		// BAR
@@ -44,11 +44,11 @@ namespace rawrbox {
 		if (val <= 0) val = 0;
 
 		stencil.drawBox({0, 0}, {val, size.y}, this->_progressColor);
-		stencil.drawLine({0, size.y - 1}, {size.x, size.y - 1}, Color::RGBAHex(0x0000004A));
+		stencil.drawLine({0, size.y - 1}, {size.x, size.y - 1}, rawrbox::Color::RGBAHex(0x0000004A));
 		// --------------------
 
 		if (rawrbox::DEBUG_FONT_REGULAR != nullptr && this->_percent) {
-			auto color = this->_progressColor * 0.15F;
+			rawrbox::Colorf color = this->_progressColor * 0.15F;
 			color.a = 1.F;
 
 			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, std::to_string(static_cast<int>(this->_value)), {5, size.y / 2.F}, color, rawrbox::Alignment::Left, rawrbox::Alignment::Center);
@@ -65,11 +65,11 @@ namespace rawrbox {
 	bool UIProgressBar::hitTest(const rawrbox::Vector2f& /*point*/) const { return false; }
 	// -----
 
-	void UIProgressBar::afterDraw(Stencil& stencil) {
+	void UIProgressBar::afterDraw(rawrbox::Stencil& stencil) {
 		if (this->_overlay == nullptr) return;
 
-		const auto& size = this->getSize();
-		stencil.drawTexture({}, size, *this->_overlay, Color::RGBAHex(0xFFFFFF0A), {}, {static_cast<float>(size.x) / static_cast<float>(this->_overlay->getSize().x / 2), static_cast<float>(size.y) / static_cast<float>(this->_overlay->getSize().y / 2)});
+		const rawrbox::Vector2f& size = this->getSize();
+		stencil.drawTexture({}, size, *this->_overlay, rawrbox::Color::RGBAHex(0xFFFFFF0A), {}, {static_cast<float>(size.x) / static_cast<float>(this->_overlay->getSize().x / 2), static_cast<float>(size.y) / static_cast<float>(this->_overlay->getSize().y / 2)});
 	}
 	// -----
 } // namespace rawrbox

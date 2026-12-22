@@ -12,7 +12,7 @@ namespace rawrbox {
 		cpr::Timeout time = timeout;
 
 		// Setup headers ---
-		for (const auto& h : headers) {
+		for (const std::pair<const std::string, std::string>& h : headers) {
 			header.emplace(h);
 		}
 		// ----
@@ -23,7 +23,7 @@ namespace rawrbox {
 			ZoneText(url.c_str(), url.size());
 
 			std::map<std::string, std::string> headerResp = {};
-			for (const auto& h : r.header) {
+			for (const std::pair<const std::string, std::string>& h : r.header) {
 				headerResp[h.first] = h.second;
 			}
 
@@ -38,23 +38,23 @@ namespace rawrbox {
 		// ----
 
 		switch (method) {
-			case HTTPMethod::GET:
+			case rawrbox::HTTPMethod::GET:
 				cpr::GetCallback(cb,
 				    cpr::Url{url}, header, agent, time);
 				break;
-			case HTTPMethod::POST:
+			case rawrbox::HTTPMethod::POST:
 				cpr::PostCallback(cb,
 				    cpr::Url{url}, header, agent, time);
 				break;
-			case HTTPMethod::PUT:
+			case rawrbox::HTTPMethod::PUT:
 				cpr::PutCallback(cb,
 				    cpr::Url{url}, header, agent, time);
 				break;
-			case HTTPMethod::ERASE:
+			case rawrbox::HTTPMethod::ERASE:
 				cpr::DeleteCallback(cb,
 				    cpr::Url{url}, header, agent, time);
 				break;
-			case HTTPMethod::OPTIONS:
+			case rawrbox::HTTPMethod::OPTIONS:
 				cpr::OptionsCallback(cb,
 				    cpr::Url{url}, header, agent, time);
 				break;

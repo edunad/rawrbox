@@ -52,12 +52,12 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] NumberType GammaToLinear(const NumberType& x) const {
-			auto val = static_cast<float>(x);
+			float val = static_cast<float>(x);
 			return val <= 0.04045F ? static_cast<NumberType>(val / 12.92F) : static_cast<NumberType>(std::pow((val + 0.055F) / 1.055F, 2.4F));
 		}
 
 		[[nodiscard]] NumberType LinearToGamma(const NumberType& x) const {
-			auto val = static_cast<float>(x);
+			float val = static_cast<float>(x);
 			return val <= 0.0031308 ? static_cast<NumberType>(val * 12.92F) : static_cast<NumberType>(1.055F * std::pow(val, 1.F / 2.4F) - 0.055F);
 		}
 
@@ -115,7 +115,7 @@ namespace rawrbox {
 			    ColorType(255, 255, 255, 255)  // rgb(255, 255, 255)
 			};
 
-			auto col = cols[index % cols.size()];
+			ColorType col = cols[index % cols.size()];
 			if constexpr (std::is_floating_point_v<NumberType>) {
 				return col / 255.0F;
 			} else {

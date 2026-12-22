@@ -81,10 +81,10 @@ namespace rawrbox {
 	// -----
 
 	void Engine::shutdown() {
-		if (this->_shutdown != ENGINE_THREADS::NONE) return;
+		if (this->_shutdown != rawrbox::ENGINE_THREADS::NONE) return;
 
 		rawrbox::ASYNC::shutdown();                      // Finish all jobs
-		this->_shutdown = ENGINE_THREADS::THREAD_RENDER; // Stop render first
+		this->_shutdown = rawrbox::ENGINE_THREADS::THREAD_RENDER; // Stop render first
 	}
 
 	void Engine::run() {
@@ -122,7 +122,7 @@ namespace rawrbox {
 		// ---------
 
 		// Setup render threading
-		auto renderThread = std::jthread([this]() {
+		std::jthread renderThread([this]() {
 			rawrbox::RENDER_THREAD_ID = std::this_thread::get_id();
 			rawrbox::ThreadUtils::setName("rawrbox:render");
 
@@ -130,7 +130,7 @@ namespace rawrbox {
 			this->init();
 			// ---------
 
-			while (this->_shutdown != ENGINE_THREADS::THREAD_RENDER) {
+			while (this->_shutdown != rawrbox::ENGINE_THREADS::THREAD_RENDER) {
 				rawrbox::DELTA_TIME = static_cast<float>(std::max(0.0, this->_timer.record_elapsed_seconds()));
 
 				const float target_deltaTime = 1.0F / this->_fps;
@@ -156,10 +156,10 @@ namespace rawrbox {
 					this->fixedUpdate();
 
 					this->_deltaTimeAccumulator -= rawrbox::FIXED_DELTA_TIME;
-					if (this->_shutdown != ENGINE_THREADS::NONE) break;
+					if (this->_shutdown != rawrbox::ENGINE_THREADS::NONE) break;
 				}
 
-				if (this->_shutdown != ENGINE_THREADS::NONE) break;
+				if (this->_shutdown != rawrbox::ENGINE_THREADS::NONE) break;
 				rawrbox::FRAME_ALPHA = std::clamp(this->_deltaTimeAccumulator / rawrbox::FIXED_DELTA_TIME, 0.F, 1.F);
 				// ---------------------------
 
@@ -201,7 +201,7 @@ namespace rawrbox {
 		// ----
 
 		// GLFW needs to run on main thread
-		while (this->_shutdown != ENGINE_THREADS::THREAD_INPUT) {
+		while (this->_shutdown != rawrbox::ENGINE_THREADS::THREAD_INPUT) {
 			this->pollEvents();
 		}
 		// -----
@@ -217,5 +217,5 @@ namespace rawrbox {
 	uint32_t Engine::getFPS() const { return this->_fps; }
 	uint32_t Engine::getCurrentFPS() const { return this->_currentFPS; }
 
-	bool Engine::isQuitting() const { return this->_shutdown != ENGINE_THREADS::NONE; }
+	bool Engine::isQuitting() const { return this->_shutdown != rawrbox::ENGINE_THREADS::NONE; }
 } // namespace rawrbox

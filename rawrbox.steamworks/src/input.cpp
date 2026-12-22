@@ -53,31 +53,31 @@ namespace rawrbox {
 		return SteamInput()->GetConnectedControllers(SteamINPUT::_controllerHandle.data());
 	}
 
-	Controller SteamINPUT::getControllerType(int slot) {
-		if (slot >= SteamINPUT::getConnectedControllers()) return Controller::Unknown;
+	rawrbox::Controller SteamINPUT::getControllerType(int slot) {
+		if (slot >= SteamINPUT::getConnectedControllers()) return rawrbox::Controller::Unknown;
 
 		const InputHandle_t inputHandle = SteamInput()->GetControllerForGamepadIndex(slot);
-		if (inputHandle == 0) return Controller::Unknown;
+		if (inputHandle == 0) return rawrbox::Controller::Unknown;
 
 		const ESteamInputType inputType = SteamInput()->GetInputTypeForHandle(inputHandle);
 		switch (inputType) {
 			case k_ESteamInputType_SteamController:
-				return Controller::Steam;
+				return rawrbox::Controller::Steam;
 			case k_ESteamInputType_SteamDeckController:
-				return Controller::SteamDeck;
+				return rawrbox::Controller::SteamDeck;
 			case k_ESteamInputType_XBox360Controller:
-				return Controller::XBox360;
+				return rawrbox::Controller::XBox360;
 			case k_ESteamInputType_XBoxOneController:
-				return Controller::XBoxOne;
+				return rawrbox::Controller::XBoxOne;
 			case k_ESteamInputType_PS4Controller:
-				return Controller::PS4;
+				return rawrbox::Controller::PS4;
 			case k_ESteamInputType_PS5Controller:
-				return Controller::PS5;
+				return rawrbox::Controller::PS5;
 			case k_ESteamInputType_GenericGamepad:
-				return Controller::Generic;
+				return rawrbox::Controller::Generic;
 			case k_ESteamInputType_Unknown:
 			default:
-				return Controller::Unknown;
+				return rawrbox::Controller::Unknown;
 		}
 	}
 
@@ -97,7 +97,7 @@ namespace rawrbox {
 		SteamINPUT::_logger->debug("Set controller action to {}", actionSTR);
 	}
 
-	ControllerJoystickData SteamINPUT::getAnalogData(ControllerActionAnalogHandle handle) {
+	rawrbox::ControllerJoystickData SteamINPUT::getAnalogData(rawrbox::ControllerActionAnalogHandle handle) {
 		if (SteamINPUT::_inputID == 0 || SteamINPUT::_actionID == 0) return {0, 0};
 
 		const std::string actionSTR = std::string{magic_enum::enum_name(handle)};
@@ -112,7 +112,7 @@ namespace rawrbox {
 		    data.y};
 	}
 
-	bool SteamINPUT::getButtonData(ControllerActionHandle handle) {
+	bool SteamINPUT::getButtonData(rawrbox::ControllerActionHandle handle) {
 		if (SteamINPUT::_inputID == 0 || SteamINPUT::_actionID == 0) return false;
 
 		const std::string actionSTR = std::string{magic_enum::enum_name(handle)};

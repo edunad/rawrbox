@@ -43,16 +43,16 @@ namespace rawrbox {
 		if (data == nullptr || data->DisplaySize.x <= 0.0F || data->DisplaySize.y <= 0.0F || data->CmdLists.empty())
 			return;
 
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 
-		for (const auto& pCmdList : data->CmdLists) {
+		for (ImDrawList* pCmdList : data->CmdLists) {
 			std::vector<uint32_t> indices(pCmdList->IdxBuffer.Size);
 			std::memcpy(indices.data(), pCmdList->IdxBuffer.Data, pCmdList->IdxBuffer.Size * sizeof(ImDrawIdx));
 
 			std::vector<rawrbox::PosUVColorVertexData> vertices(pCmdList->VtxBuffer.Size);
 			std::memcpy(vertices.data(), pCmdList->VtxBuffer.Data, pCmdList->VtxBuffer.Size * sizeof(ImDrawVert));
 
-			for (const auto& pCmd : pCmdList->CmdBuffer) {
+			for (const ImDrawCmd& pCmd : pCmdList->CmdBuffer) {
 				if (pCmd.UserCallback != nullptr) {
 					// NOLINTBEGIN(*)
 					if (pCmd.UserCallback == ImDrawCallback_ResetRenderState) {
@@ -68,13 +68,13 @@ namespace rawrbox {
 
 				// Draw order ----
 				std::vector<uint32_t> cmdIndices(indices.begin() + pCmd.IdxOffset, indices.begin() + pCmd.IdxOffset + pCmd.ElemCount);
-				for (auto& index : cmdIndices) {
+				for (uint32_t& index : cmdIndices) {
 					index += pCmd.VtxOffset;
 				}
 				// ------------
 
 				// Texturing ----
-				const auto* texture = pCmd.GetTexID();
+				const rawrbox::TextureBase* texture = pCmd.GetTexID();
 				if (texture == nullptr) texture = rawrbox::MISSING_TEXTURE.get();
 
 				for (const uint32_t verticeIndex : cmdIndices) {
@@ -106,8 +106,8 @@ namespace rawrbox {
 
 	// PROTECTED ---
 	void IMGUIManager::init(const rawrbox::IMGUISettings& settings) {
-		const auto* window = rawrbox::Window::getWindow();
-		const auto& renderer = window->getRenderer();
+		const rawrbox::Window* window = rawrbox::Window::getWindow();
+		const rawrbox::RendererBase& renderer = window->getRenderer();
 
 		// SETUP IMGUI
 		IMGUI_CHECKVERSION();
@@ -147,7 +147,7 @@ namespace rawrbox {
 #ifdef RAWRBOX_IMGUI_RICHMD
 		RichMd::HostServices services = {};
 		services.ReadAsset = [](const std::string& path) -> RichMd::AssetBytes {
-			auto data = rawrbox::VFS::read(path);
+			std::vector<uint8_t> data = rawrbox::VFS::read(path);
 			if (data.empty()) return RichMd::ReadAssetDefault(path);
 
 			return data;
@@ -163,7 +163,7 @@ namespace rawrbox {
 		} else {
 			options.callbacks.OnImage = [](const std::string& path) -> std::optional<RichMd::MarkdownImage> {
 				if (!rawrbox::RESOURCES::isLoaded(path)) {
-					const auto ext = std::filesystem::path(path).extension().generic_string();
+					const std::string ext = std::filesystem::path(path).extension().generic_string();
 					const bool canLoad = std::ranges::any_of(rawrbox::RESOURCES::getLoaders(), [&ext](const auto& loader) {
 						return dynamic_cast<rawrbox::TextureLoader*>(loader.get()) != nullptr && loader->canLoad(ext);
 					});
@@ -171,8 +171,8 @@ namespace rawrbox {
 					if (!canLoad || !rawrbox::VFS::contains(path)) return RichMd::OnImage_Default(path);
 				}
 
-				auto* texture = rawrbox::RESOURCES::loadFile<rawrbox::ResourceTexture>(path)->get();
-				const auto size = texture->getSize().cast<float>();
+				rawrbox::TextureBase* texture = rawrbox::RESOURCES::loadFile<rawrbox::ResourceTexture>(path)->get();
+				const rawrbox::Vector2f size = texture->getSize().cast<float>();
 
 				return RichMd::MarkdownImage{
 				    .texture_id = texture,
@@ -201,7 +201,7 @@ namespace rawrbox {
 		ZoneScopedN("IMGUIManager::render");
 		ImGui::Render();
 
-		auto* data = ImGui::GetDrawData();
+		ImDrawData* data = ImGui::GetDrawData();
 
 		// Textures ----
 		for (ImTextureData* tex : *data->Textures) {
@@ -210,7 +210,7 @@ namespace rawrbox {
 					{
 						if (tex->Format != ImTextureFormat_RGBA32) RAWRBOX_CRITICAL("Unsupported IMGUI texture format, only RGBA32 is supported");
 
-						auto texture = std::make_unique<rawrbox::TextureImage>(rawrbox::Vector2u(tex->Width, tex->Height), static_cast<const uint8_t*>(tex->GetPixels()), uint8_t(4));
+						std::unique_ptr<rawrbox::TextureImage> texture = std::make_unique<rawrbox::TextureImage>(rawrbox::Vector2u(tex->Width, tex->Height), static_cast<const uint8_t*>(tex->GetPixels()), uint8_t(4));
 						texture->setName("IMGUI");
 						texture->upload(Diligent::TEX_FORMAT_UNKNOWN, rawrbox::TextureFlags::DYNAMIC);
 
@@ -222,11 +222,11 @@ namespace rawrbox {
 					}
 				case ImTextureStatus_WantUpdates:
 					{
-						auto* handle = IMGUIManager::_textures.at(tex->UniqueID)->getTexture();
-						auto* context = rawrbox::RENDERER->context();
+						Diligent::ITexture* handle = IMGUIManager::_textures.at(tex->UniqueID)->getTexture();
+						Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 						rawrbox::BarrierUtils::barrier({{handle, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::RESOURCE_STATE_COPY_DEST, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
-						for (const auto& rect : tex->Updates) {
+						for (const ImTextureRect& rect : tex->Updates) {
 							Diligent::Box UpdateBox;
 							UpdateBox.MinX = rect.x;
 							UpdateBox.MinY = rect.y;

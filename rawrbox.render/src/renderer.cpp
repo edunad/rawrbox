@@ -73,6 +73,9 @@ namespace rawrbox {
 		this->_profiler.reset();
 #endif
 
+		this->_renderPlugins.clear();
+		this->_cameras.clear();
+
 		RAWRBOX_DESTROY(this->_device);
 		RAWRBOX_DESTROY(this->_context);
 		RAWRBOX_DESTROY(this->_swapChain);
@@ -117,7 +120,7 @@ namespace rawrbox {
 		// --------------
 
 		// PLUGIN REQUIREMENTS ---
-		for (auto& plugin : this->_renderPlugins) {
+		for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 			if (plugin.second == nullptr) continue;
 			plugin.second->requirements(features);
 		}
@@ -133,9 +136,9 @@ namespace rawrbox {
 				{
 	#if ENGINE_DLL
 					// Load the dll and import GetEngineFactoryD3D12() function
-					auto* GetEngineFactoryD3D12 = Diligent::LoadGraphicsEngineD3D12();
+					Diligent::GetEngineFactoryD3D12Type GetEngineFactoryD3D12 = Diligent::LoadGraphicsEngineD3D12();
 	#endif
-					auto* pFactoryD3D12 = GetEngineFactoryD3D12();
+					Diligent::IEngineFactoryD3D12* pFactoryD3D12 = GetEngineFactoryD3D12();
 					this->_engineFactory = pFactoryD3D12;
 
 					Diligent::EngineD3D12CreateInfo EngineCI;
@@ -149,7 +152,7 @@ namespace rawrbox {
 					// EngineCI.EnableValidation = false;
 
 					if (this->overrideHEAP != nullptr) {
-						auto heap = this->overrideHEAP();
+						std::pair<uint32_t, uint32_t> heap = this->overrideHEAP();
 
 						EngineCI.GPUDescriptorHeapDynamicSize[0] = heap.first;
 						EngineCI.GPUDescriptorHeapSize[0] = heap.second;
@@ -167,7 +170,7 @@ namespace rawrbox {
 
 					// Shader compiler ---
 					Diligent::RefCntAutoPtr<Diligent::IRenderDeviceD3D12> deviceD3D12(this->_device, Diligent::IID_RenderDeviceD3D12);
-					auto* dxc = deviceD3D12->GetDXCompiler();
+					Diligent::IDXCompiler* dxc = deviceD3D12->GetDXCompiler();
 
 					if (dxc == nullptr || !dxc->IsLoaded()) {
 						this->_logger->warn("DXC failed to load, shaders will fail to compile!");
@@ -190,10 +193,10 @@ namespace rawrbox {
 				{
 	#if EXPLICITLY_LOAD_ENGINE_VK_DLL
 					// Load the dll and import GetEngineFactoryVk() function
-					auto* GetEngineFactoryVk = Diligent::LoadGraphicsEngineVk();
-					auto* pFactoryVk = GetEngineFactoryVk();
+					Diligent::GetEngineFactoryVkType GetEngineFactoryVk = Diligent::LoadGraphicsEngineVk();
+					Diligent::IEngineFactoryVk* pFactoryVk = GetEngineFactoryVk();
 	#else
-					auto* pFactoryVk = Diligent::LoadAndGetEngineFactoryVk();
+					Diligent::IEngineFactoryVk* pFactoryVk = Diligent::LoadAndGetEngineFactoryVk();
 	#endif
 					this->_engineFactory = pFactoryVk;
 
@@ -212,7 +215,7 @@ namespace rawrbox {
 	#endif
 
 					if (this->overrideHEAP != nullptr) {
-						auto heap = this->overrideHEAP();
+						std::pair<uint32_t, uint32_t> heap = this->overrideHEAP();
 
 						EngineCI.DynamicHeapSize = heap.first;
 						EngineCI.DynamicHeapPageSize = heap.second;
@@ -227,7 +230,7 @@ namespace rawrbox {
 
 					// Shader compiler ---
 					Diligent::RefCntAutoPtr<Diligent::IRenderDeviceVk> deviceVk(this->_device, Diligent::IID_RenderDeviceVk);
-					auto* dxc = deviceVk->GetDXCompiler();
+					Diligent::IDXCompiler* dxc = deviceVk->GetDXCompiler();
 
 					if (dxc == nullptr || !dxc->IsLoaded()) {
 						this->_logger->warn("DXC failed to load! Using glslang");
@@ -251,9 +254,9 @@ namespace rawrbox {
 			case Diligent::RENDER_DEVICE_TYPE_D3D11:
 				{
 	#if ENGINE_DLL
-					auto* GetEngineFactoryD3D11 = Diligent::LoadGraphicsEngineD3D11(); // Load the dll and import GetEngineFactoryD3D11() function
+					Diligent::GetEngineFactoryD3D11Type GetEngineFactoryD3D11 = Diligent::LoadGraphicsEngineD3D11(); // Load the dll and import GetEngineFactoryD3D11() function
 	#endif
-					auto* pFactoryD3D11 = GetEngineFactoryD3D11();
+					Diligent::IEngineFactoryD3D11* pFactoryD3D11 = GetEngineFactoryD3D11();
 					this->_engineFactory = pFactoryD3D11;
 
 					Diligent::EngineD3D11CreateInfo EngineCI;
@@ -273,10 +276,10 @@ namespace rawrbox {
 				{
 	#if EXPLICITLY_LOAD_ENGINE_GL_DLL
 					// Load the dll and import GetEngineFactoryOpenGL() function
-					auto GetEngineFactoryOpenGL = Diligent::LoadGraphicsEngineOpenGL();
-					auto* pFactoryOpenGL = GetEngineFactoryOpenGL();
+					Diligent::GetEngineFactoryOpenGLType GetEngineFactoryOpenGL = Diligent::LoadGraphicsEngineOpenGL();
+					Diligent::IEngineFactoryOpenGL* pFactoryOpenGL = GetEngineFactoryOpenGL();
 	#else
-					auto* pFactoryOpenGL = Diligent::GetEngineFactoryOpenGL();
+					Diligent::IEngineFactoryOpenGL* pFactoryOpenGL = Diligent::GetEngineFactoryOpenGL();
 	#endif
 					this->_engineFactory = pFactoryOpenGL;
 
@@ -312,14 +315,14 @@ namespace rawrbox {
 
 		// Setup shader pipeline if not exists
 		if (rawrbox::SHADER_FACTORY == nullptr) {
-			auto rootDir = this->getShadersDirectory();
+			std::filesystem::path rootDir = this->getShadersDirectory();
 			if (!rawrbox::VFS::contains(rootDir)) RAWRBOX_CRITICAL("Shaders directory '{}' not found!", rootDir.generic_string());
 
 			std::vector<std::string> names = {};
 			std::vector<std::string> sources = {};
 
-			for (const auto& file : rawrbox::VFS::list(rootDir, true)) {
-				const auto data = rawrbox::VFS::read(file);
+			for (const std::filesystem::path& file : rawrbox::VFS::list(rootDir, true)) {
+				const std::vector<uint8_t> data = rawrbox::VFS::read(file);
 
 				names.push_back(rawrbox::VFS::normalize(file.lexically_relative(rootDir)));
 				sources.emplace_back(data.begin(), data.end());
@@ -368,7 +371,7 @@ namespace rawrbox {
 		// ----------------------
 
 		// Init plugins ---
-		for (auto& plugin : this->_renderPlugins) {
+		for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 			if (plugin.second == nullptr) continue;
 			this->_logger->info("Initializing '{}' renderer plugin", fmt::styled(plugin.first, fmt::fg(fmt::color::coral)));
 			plugin.second->initialize(this->getSize());
@@ -409,7 +412,7 @@ namespace rawrbox {
 		}
 
 		if (rawrbox::CHECKER_TEXTURE == nullptr) {
-			auto checker = rawrbox::TextureUtils::generateCheckboard({256U, 256U}, rawrbox::Color::RGBHex(0x161618), rawrbox::Color::RGBHex(0x2a2a2d), 8U);
+			std::vector<uint8_t> checker = rawrbox::TextureUtils::generateCheckboard({256U, 256U}, rawrbox::Color::RGBHex(0x161618), rawrbox::Color::RGBHex(0x2a2a2d), 8U);
 
 			rawrbox::CHECKER_TEXTURE = std::make_shared<rawrbox::TextureImage>(rawrbox::Vector2u(256U, 256U), checker, uint8_t(4));
 			rawrbox::CHECKER_TEXTURE->setName("CHECKER_TEXTURE");
@@ -420,7 +423,7 @@ namespace rawrbox {
 
 		// Init cameras ---
 		this->setActiveCamera(this->_cameras.front().get());
-		for (auto& camera : this->_cameras) {
+		for (std::unique_ptr<rawrbox::CameraBase>& camera : this->_cameras) {
 			camera->initialize();
 		}
 
@@ -448,9 +451,9 @@ namespace rawrbox {
 		// ------
 
 		// Init render utils ---
-		RenderUtils::init();
-		DebugDraw::init();
-		InstanceUtils::init();
+		rawrbox::RenderUtils::init();
+		rawrbox::DebugDraw::init();
+		rawrbox::InstanceUtils::init();
 		// -------------------------
 
 		// Setup stencil, ready before anything else so it can draw the compile progress ---
@@ -461,7 +464,7 @@ namespace rawrbox {
 		// ------------------
 
 		// Upload plugins ---
-		for (auto& plugin : this->_renderPlugins) {
+		for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 			if (plugin.second == nullptr) continue;
 			this->_logger->info("Uploading '{}' renderer plugin", fmt::styled(plugin.first, fmt::fg(fmt::color::coral)));
 			plugin.second->upload();
@@ -479,7 +482,7 @@ namespace rawrbox {
 		// ------------------
 
 		// Precompile materials ---
-		for (const auto& build : this->_precompile) {
+		for (const std::function<void()>& build : this->_precompile) {
 			build();
 		}
 
@@ -495,7 +498,7 @@ namespace rawrbox {
 		this->_swapChain->Resize(size.x, size.y);
 
 		// Resize plugins --
-		for (auto& plugin : this->_renderPlugins) {
+		for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 			if (plugin.second == nullptr) continue;
 			plugin.second->resize(size);
 		}
@@ -538,14 +541,14 @@ namespace rawrbox {
 			}
 		} else {
 			// Update cameras ---
-			for (auto& camera : this->_cameras) {
+			for (std::unique_ptr<rawrbox::CameraBase>& camera : this->_cameras) {
 				if (!camera->isEnabled()) continue;
 				camera->update();
 			}
 			// -----------------------
 
 			// Update plugins --
-			for (auto& plugin : this->_renderPlugins) {
+			for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 				if (plugin.second == nullptr || !plugin.second->isEnabled()) continue;
 				ZoneTransientN(zone, plugin.first.c_str(), true);
 				plugin.second->update();
@@ -587,7 +590,7 @@ namespace rawrbox {
 		}
 		// --------------------
 
-		for (auto& camera : this->_cameras) {
+		for (std::unique_ptr<rawrbox::CameraBase>& camera : this->_cameras) {
 			if (!camera->isEnabled()) continue;
 			RAWRBOX_RENDER_ZONE("Camera");
 			this->_passCamera = camera.get();
@@ -598,7 +601,7 @@ namespace rawrbox {
 			// -----------
 
 			// Perform pre-render --
-			for (auto& plugin : this->_renderPlugins) {
+			for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 				if (plugin.second == nullptr || !plugin.second->isEnabled()) continue;
 				RAWRBOX_RENDER_ZONE(fmt::format("{}::preRender", plugin.first));
 				plugin.second->preRender(*camera);
@@ -624,7 +627,7 @@ namespace rawrbox {
 			//  -----------------
 
 			// Perform post-render --
-			for (auto& plugin : this->_renderPlugins) {
+			for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 				if (plugin.second == nullptr || !plugin.second->isEnabled()) continue;
 				RAWRBOX_RENDER_ZONE(fmt::format("{}::postRender", plugin.first));
 				plugin.second->postRender(*camera);
@@ -636,7 +639,7 @@ namespace rawrbox {
 		RAWRBOX_RENDER_PLOT("Draw calls: World");
 
 		// Render main camera ----
-		const auto present = rawrbox::MAIN_CAMERA->getPresentRect();
+		const rawrbox::AABBf present = rawrbox::MAIN_CAMERA->getPresentRect();
 		Diligent::Viewport viewport = {present.pos.x, present.pos.y, present.size.x, present.size.y};
 
 		this->_context->SetViewports(1, &viewport, this->_size.x, this->_size.y);
@@ -671,8 +674,8 @@ namespace rawrbox {
 	void RendererBase::clear() {
 		if (this->_swapChain == nullptr || this->_context == nullptr) return;
 
-		auto* pRTV = this->_swapChain->GetCurrentBackBufferRTV();
-		auto* pDSV = this->_swapChain->GetDepthBufferDSV();
+		Diligent::ITextureView* pRTV = this->_swapChain->GetCurrentBackBufferRTV();
+		Diligent::ITextureView* pDSV = this->_swapChain->GetDepthBufferDSV();
 
 		// Reset render target
 		this->_context->SetRenderTargets(1, &pRTV, pDSV, Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
@@ -724,24 +727,24 @@ namespace rawrbox {
 
 	uint32_t RendererBase::getRenderThreads() const { return this->_renderThreads; }
 
-	void RendererBase::parallelRender(uint32_t count, const rawrbox::RenderThreadPool::RecordFunc& record, std::span<const uint32_t> weights) {
+	void RendererBase::parallelRender(uint32_t count, const rawrbox::RenderThreadPool::RecordFunc& record, std::span<const uint32_t> weights, uint32_t grain) {
 		if (this->_threadPool == nullptr) RAWRBOX_CRITICAL("Renderer not initialized! Did you call 'init' ?");
 
-		auto* target = this->_passCamera != nullptr ? this->_passCamera->getRenderTarget() : nullptr;
+		rawrbox::TextureRender* target = this->_passCamera != nullptr ? this->_passCamera->getRenderTarget() : nullptr;
 		if (target == nullptr || !target->isRecording()) RAWRBOX_CRITICAL("'parallelRender' can only be called during 'PASS_WORLD'");
 
 		const rawrbox::RenderThreadPool::SetupFunc setup = [this, target](Diligent::IDeviceContext& context) {
 			target->bindContext(context);
 			rawrbox::BindlessManager::bindContext(context);
 
-			for (auto& val : this->_renderPlugins | std::views::values) {
+			for (std::unique_ptr<rawrbox::RenderPlugin>& val : this->_renderPlugins | std::views::values) {
 				if (val == nullptr || !val->isEnabled()) continue;
 				val->bindContext(context);
 			}
 		};
 
 		this->_occlusion->prepareParallel(*this->_context);
-		if (!this->_threadPool->record(count, record, setup, weights)) return;
+		if (!this->_threadPool->record(count, record, setup, weights, grain)) return;
 
 		target->bindContext(*this->_context);
 		this->_context->CommitShaderResources(rawrbox::BindlessManager::signatureBind, Diligent::RESOURCE_STATE_TRANSITION_MODE_NONE);
@@ -763,7 +766,7 @@ namespace rawrbox {
 
 		this->_drawCall = [this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass != rawrbox::DrawPass::PASS_OVERLAY) return;
-			auto screenSize = this->_size.cast<float>();
+			rawrbox::Vector2f screenSize = this->_size.cast<float>();
 
 			if (this->_currentIntro != nullptr && this->_currentIntro->isValid() && this->_currentIntro->texture->isValid()) {
 				this->_stencil->drawBox({}, screenSize, this->_currentIntro->background); // Background
@@ -771,7 +774,7 @@ namespace rawrbox {
 				if (this->_currentIntro->cover) {
 					this->_stencil->drawTexture({0, 0}, {screenSize.x, screenSize.y}, *this->_currentIntro->texture);
 				} else {
-					auto size = this->_currentIntro->texture->getSize().cast<float>();
+					rawrbox::Vector2f size = this->_currentIntro->texture->getSize().cast<float>();
 					this->_stencil->drawTexture({screenSize.x / 2.F - size.x / 2.F, screenSize.y / 2.F - size.y / 2.F}, {size.x, size.y}, *this->_currentIntro->texture);
 				}
 
@@ -785,7 +788,7 @@ namespace rawrbox {
 		// Load webp intros -----------------------
 		rawrbox::ASYNC::run([this]() {
 			// Load ----
-			for (auto& intro : this->_introList) {
+			for (std::pair<const std::string, rawrbox::RawrboxIntro>& intro : this->_introList) {
 				intro.second.texture = std::make_shared<rawrbox::TextureWEBP>(intro.first);
 				intro.second.texture->setLoop(false);
 				intro.second.texture->setSpeed(intro.second.speed);
@@ -824,11 +827,11 @@ namespace rawrbox {
 	// QUERIES ------
 #ifdef _DEBUG
 	void RendererBase::beginQuery(const std::string& query) {
-		const auto& supportedFeatures = this->device()->GetDeviceInfo().Features;
+		const Diligent::DeviceFeatures& supportedFeatures = this->device()->GetDeviceInfo().Features;
 		if ((supportedFeatures.PipelineStatisticsQueries == 0U) || (supportedFeatures.DurationQueries == 0U)) return;
 
-		auto pipeName = fmt::format("{}::PIPELINE", query);
-		auto durationName = fmt::format("{}::DURATION", query);
+		std::string pipeName = fmt::format("{}::PIPELINE", query);
+		std::string durationName = fmt::format("{}::DURATION", query);
 
 		Diligent::ScopedQueryHelper* pipelineHelper = nullptr;
 		Diligent::ScopedQueryHelper* durationHelper = nullptr;
@@ -836,13 +839,13 @@ namespace rawrbox {
 		// PIPELINE QUERY -----
 		const auto& fndPipeline = this->_query.find(pipeName);
 		if (fndPipeline == this->_query.end()) {
-			const auto name = fmt::format("RawrBox::STATS::PIPELINE::{}", query);
+			const std::string name = fmt::format("RawrBox::STATS::PIPELINE::{}", query);
 
 			Diligent::QueryDesc queryDesc;
 			queryDesc.Name = name.c_str();
 			queryDesc.Type = Diligent::QUERY_TYPE_PIPELINE_STATISTICS;
 
-			auto helper = std::make_unique<Diligent::ScopedQueryHelper>(this->device(), queryDesc, 1);
+			std::unique_ptr<Diligent::ScopedQueryHelper> helper = std::make_unique<Diligent::ScopedQueryHelper>(this->device(), queryDesc, 1);
 			pipelineHelper = helper.get();
 			this->_query[pipeName] = std::move(helper);
 
@@ -855,13 +858,13 @@ namespace rawrbox {
 		// DURATION QUERY -----
 		const auto& fndDuration = this->_query.find(durationName);
 		if (fndDuration == this->_query.end()) {
-			const auto name = fmt::format("RawrBox::STATS::DURATION::{}", query);
+			const std::string name = fmt::format("RawrBox::STATS::DURATION::{}", query);
 
 			Diligent::QueryDesc queryDesc;
 			queryDesc.Name = name.c_str();
 			queryDesc.Type = Diligent::QUERY_TYPE_DURATION;
 
-			auto helper = std::make_unique<Diligent::ScopedQueryHelper>(this->device(), queryDesc, 1);
+			std::unique_ptr<Diligent::ScopedQueryHelper> helper = std::make_unique<Diligent::ScopedQueryHelper>(this->device(), queryDesc, 1);
 			durationHelper = helper.get();
 			this->_query[durationName] = std::move(helper);
 
@@ -882,11 +885,11 @@ namespace rawrbox {
 	}
 
 	void RendererBase::endQuery(const std::string& query) {
-		const auto& supportedFeatures = this->device()->GetDeviceInfo().Features;
+		const Diligent::DeviceFeatures& supportedFeatures = this->device()->GetDeviceInfo().Features;
 		if ((supportedFeatures.PipelineStatisticsQueries == 0U) || (supportedFeatures.DurationQueries == 0U)) return;
 
-		auto pipeName = fmt::format("{}::PIPELINE", query);
-		auto durationName = fmt::format("{}::DURATION", query);
+		std::string pipeName = fmt::format("{}::PIPELINE", query);
+		std::string durationName = fmt::format("{}::DURATION", query);
 
 		const auto& fndPipeline = this->_query.find(pipeName);
 		const auto& fndDuration = this->_query.find(durationName);
@@ -896,8 +899,8 @@ namespace rawrbox {
 		}
 
 		// End queries ---
-		auto* pipeData = &this->_pipelineData[pipeName];
-		auto* durationData = &this->_durationData[durationName];
+		Diligent::QueryDataPipelineStatistics* pipeData = &this->_pipelineData[pipeName];
+		Diligent::QueryDataDuration* durationData = &this->_durationData[durationName];
 
 		fndPipeline->second->End(this->context(), pipeData, sizeof(Diligent::QueryDataPipelineStatistics));
 		fndDuration->second->End(this->context(), durationData, sizeof(Diligent::QueryDataDuration));
@@ -919,7 +922,7 @@ namespace rawrbox {
 	void RendererBase::resizeCamera(const rawrbox::CameraBase& camera) {
 		if (&camera == rawrbox::MAIN_CAMERA && this->_occlusion != nullptr) this->_occlusion->resize(camera.getRenderTarget()->getSize());
 
-		for (auto& plugin : this->_renderPlugins) {
+		for (std::pair<std::string, std::unique_ptr<rawrbox::RenderPlugin>>& plugin : this->_renderPlugins) {
 			if (plugin.second == nullptr) continue;
 			plugin.second->resizeCamera(camera);
 		}
@@ -942,7 +945,7 @@ namespace rawrbox {
 #endif
 
 	Diligent::IDeviceContext* RendererBase::context() const {
-		auto* current = rawrbox::RenderThreadPool::currentContext();
+		Diligent::IDeviceContext* current = rawrbox::RenderThreadPool::currentContext();
 		return current != nullptr ? current : this->_context.RawPtr();
 	}
 	Diligent::ISwapChain* RendererBase::swapChain() const { return this->_swapChain; }
@@ -959,12 +962,12 @@ namespace rawrbox {
 #ifdef _DEBUG
 	// Only available on DEBUG, since it might hit performance :S
 	const Diligent::QueryDataPipelineStatistics& RendererBase::getPipelineStats(const std::string& query) {
-		auto pipeName = fmt::format("{}::PIPELINE", query);
+		std::string pipeName = fmt::format("{}::PIPELINE", query);
 		return this->_pipelineData[pipeName];
 	}
 	// Only available on DEBUG, since it might hit performance :S
 	const Diligent::QueryDataDuration& RendererBase::getDurationStats(const std::string& query) {
-		auto durationName = fmt::format("{}::DURATION", query);
+		std::string durationName = fmt::format("{}::DURATION", query);
 		return this->_durationData[durationName];
 	}
 #endif
@@ -985,17 +988,17 @@ namespace rawrbox {
 		if (callback == nullptr) RAWRBOX_CRITICAL("Invalid callback");
 		if (this->_GPUBlit == nullptr) RAWRBOX_CRITICAL("Renderer not initialized! Did you call 'init' ?");
 
-		const auto& size = rawrbox::MAIN_CAMERA->getRenderTarget()->getSize();
-		const auto max = size.cast<int>() - static_cast<int>(RB_RENDER_GPU_PICK_SAMPLE_SIZE);
-		const auto pos = rawrbox::MAIN_CAMERA->windowToTarget(windowPos.cast<float>()).cast<int>().clamp({}, max.max({}));
+		const rawrbox::Vector2u& size = rawrbox::MAIN_CAMERA->getRenderTarget()->getSize();
+		const rawrbox::Vector2i max = size.cast<int>() - static_cast<int>(RB_RENDER_GPU_PICK_SAMPLE_SIZE);
+		const rawrbox::Vector2i pos = rawrbox::MAIN_CAMERA->windowToTarget(windowPos.cast<float>()).cast<int>().clamp({}, max.max({}));
 
 		const Diligent::Box region = {
 		    static_cast<uint32_t>(pos.x), std::min<uint32_t>(static_cast<uint32_t>(pos.x) + RB_RENDER_GPU_PICK_SAMPLE_SIZE, size.x),
 		    static_cast<uint32_t>(pos.y), std::min<uint32_t>(static_cast<uint32_t>(pos.y) + RB_RENDER_GPU_PICK_SAMPLE_SIZE, size.y)};
 
-		auto state = std::make_shared<rawrbox::PickState>(callback);
+		std::shared_ptr<rawrbox::PickState> state = std::make_shared<rawrbox::PickState>(callback);
 		const auto pick = [weak = std::weak_ptr<rawrbox::PickState>(state)](std::span<const uint8_t> pixels, uint64_t stride, const rawrbox::Vector2u& area) {
-			const auto picked = weak.lock();
+			const std::shared_ptr<rawrbox::PickState> picked = weak.lock();
 			if (picked == nullptr) return;
 
 			uint32_t best = 0;
@@ -1012,7 +1015,7 @@ namespace rawrbox {
 					if ((r | g | b) == 0) continue;
 
 					const uint32_t hashKey = rawrbox::PackUtils::toRGBA(r, g, b, 255);
-					auto& count = ids[hashKey];
+					uint32_t& count = ids[hashKey];
 					count++;
 
 					// Get the average pixel
@@ -1027,7 +1030,7 @@ namespace rawrbox {
 			picked->callback(id >> 8U);
 		};
 
-		auto* tex = rawrbox::MAIN_CAMERA->getRenderTarget()->getTexture(1); // GPU pick texture
+		Diligent::ITexture* tex = rawrbox::MAIN_CAMERA->getRenderTarget()->getTexture(1); // GPU pick texture
 		this->_GPUBlit->read(*tex, pick, region);
 
 		return rawrbox::PickRequest(std::move(state));

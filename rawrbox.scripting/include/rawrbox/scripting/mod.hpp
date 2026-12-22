@@ -13,6 +13,7 @@ namespace rawrbox {
 	struct ModMetadata {
 		std::string name = {};
 		std::string author = {};
+		std::string version = {};
 		std::optional<std::string> description = std::nullopt;
 		std::optional<std::string> repo = std::nullopt;
 

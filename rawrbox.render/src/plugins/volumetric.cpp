@@ -17,7 +17,7 @@ namespace rawrbox {
 
 	VolumetricPlugin::~VolumetricPlugin() {
 		this->_scatter.reset();
-		for (auto& history : this->_history) {
+		for (std::unique_ptr<rawrbox::TextureRender>& history : this->_history) {
 			history.reset();
 		}
 
@@ -37,7 +37,7 @@ namespace rawrbox {
 			return;
 		}
 
-		const auto& lights = rawrbox::LIGHTS::getLights();
+		const std::vector<std::shared_ptr<rawrbox::LightBase>>& lights = rawrbox::LIGHTS::getLights();
 		const auto& fnd = std::ranges::find_if(lights, [&light](const auto& entry) { return entry.get() == &light; });
 		if (fnd == lights.end()) RAWRBOX_CRITICAL("Light not found, did you call 'LIGHTS::add'?");
 
@@ -54,7 +54,7 @@ namespace rawrbox {
 		if (this->_settings.blend <= 0.F || this->_settings.blend > 1.F) RAWRBOX_CRITICAL("Invalid VolumetricSettings! blend must be between 0 and 1");
 		if (this->_constants != nullptr) RAWRBOX_CRITICAL("Plugin already initialized!");
 
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 		if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
 		if ((device->GetTextureFormatInfoExt(Diligent::TEX_FORMAT_R11G11B10_FLOAT).BindFlags & Diligent::BIND_RENDER_TARGET) == 0)
@@ -100,12 +100,12 @@ namespace rawrbox {
 		if (rawrbox::MAIN_CAMERA == nullptr) RAWRBOX_CRITICAL("Volumetric plugin requires a main camera!");
 		if (this->_scatter != nullptr) RAWRBOX_CRITICAL("Plugin already uploaded!");
 
-		auto* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
+		rawrbox::ClusteredPlugin* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
 		if (cluster == nullptr) RAWRBOX_CRITICAL("Volumetric plugin requires the `Clustered` renderer plugin");
 
-		const auto divisor = this->_settings.divisions;
-		const auto* cameraTarget = rawrbox::MAIN_CAMERA->getRenderTarget();
-		const auto& size = cameraTarget->getSize();
+		const uint32_t divisor = this->_settings.divisions;
+		const rawrbox::TextureRender* cameraTarget = rawrbox::MAIN_CAMERA->getRenderTarget();
+		const rawrbox::Vector2u& size = cameraTarget->getSize();
 
 		// SCATTER TEXTURES ----
 		const rawrbox::Vector2u scatterSize = {rawrbox::MathUtils::divideRound(size.x, divisor), rawrbox::MathUtils::divideRound(size.y, divisor)};
@@ -114,7 +114,7 @@ namespace rawrbox {
 		this->_scatter->setName("Volumetric::Scatter");
 		this->_scatter->upload(Diligent::TEX_FORMAT_R11G11B10_FLOAT);
 
-		for (auto& history : this->_history) {
+		for (std::unique_ptr<rawrbox::TextureRender>& history : this->_history) {
 			history = std::make_unique<rawrbox::TextureRender>(scatterSize, false);
 			history->setName("Volumetric::History");
 			history->upload(Diligent::TEX_FORMAT_R11G11B10_FLOAT);
@@ -133,7 +133,7 @@ namespace rawrbox {
 		settings.macros = cluster->getClusterMacros();
 		settings.signatures = {rawrbox::BindlessManager::signature};
 
-		auto* shadows = rawrbox::RENDERER->getPlugin<rawrbox::ShadowPlugin>("Shadows");
+		rawrbox::ShadowPlugin* shadows = rawrbox::RENDERER->getPlugin<rawrbox::ShadowPlugin>("Shadows");
 		if (shadows != nullptr) settings.macros += shadows->getShadowMacros();
 
 		settings.macros.AddShaderMacro("VOLUMETRIC_DIVISIONS", divisor);
@@ -173,18 +173,18 @@ namespace rawrbox {
 
 		if (this->_marchProgram == nullptr || this->_resolveProgram == nullptr || this->_compositeProgram == nullptr) RAWRBOX_CRITICAL("Pipelines not initialized, did you call 'upload'");
 
-		const auto viewProj = camera.getProjMtx() * camera.getViewMtx();
+		const rawrbox::Matrix4x4 viewProj = camera.getProjMtx() * camera.getViewMtx();
 
 		// CULLED LIGHTS ---
 		this->_data.clear();
 
-		for (const auto& entry : this->_lights) {
-			auto light = entry.light.lock();
+		for (const rawrbox::VolumetricLight& entry : this->_lights) {
+			std::shared_ptr<rawrbox::LightBase> light = entry.light.lock();
 
 			if (light == nullptr || !light->isActive()) continue;
 			if (this->_data.size() >= RB_RENDER_MAX_LIGHTS) break;
 
-			auto data = rawrbox::LIGHTS::getVertexData(*light);
+			rawrbox::LightDataVertex data = rawrbox::LIGHTS::getVertexData(*light);
 
 			// Spot ---
 			float start = 0.F;
@@ -209,15 +209,15 @@ namespace rawrbox {
 		if (this->_data.empty()) return;
 		// -----------
 
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 		if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
-		const auto* renderTarget = camera.getRenderTarget();
-		auto* depth = renderTarget->getDepthHandle();
+		const rawrbox::TextureRender* renderTarget = camera.getRenderTarget();
+		Diligent::ITexture* depth = renderTarget->getDepthHandle();
 
 		// HISTORY ---
-		const auto* previous = this->_history[1 - this->_historyIndex].get();
-		auto* current = this->_history[this->_historyIndex].get();
+		const rawrbox::TextureRender* previous = this->_history[1 - this->_historyIndex].get();
+		rawrbox::TextureRender* current = this->_history[this->_historyIndex].get();
 
 		const bool historyValid = this->_prevFrame != 0 && rawrbox::FRAME == this->_prevFrame + 1;
 		// -----------
@@ -272,7 +272,7 @@ namespace rawrbox {
 		// -----------
 
 		// COMPOSITE ---
-		auto* color = camera.getColor(true);
+		Diligent::ITextureView* color = camera.getColor(true);
 		rawrbox::BarrierUtils::barrier({{color->GetTexture(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_RENDER_TARGET, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
 
 		context->SetRenderTargets(1, &color, nullptr, Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
@@ -282,7 +282,7 @@ namespace rawrbox {
 		// -----------
 
 		// RESTORE ---
-		auto* backBuffer = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
+		Diligent::ITextureView* backBuffer = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
 		context->SetRenderTargets(1, &backBuffer, rawrbox::RENDERER->swapChain()->GetDepthBufferDSV(), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
 
 		rawrbox::BarrierUtils::barrier({

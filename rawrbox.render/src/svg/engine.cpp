@@ -14,17 +14,17 @@ namespace rawrbox {
 	//--------
 
 	lunasvg::Document* SVGEngine::internalLoad(const std::filesystem::path& filename) {
-		auto name = filename.generic_string();
+		std::string name = filename.generic_string();
 
 		const auto& fnd = SVGEngine::_svgs.find(name);
 		if (fnd != SVGEngine::_svgs.end()) {
 			return fnd->second.get();
 		}
 
-		auto svg = SVGEngine::parse(rawrbox::FileUtils::getRawData(filename));
+		std::unique_ptr<lunasvg::Document> svg = SVGEngine::parse(rawrbox::FileUtils::getRawData(filename));
 		if (svg == nullptr) RAWRBOX_CRITICAL("Failed to load '{}'", name);
 
-		auto* ptr = svg.get();
+		lunasvg::Document* ptr = svg.get();
 		SVGEngine::_svgs[name] = std::move(svg);
 		return ptr;
 	}
@@ -46,12 +46,12 @@ namespace rawrbox {
 	}
 
 	bool SVGEngine::preLoad(const std::filesystem::path& filename, const std::vector<uint8_t>& buffer) {
-		auto name = filename.generic_string();
+		std::string name = filename.generic_string();
 
 		const auto& fnd = SVGEngine::_svgs.find(name);
 		if (fnd != SVGEngine::_svgs.end()) return true; // Already loaded
 
-		auto svg = SVGEngine::parse(buffer);
+		std::unique_ptr<lunasvg::Document> svg = SVGEngine::parse(buffer);
 		if (svg == nullptr) return false;
 
 		SVGEngine::_svgs[name] = std::move(svg);
@@ -59,19 +59,19 @@ namespace rawrbox {
 	}
 
 	rawrbox::TextureBase* SVGEngine::load(const std::filesystem::path& filename, const rawrbox::Vector2u& size) {
-		auto id = fmt::format("{}-{}x{}", filename.generic_string(), size.x, size.y);
+		std::string id = fmt::format("{}-{}x{}", filename.generic_string(), size.x, size.y);
 		const auto& fnd = SVGEngine::_renderedSVGS.find(id);
 		if (fnd != SVGEngine::_renderedSVGS.end()) return fnd->second.get();
 
-		auto* doc = SVGEngine::internalLoad(filename);
+		lunasvg::Document* doc = SVGEngine::internalLoad(filename);
 		if (doc == nullptr) RAWRBOX_CRITICAL("Failed to load '{}'", filename.generic_string());
 
-		auto img = doc->renderToBitmap(size.x, size.y);
-		auto texture = std::make_unique<rawrbox::TextureImage>(size, img.data());
+		lunasvg::Bitmap img = doc->renderToBitmap(size.x, size.y);
+		std::unique_ptr<rawrbox::TextureImage> texture = std::make_unique<rawrbox::TextureImage>(size, img.data());
 		texture->setName("SVG");
 		texture->upload();
 
-		auto* ptr = texture.get();
+		rawrbox::TextureImage* ptr = texture.get();
 		SVGEngine::_renderedSVGS[id] = std::move(texture);
 
 		return ptr;

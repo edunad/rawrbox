@@ -96,7 +96,7 @@ namespace rawrbox {
 
 	// LOAD -----
 	void SCRIPTING::loadLibraries(rawrbox::Mod& mod) {
-		auto* L = mod.getEnvironment();
+		lua_State* L = mod.getEnvironment();
 		if (L == nullptr) RAWRBOX_CRITICAL("LUA is not set! Reference got destroyed?");
 
 		// COMMON -----
@@ -122,7 +122,7 @@ namespace rawrbox {
 		// -----------------
 
 		// Register plugins libraries ---
-		for (auto& p : SCRIPTING::_plugins)
+		for (std::unique_ptr<rawrbox::ScriptingPlugin>& p : SCRIPTING::_plugins)
 			p->loadLibraries(L);
 		//  -----
 
@@ -132,7 +132,7 @@ namespace rawrbox {
 	}
 
 	void SCRIPTING::loadTypes(rawrbox::Mod& mod) {
-		auto* L = mod.getEnvironment();
+		lua_State* L = mod.getEnvironment();
 		if (L == nullptr) RAWRBOX_CRITICAL("LUA is not set! Reference got destroyed?");
 		// Register types, these will be read-only & sandboxed!
 
@@ -168,7 +168,7 @@ namespace rawrbox {
 		// -------------
 
 		// Register plugins types ---
-		for (auto& p : SCRIPTING::_plugins)
+		for (std::unique_ptr<rawrbox::ScriptingPlugin>& p : SCRIPTING::_plugins)
 			p->registerTypes(L);
 		//  -----
 
@@ -178,14 +178,14 @@ namespace rawrbox {
 	}
 
 	void SCRIPTING::loadGlobals(rawrbox::Mod& mod) {
-		auto* L = mod.getEnvironment();
+		lua_State* L = mod.getEnvironment();
 		if (L == nullptr) RAWRBOX_CRITICAL("LUA is not set! Reference got destroyed?");
 		// Register globals, these will be read-only & sandboxed!
 
 		// OVERRIDES ----
 		luabridge::getGlobalNamespace(L)
 		    .addFunction("printTable", [](const luabridge::LuaRef& ref) {
-			    const auto json = rawrbox::LuaUtils::toJSON(ref, {.strict = false});
+			    const std::expected<glz::generic, std::string> json = rawrbox::LuaUtils::toJSON(ref, {.strict = false});
 			    if (!json) throw std::runtime_error(fmt::format("Failed to printTable ──> {}", json.error()));
 
 			    std::string output;
@@ -195,16 +195,16 @@ namespace rawrbox {
 			    SCRIPTING::_logger->info("{}", output);
 		    })
 		    .addFunction("print", [](lua_State* state) {
-			    auto args = rawrbox::LuaUtils::argsToString(state);
+			    std::vector<std::string> args = rawrbox::LuaUtils::argsToString(state);
 			    if (args.empty()) return;
 
 			    SCRIPTING::_logger->info("{}", fmt::join(args, " "));
 		    })
 		    .addFunction("include", [&mod](lua_State* state) {
 			    if (lua_type(state, 1) != LUA_TSTRING) throw std::runtime_error("Invalid param, string expected");
-			    const auto* path = lua_tostring(state, 1);
+			    const char* path = lua_tostring(state, 1);
 
-			    const auto fixedPath = LuaUtils::resolveContent(path, mod);
+			    const std::expected<std::filesystem::path, std::string> fixedPath = rawrbox::LuaUtils::resolveContent(path, mod);
 			    if (!fixedPath) throw std::runtime_error(fmt::format("Failed to include '{}' ──> {}", path, fixedPath.error()));
 			    SCRIPTING::loadFile(mod, state, fixedPath.value());
 
@@ -232,7 +232,7 @@ namespace rawrbox {
 				    return SCRIPTING::hasMod(id);
 			    })
 			    .addFunction("get", [](const std::string& id) {
-				    auto* modWrap = SCRIPTING::getMod(id);
+				    rawrbox::Mod* modWrap = SCRIPTING::getMod(id);
 				    if (modWrap == nullptr) throw std::runtime_error(fmt::format("Mod {} not found", id));
 
 				    return rawrbox::MODWrapper(modWrap);
@@ -246,7 +246,7 @@ namespace rawrbox {
 			luabridge::getGlobalNamespace(L)
 			    .beginNamespace("string", {})
 			    .addFunction("vformat", [](lua_State* state) {
-				    const auto vars = rawrbox::LuaUtils::argsToString(state);
+				    const std::vector<std::string> vars = rawrbox::LuaUtils::argsToString(state);
 				    if (vars.empty()) throw std::runtime_error("Missing params");
 
 				    fmt::dynamic_format_arg_store<fmt::format_context> fmtArgs = {};
@@ -272,7 +272,7 @@ namespace rawrbox {
 		// -------------
 
 		// Register plugins globals ---
-		for (auto& p : SCRIPTING::_plugins)
+		for (std::unique_ptr<rawrbox::ScriptingPlugin>& p : SCRIPTING::_plugins)
 			p->registerGlobal(L);
 		//  -----
 
@@ -282,7 +282,7 @@ namespace rawrbox {
 	}
 
 	void SCRIPTING::loadModifiers(rawrbox::Mod& mod) {
-		for (auto& p : SCRIPTING::_plugins) {
+		for (std::unique_ptr<rawrbox::ScriptingPlugin>& p : SCRIPTING::_plugins) {
 			p->modifyMod(mod);
 		}
 
@@ -294,7 +294,7 @@ namespace rawrbox {
 
 	// MOD LOAD ---
 	void SCRIPTING::loadI18N(const rawrbox::Mod& mod) {
-		const auto i18nPath = fmt::format("{}/i18n", mod.getFolder().generic_string());
+		const std::string i18nPath = fmt::format("{}/i18n", mod.getFolder().generic_string());
 		if (!rawrbox::VFS::contains(i18nPath)) return;
 
 		rawrbox::I18N::loadLanguagePack(mod.getID(), i18nPath);
@@ -333,7 +333,7 @@ namespace rawrbox {
 	}
 
 	void SCRIPTING::loadFile(rawrbox::Mod& mod, lua_State* L, const std::filesystem::path& filePath) {
-		for (auto& p : SCRIPTING::_plugins) {
+		for (std::unique_ptr<rawrbox::ScriptingPlugin>& p : SCRIPTING::_plugins) {
 			if (p->loadFile(mod, L, filePath)) return;
 		}
 
@@ -342,11 +342,11 @@ namespace rawrbox {
 
 	void SCRIPTING::hotReload(const std::filesystem::path& filePath) {
 		// Find the owner
-		for (auto& pt : SCRIPTING::_loadedLuaFiles) {
-			const auto& fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
+		for (std::pair<const std::string, std::vector<std::filesystem::path>>& pt : SCRIPTING::_loadedLuaFiles) {
+			const bool& fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
 			if (!fnd) continue;
 
-			auto* mod = SCRIPTING::getMod(pt.first);
+			rawrbox::Mod* mod = SCRIPTING::getMod(pt.first);
 			if (mod == nullptr) return;
 
 			SCRIPTING::_logger->warn("Hot-reloading lua file '{}'", filePath.generic_string());
@@ -412,10 +412,10 @@ namespace rawrbox {
 
 		// LOAD ORDER = rank order ---
 		std::vector<std::pair<short, std::filesystem::path>> folders = {};
-		for (const auto& p : std::filesystem::directory_iterator(rootFolder)) {
+		for (const std::filesystem::directory_entry& p : std::filesystem::directory_iterator(rootFolder)) {
 			if (!p.is_directory()) continue;
 
-			const auto metadata = SCRIPTING::loadMetadata(p.path());
+			const std::expected<rawrbox::ModMetadata, std::string> metadata = SCRIPTING::loadMetadata(p.path());
 			folders.emplace_back(metadata ? metadata->priority : 0, p.path()); // Broken metadata is reported by loadMod
 		}
 
@@ -426,8 +426,8 @@ namespace rawrbox {
 		// ------------
 
 		std::vector<rawrbox::Mod*> loaded = {};
-		for (const auto& folder : folders) {
-			auto* mod = SCRIPTING::loadMod(folder.second.filename().generic_string(), folder.second);
+		for (const std::pair<short, std::filesystem::path>& folder : folders) {
+			rawrbox::Mod* mod = SCRIPTING::loadMod(folder.second.filename().generic_string(), folder.second);
 			if (mod != nullptr) loaded.push_back(mod);
 		}
 
@@ -443,7 +443,7 @@ namespace rawrbox {
 			return nullptr;
 		}
 
-		auto metadata = SCRIPTING::loadMetadata(modFolder);
+		std::expected<rawrbox::ModMetadata, std::string> metadata = SCRIPTING::loadMetadata(modFolder);
 		if (!metadata) {
 			SCRIPTING::_logger->error("Mod '{}' failed to load\n  └── {}", id, metadata.error());
 			return nullptr;
@@ -454,7 +454,7 @@ namespace rawrbox {
 			return nullptr;
 		}
 
-		auto mod = std::make_unique<rawrbox::Mod>(id, modFolder, std::move(metadata.value()));
+		std::unique_ptr<rawrbox::Mod> mod = std::make_unique<rawrbox::Mod>(id, modFolder, std::move(metadata.value()));
 
 		try {
 			// Prepare env ----------
@@ -478,7 +478,7 @@ namespace rawrbox {
 			return nullptr;
 		}
 
-		auto* modPtr = mod.get();
+		rawrbox::Mod* modPtr = mod.get();
 		const auto& rank = std::ranges::upper_bound(SCRIPTING::_mods, *modPtr, SCRIPTING::rankBefore, [](const auto& loaded) -> const rawrbox::Mod& { return *loaded; });
 		SCRIPTING::_mods.insert(rank, std::move(mod));
 
@@ -486,13 +486,13 @@ namespace rawrbox {
 	}
 
 	std::expected<rawrbox::ModMetadata, std::string> SCRIPTING::loadMetadata(const std::filesystem::path& modFolder) {
-		const auto configPath = fmt::format("{}/mod.json", modFolder.generic_string());
+		const std::string configPath = fmt::format("{}/mod.json", modFolder.generic_string());
 
 		rawrbox::ModMetadata metadata = {};
 		if (!std::filesystem::exists(configPath)) return metadata;
 
 		std::string buffer = {};
-		const auto meta = glz::read_file_json<glz::opts{.comments = 1U, .error_on_unknown_keys = 0U, .skip_null_members = 1U, .error_on_missing_keys = 0U}>(metadata, configPath, buffer);
+		const glz::error_ctx meta = glz::read_file_json<glz::opts{.comments = 1U, .error_on_unknown_keys = 0U, .skip_null_members = 1U, .error_on_missing_keys = 0U}>(metadata, configPath, buffer);
 		if (meta) return std::unexpected(fmt::format("Failed to load '{}' ──> {}", configPath, glz::format_error(meta, buffer)));
 
 		return metadata;
@@ -517,7 +517,7 @@ namespace rawrbox {
 		const auto& fndLua = SCRIPTING::_loadedLuaFiles.find(modId);
 		if (fndLua != SCRIPTING::_loadedLuaFiles.end()) {
 			if (SCRIPTING::_watcher != nullptr) {
-				for (auto& pt : fndLua->second) {
+				for (std::filesystem::path& pt : fndLua->second) {
 					SCRIPTING::_watcher->unwatchFile(pt);
 				}
 			}
@@ -525,7 +525,7 @@ namespace rawrbox {
 			SCRIPTING::_loadedLuaFiles.erase(fndLua);
 		}
 
-		auto& mod = **fnd;
+		rawrbox::Mod& mod = **fnd;
 		SCRIPTING::onModUnload(mod);
 		rawrbox::Hooks::clear(mod.getEnvironment());
 
@@ -541,7 +541,7 @@ namespace rawrbox {
 		rawrbox::Hooks::clear();
 
 		// Shutdown mods, reverse order ---
-		for (auto& mod : std::views::reverse(SCRIPTING::_mods)) {
+		for (std::unique_ptr<rawrbox::Mod>& mod : std::views::reverse(SCRIPTING::_mods)) {
 			SCRIPTING::onModUnload(*mod);
 			mod->shutdown();
 		}
@@ -581,7 +581,7 @@ namespace rawrbox {
 		std::vector<std::string> modNames = {};
 
 		modNames.reserve(SCRIPTING::_mods.size());
-		for (const auto& mod : SCRIPTING::_mods) {
+		for (const std::unique_ptr<rawrbox::Mod>& mod : SCRIPTING::_mods) {
 			modNames.push_back(mod->getID());
 		}
 
@@ -593,8 +593,8 @@ namespace rawrbox {
 	bool SCRIPTING::isLuaFileMounted(const std::string& path) {
 		const std::filesystem::path filePath = path;
 
-		for (auto& pt : SCRIPTING::_loadedLuaFiles) {
-			const auto& fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
+		for (std::pair<const std::string, std::vector<std::filesystem::path>>& pt : SCRIPTING::_loadedLuaFiles) {
+			const bool& fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
 			if (fnd) return true;
 		};
 
@@ -604,7 +604,7 @@ namespace rawrbox {
 #ifdef RAWRBOX_SCRIPTING_WORKSHOP_MODDING
 	std::vector<rawrbox::Mod*> SCRIPTING::getModsByWorkshopType(uint32_t type) {
 		std::vector<rawrbox::Mod*> mods = {};
-		for (auto& mod : SCRIPTING::_mods) {
+		for (std::unique_ptr<rawrbox::Mod>& mod : SCRIPTING::_mods) {
 			if (mod->getWorkshopType() == type) mods.push_back(mod.get());
 		}
 
@@ -612,7 +612,7 @@ namespace rawrbox {
 	}
 
 	rawrbox::Mod* SCRIPTING::getModByWorkshopId(uint64_t id) {
-		for (const auto& mod : SCRIPTING::_mods) {
+		for (const std::unique_ptr<rawrbox::Mod>& mod : SCRIPTING::_mods) {
 			if (mod->getWorkshopId() == id) return mod.get();
 		}
 

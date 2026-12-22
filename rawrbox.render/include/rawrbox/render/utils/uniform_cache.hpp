@@ -20,13 +20,19 @@ namespace rawrbox {
 	protected:
 		static constexpr uint64_t NO_GENERATION = std::numeric_limits<uint64_t>::max();
 
+		// SLOTS ---
 		template <typename T>
-		struct Slot {
-			uint64_t generation = NO_GENERATION;
+		struct alignas(RB_RENDER_CACHE_LINE) Slot {
+			uint64_t generation = UniformCache::NO_GENERATION;
 			T value = {};
 		};
 
-		static std::array<uint64_t, RB_RENDER_MAX_CONTEXTS> _generation;
+		struct alignas(RB_RENDER_CACHE_LINE) Generation {
+			uint64_t value = 0;
+		};
+		// -----------
+
+		static std::array<rawrbox::UniformCache::Generation, RB_RENDER_MAX_CONTEXTS> _generation;
 
 	public:
 		template <typename T, typename Key = T>
@@ -34,12 +40,12 @@ namespace rawrbox {
 		static bool map(Diligent::IDeviceContext& context, Diligent::IBuffer* buffer, const T& value) {
 			if (buffer == nullptr) RAWRBOX_CRITICAL("Invalid uniform buffer");
 
-			static std::array<Slot<T>, RB_RENDER_MAX_CONTEXTS> slots = {};
+			static std::array<rawrbox::UniformCache::Slot<T>, RB_RENDER_MAX_CONTEXTS> slots = {};
 
 			const uint32_t index = rawrbox::RenderThreadPool::contextIndex();
-			const uint64_t generation = UniformCache::_generation[index];
+			const uint64_t generation = UniformCache::_generation[index].value;
 
-			auto& cache = slots[index];
+			rawrbox::UniformCache::Slot<T>& cache = slots[index];
 			if (cache.generation == generation && cache.value == value) return false;
 
 			// MAP SETUP ---------------

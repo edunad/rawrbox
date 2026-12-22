@@ -30,9 +30,9 @@ namespace ui_test {
 
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("UI TEST");
@@ -46,10 +46,10 @@ namespace ui_test {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer(rawrbox::Color::RGBAHex(0x443355FF));
+		rawrbox::RendererBase* render = window->createRenderer(rawrbox::Color::RGBAHex(0x443355FF));
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass != rawrbox::DrawPass::PASS_OVERLAY) return;
@@ -58,7 +58,7 @@ namespace ui_test {
 		// ---------------
 
 		// Setup camera --
-		auto* cam = render->createCamera<rawrbox::CameraPerspective>(render->getSize());
+		rawrbox::CameraPerspective* cam = render->createCamera<rawrbox::CameraPerspective>(render->getSize());
 		cam->setPos({-2.F, 5.F, -3.5F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
 		// ---------------
@@ -110,8 +110,8 @@ namespace ui_test {
 		if (this->_ready) return;
 
 		// Setup binds ---
-		auto* window = rawrbox::Window::getWindow();
-		auto winSize = window->getSize().cast<float>();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
+		rawrbox::Vector2f winSize = window->getSize().cast<float>();
 
 		this->_consoleUI = this->_ROOT_UI->createChild<rawrbox::UIConsole>(*this->_console);
 		this->_consoleUI->setAlwaysTop(true);
@@ -130,7 +130,7 @@ namespace ui_test {
 		this->_anim->setAnimation(*rawrbox::RESOURCES::getFile<rawrbox::ResourceJSON>("./assets/json/test.json")->get());
 
 		{
-			auto* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
+			rawrbox::UIFrame* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
 			frame->setTitle("mewww");
 			frame->setSize({400, 200});
 			frame->setPos({600, 200});
@@ -139,14 +139,14 @@ namespace ui_test {
 			};
 
 			{
-				auto* label = frame->createChild<rawrbox::UILabel>();
+				rawrbox::UILabel* label = frame->createChild<rawrbox::UILabel>();
 				label->setPos({10, 5});
 				label->setText("Label: mew!");
 				label->sizeToContents();
 			}
 
 			{
-				auto* label = frame->createChild<rawrbox::UILabel>();
+				rawrbox::UILabel* label = frame->createChild<rawrbox::UILabel>();
 				label->setPos({10, 18});
 				label->setText("Label: shadow mew!");
 				label->setShadowColor(rawrbox::Colors::Black());
@@ -154,14 +154,14 @@ namespace ui_test {
 			}
 
 			{
-				auto* input = frame->createChild<rawrbox::UIInput>();
+				rawrbox::UIInput* input = frame->createChild<rawrbox::UIInput>();
 				input->setPos({10, 36});
 				input->setSize({380, 22});
 				input->setPlaceholder("placeholder");
 			}
 
 			{
-				auto* input = frame->createChild<rawrbox::UIInput>();
+				rawrbox::UIInput* input = frame->createChild<rawrbox::UIInput>();
 				input->setPos({10, 64});
 				input->setSize({380, 22});
 				input->setText("readonly");
@@ -174,7 +174,7 @@ namespace ui_test {
 			this->_group->setSize({64, 64});
 
 			{
-				auto* btn = frame->createChild<rawrbox::UIButton>();
+				rawrbox::UIButton* btn = frame->createChild<rawrbox::UIButton>();
 				btn->setPos({10, 96});
 				btn->setSize({200, 32});
 				btn->setText("MEW");
@@ -188,13 +188,13 @@ namespace ui_test {
 			}
 
 			{
-				auto* img = this->_group->createChild<rawrbox::UIImage>();
+				rawrbox::UIImage* img = this->_group->createChild<rawrbox::UIImage>();
 				img->setTexture("./assets/textures/meow3.gif");
 				img->setSize({128, 128});
 			}
 
 			{
-				auto* prog = frame->createChild<rawrbox::UIProgressBar>();
+				rawrbox::UIProgressBar* prog = frame->createChild<rawrbox::UIProgressBar>();
 				prog->setPos({10, 130});
 				prog->setSize({200, 16});
 				prog->setValue(50);
@@ -202,14 +202,14 @@ namespace ui_test {
 			}
 
 			{
-				auto* prog = frame->createChild<rawrbox::UIProgressBar>();
+				rawrbox::UIProgressBar* prog = frame->createChild<rawrbox::UIProgressBar>();
 				prog->setPos({10, 146});
 				prog->setSize({200, 16});
 				prog->setValue(100);
 			}
 
 			{
-				auto* img = this->_ROOT_UI->createChild<rawrbox::UIImage>();
+				rawrbox::UIImage* img = this->_ROOT_UI->createChild<rawrbox::UIImage>();
 				img->setTexture("./assets/textures/meow3.gif");
 				img->setSize({32, 32});
 
@@ -220,7 +220,7 @@ namespace ui_test {
 			}
 
 			{
-				auto* btn = frame->createChild<rawrbox::UIButton>();
+				rawrbox::UIButton* btn = frame->createChild<rawrbox::UIButton>();
 				btn->setPos({290, 96});
 				btn->setSize({100, 32});
 				btn->setText("LINES");
@@ -232,7 +232,7 @@ namespace ui_test {
 			}
 
 			{
-				auto* btn = frame->createChild<rawrbox::UIButton>();
+				rawrbox::UIButton* btn = frame->createChild<rawrbox::UIButton>();
 				btn->setPos({290, 140});
 				btn->setSize({100, 32});
 				btn->setText("BLOCK");
@@ -245,7 +245,7 @@ namespace ui_test {
 		}
 
 		{
-			auto* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
+			rawrbox::UIFrame* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
 			frame->setTitle("Virtual lists");
 			frame->setSize({400, 250});
 			frame->setPos({100, 450});
@@ -255,12 +255,12 @@ namespace ui_test {
 
 			// LIST
 			{
-				auto* label = frame->createChild<rawrbox::UILabel>();
+				rawrbox::UILabel* label = frame->createChild<rawrbox::UILabel>();
 				label->setPos({5, 3});
 				label->setText("LIST MODE");
 				label->sizeToContents();
 
-				auto* vlist = frame->createChild<rawrbox::UIVirtualList<std::string>>();
+				rawrbox::UIVirtualList<std::string>* vlist = frame->createChild<rawrbox::UIVirtualList<std::string>>();
 				vlist->setPos({0, 16});
 				vlist->setSize({400, 100});
 				vlist->setScrollSpeed(5);
@@ -279,12 +279,12 @@ namespace ui_test {
 
 			// GRID
 			{
-				auto* label = frame->createChild<rawrbox::UILabel>();
+				rawrbox::UILabel* label = frame->createChild<rawrbox::UILabel>();
 				label->setPos({5, 120});
 				label->setText("GRID MODE");
 				label->sizeToContents();
 
-				auto* vlist = frame->createChild<rawrbox::UIVirtualList<std::string>>();
+				rawrbox::UIVirtualList<std::string>* vlist = frame->createChild<rawrbox::UIVirtualList<std::string>>();
 				vlist->setPos({0, 136});
 				vlist->setSize({400, 100});
 				vlist->setMode(rawrbox::VirtualListMode::GRID);
@@ -303,7 +303,7 @@ namespace ui_test {
 		}
 
 		{
-			auto* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
+			rawrbox::UIFrame* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
 			frame->setTitle("Graphs");
 			frame->setSize({400, 200});
 			frame->setPos({100, 200});
@@ -330,7 +330,7 @@ namespace ui_test {
 		}
 
 		{
-			auto* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
+			rawrbox::UIFrame* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
 			frame->setTitle("Tabs");
 			frame->setSize({300, 250});
 			frame->setPos({600, 450});
@@ -339,12 +339,12 @@ namespace ui_test {
 			};
 
 			// TAB 1 ---
-			auto* group1 = frame->createChild<rawrbox::UIGroup>();
-			auto* label1 = group1->createChild<rawrbox::UILabel>();
+			rawrbox::UIGroup* group1 = frame->createChild<rawrbox::UIGroup>();
+			rawrbox::UILabel* label1 = group1->createChild<rawrbox::UILabel>();
 			label1->setText("Tab 1");
 			label1->sizeToContents();
 
-			auto* button1 = group1->createChild<rawrbox::UIButton>();
+			rawrbox::UIButton* button1 = group1->createChild<rawrbox::UIButton>();
 			button1->setText("POPUP INFO");
 			button1->setEnabled(true);
 			button1->setSize({200, 24});
@@ -353,7 +353,7 @@ namespace ui_test {
 				rawrbox::POPUP::create("test-1", "Info", "This is a popup info message");
 			};
 
-			auto* button2 = group1->createChild<rawrbox::UIButton>();
+			rawrbox::UIButton* button2 = group1->createChild<rawrbox::UIButton>();
 			button2->setText("POPUP QUESTION");
 			button2->setEnabled(true);
 			button2->setSize({200, 24});
@@ -362,7 +362,7 @@ namespace ui_test {
 				rawrbox::POPUP::create("test-2", "Question", "This is a popup question message", rawrbox::PopupType::QUESTION);
 			};
 
-			auto* button3 = group1->createChild<rawrbox::UIButton>();
+			rawrbox::UIButton* button3 = group1->createChild<rawrbox::UIButton>();
 			button3->setText("POPUP WARNING");
 			button3->setEnabled(true);
 			button3->setSize({200, 24});
@@ -371,7 +371,7 @@ namespace ui_test {
 				rawrbox::POPUP::create("test-3", "Warning", "This is a popup warning message", rawrbox::PopupType::WARNING);
 			};
 
-			auto* button4 = group1->createChild<rawrbox::UIButton>();
+			rawrbox::UIButton* button4 = group1->createChild<rawrbox::UIButton>();
 			button4->setText("POPUP LOADING");
 			button4->setEnabled(true);
 			button4->setSize({200, 24});
@@ -380,7 +380,7 @@ namespace ui_test {
 				rawrbox::POPUP::create("test-4", "Loading", "This is a popup loading message", rawrbox::PopupType::LOADING);
 			};
 
-			auto* button5 = group1->createChild<rawrbox::UIButton>();
+			rawrbox::UIButton* button5 = group1->createChild<rawrbox::UIButton>();
 			button5->setText("POPUP ERROR");
 			button5->setEnabled(true);
 			button5->setSize({200, 24});
@@ -392,22 +392,22 @@ namespace ui_test {
 			// --------
 
 			// TAB 2 ---
-			auto* group2 = frame->createChild<rawrbox::UIGroup>();
-			auto* label2 = group2->createChild<rawrbox::UILabel>();
+			rawrbox::UIGroup* group2 = frame->createChild<rawrbox::UIGroup>();
+			rawrbox::UILabel* label2 = group2->createChild<rawrbox::UILabel>();
 			label2->setText("Tab 2");
 			label2->sizeToContents();
 			// --------
 
 			// TAB 3 ---
-			auto* group3 = frame->createChild<rawrbox::UIGroup>();
-			auto* label3 = group3->createChild<rawrbox::UILabel>();
+			rawrbox::UIGroup* group3 = frame->createChild<rawrbox::UIGroup>();
+			rawrbox::UILabel* label3 = group3->createChild<rawrbox::UILabel>();
 			label3->setText("Tab 3");
 			label3->sizeToContents();
 			// --------
 
 			// TAB 4 ---
-			auto* group4 = frame->createChild<rawrbox::UIGroup>();
-			auto* label4 = group4->createChild<rawrbox::UILabel>();
+			rawrbox::UIGroup* group4 = frame->createChild<rawrbox::UIGroup>();
+			rawrbox::UILabel* label4 = group4->createChild<rawrbox::UILabel>();
 			label4->setText("Tab 4");
 			label4->sizeToContents();
 			// --------
@@ -418,14 +418,14 @@ namespace ui_test {
 			    {"tab3", "Tab 3", group3},
 			    {"tab4", "Tab 4", group4}};
 
-			auto* tab = frame->createChild<rawrbox::UITabs>(tabs);
+			rawrbox::UITabs* tab = frame->createChild<rawrbox::UITabs>(tabs);
 			tab->setSize({300, 250});
 			tab->setActive(0);
 			tab->setEnabled(2, false);
 		}
 
 		{
-			auto* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
+			rawrbox::UIFrame* frame = this->_ROOT_UI->createChild<rawrbox::UIFrame>();
 			frame->setTitle("Dropdown");
 			frame->setSize({300, 250});
 			frame->setPos({950, 450});
@@ -434,11 +434,11 @@ namespace ui_test {
 			};
 
 			// TODO: FIX FRAME RENDERING, TEMP FIX MAKE THE LISTS BEING ADDED REVERSE ORDER
-			auto* dropdown2 = frame->createChild<rawrbox::UIDropdown>(std::vector<std::string>{"Longggg option isidfjs sdfssdfsd", "dfgdfgdfg gfhgfh isidfjs sdfssdfsd"});
+			rawrbox::UIDropdown* dropdown2 = frame->createChild<rawrbox::UIDropdown>(std::vector<std::string>{"Longggg option isidfjs sdfssdfsd", "dfgdfgdfg gfhgfh isidfjs sdfssdfsd"});
 			dropdown2->setSize({200, 24});
 			dropdown2->setPos({10, 50});
 
-			auto* dropdown = frame->createChild<rawrbox::UIDropdown>(std::vector<std::string>{"Option 1", "Option 2", "Option 3", "Option 4"});
+			rawrbox::UIDropdown* dropdown = frame->createChild<rawrbox::UIDropdown>(std::vector<std::string>{"Option 1", "Option 2", "Option 3", "Option 4"});
 			dropdown->setSize({200, 24});
 			dropdown->setPos({10, 10});
 		}
@@ -506,7 +506,7 @@ namespace ui_test {
 	void Game::drawOverlay() const {
 		this->_ROOT_UI->render();
 
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 	}
 

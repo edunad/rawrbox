@@ -21,7 +21,7 @@ namespace rawrbox {
 		using rawrbox::VPKPacker::VPKPacker;
 
 		[[nodiscard]] const rawrbox::VPKPackFile& getFile(const std::string& path) const {
-			for (const auto& file : this->_files) {
+			for (const rawrbox::VPKPackFile& file : this->_files) {
 				if (file.path == path) return file;
 			}
 
@@ -64,8 +64,8 @@ namespace rawrbox {
 		json.resize((json.size() + 3) & ~static_cast<size_t>(3), ' ');
 
 		const std::vector<float> positions = {0, 0, 0, 1, 0, 0, 0, 1, 0};
-		const auto binSize = static_cast<uint32_t>(positions.size() * sizeof(float));
-		const auto jsonSize = static_cast<uint32_t>(json.size());
+		const uint32_t binSize = static_cast<uint32_t>(positions.size() * sizeof(float));
+		const uint32_t jsonSize = static_cast<uint32_t>(json.size());
 		const uint32_t total = 12 + 8 + jsonSize + 8 + binSize;
 
 		std::vector<uint8_t> data(total);
@@ -109,11 +109,11 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 	// --------
 
 	SECTION("rawrbox::VPKPacker") {
-		auto missing = settings;
+		rawrbox::VPKPackSettings missing = settings;
 		missing.inputs = {{"assets", folder + "/missing"}};
 		REQUIRE_THROWS(rawrbox::VPKPacker(missing));
 
-		auto noOutput = settings;
+		rawrbox::VPKPackSettings noOutput = settings;
 		noOutput.output.clear();
 		REQUIRE_THROWS(rawrbox::VPKPacker(noOutput));
 	}
@@ -139,7 +139,7 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 		rawrbox::writePackerFile(folder + "/models/scene.gltf", R"({"asset":{"version":"2.0"},"images":[{"uri":"albedo.tga"},{"uri":"my%20normal.tga"}],"textures":[{"source":0},{"source":1}],)"
 									R"("materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}]})");
 
-		auto models = settings;
+		rawrbox::VPKPackSettings models = settings;
 		models.inputs = {{"models", folder + "/models"}};
 
 		rawrbox::TestPacker packer(models);
@@ -156,11 +156,11 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 		rawrbox::TestPacker packer(settings);
 		packer.collectFiles();
 
-		const auto color = packer.getCacheKey(packer.getFile("assets/textures/color.tga"));
+		const std::string color = packer.getCacheKey(packer.getFile("assets/textures/color.tga"));
 		REQUIRE(color == packer.getCacheKey(packer.getFile("assets/textures/color.tga")));
 		REQUIRE(color != packer.getCacheKey(packer.getFile("assets/textures/copy.tga")));
 
-		auto compressed = settings;
+		rawrbox::VPKPackSettings compressed = settings;
 		compressed.compress = true;
 
 		rawrbox::TestPacker compressedPacker(compressed);
@@ -181,18 +181,18 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 			REQUIRE(vpk.read(*vpk.getEntry("assets/textures/atlas.tga")) == rawrbox::readPackerFile(folder + "/base/textures/atlas.tga"));
 			REQUIRE(vpk.read(*vpk.getEntry("assets/textures/height.vertex.tga")) == rawrbox::readPackerFile(folder + "/base/textures/height.vertex.tga"));
 
-			const auto* readme = vpk.getEntry("assets/upper/readme.txt");
+			const rawrbox::VPKEntry* readme = vpk.getEntry("assets/upper/readme.txt");
 			REQUIRE(readme->archive == 0x7FFF);
 			REQUIRE(vpk.read(*readme) == rawrbox::readPackerFile(folder + "/base/Upper/Readme.TXT"));
 		}
 
 		// Repack test ---
-		const auto before = rawrbox::readPackerFile(settings.output.generic_string());
+		const std::vector<uint8_t> before = rawrbox::readPackerFile(settings.output.generic_string());
 
 		rawrbox::TestPacker repacker(settings);
 		repacker.pack();
 
-		for (const auto& file : repacker.getFiles()) {
+		for (const rawrbox::VPKPackFile& file : repacker.getFiles()) {
 			if (file.type != rawrbox::VPKPackType::COPY) REQUIRE(file.cached);
 		}
 
@@ -204,7 +204,7 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 	SECTION("rawrbox::VPKPacker::pack (scripts)") {
 		rawrbox::writePackerFile(folder + "/lua/init.lua", "RAWRBOX = 1");
 
-		auto scripts = settings;
+		rawrbox::VPKPackSettings scripts = settings;
 		scripts.inputs = {{"lua", folder + "/lua"}};
 
 		rawrbox::TestPacker packer(scripts);
@@ -212,7 +212,7 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 
 		rawrbox::VPK vpk(scripts.output);
 
-		const auto script = vpk.read(*vpk.getEntry("lua/init.lua"));
+		const std::vector<uint8_t> script = vpk.read(*vpk.getEntry("lua/init.lua"));
 		REQUIRE(std::string(script.begin(), script.end()).starts_with("Luau")); // Horrible, but o well
 
 		rawrbox::writePackerFile(folder + "/lua/broken.lua", "bad lua");
@@ -225,14 +225,14 @@ TEST_CASE("VPKPacker should behave as expected", "[rawrbox::VPKPacker]") {
 	SECTION("rawrbox::VPKPacker::pack (model)") {
 		rawrbox::writeGLB(folder + "/models/triangle.glb");
 
-		auto models = settings;
+		rawrbox::VPKPackSettings models = settings;
 		models.inputs = {{"models", folder + "/models"}};
 
 		rawrbox::TestPacker packer(models);
 		packer.pack();
 
 		rawrbox::VPK vpk(models.output);
-		const auto glb = vpk.read(*vpk.getEntry("models/triangle.glb"));
+		const std::vector<uint8_t> glb = vpk.read(*vpk.getEntry("models/triangle.glb"));
 		REQUIRE(glb.size() > 20);
 		REQUIRE(std::memcmp(glb.data(), "glTF", 4) == 0);
 

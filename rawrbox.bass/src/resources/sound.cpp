@@ -5,7 +5,7 @@
 namespace rawrbox {
 	// Resource ----
 	bool ResourceBASS::load(const std::vector<uint8_t>& /*buffer*/) {
-		auto p = this->filePath.generic_string();
+		std::string p = this->filePath.generic_string();
 		bool http = p.starts_with("https://") || p.starts_with("http://");
 
 		rawrbox::SoundBase* loaded = nullptr;

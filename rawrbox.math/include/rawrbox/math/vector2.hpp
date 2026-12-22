@@ -91,7 +91,7 @@ namespace rawrbox {
 		[[nodiscard]] VecType clampMagnitude(NumberType max) const {
 			NumberType mag = this->sqrMagnitude();
 			if (mag > max * max) {
-				auto m = static_cast<NumberType>(std::sqrt(mag));
+				NumberType m = static_cast<NumberType>(std::sqrt(mag));
 
 				NumberType _x = this->x / m;
 				NumberType _y = this->y / m;

@@ -68,7 +68,7 @@ namespace rawrbox {
 		{
 			if (this->isInfinite()) return *this;
 
-			const auto first = matrix.mulVec(this->min);
+			const rawrbox::Vector3f first = matrix.mulVec(this->min);
 			BBOXType result = {first, first, {}};
 
 			for (uint32_t corner = 1; corner < 8; corner++) {
@@ -91,7 +91,7 @@ namespace rawrbox {
 			uint32_t outside = 0x3FU;
 
 			for (uint32_t corner = 0; corner < 8; corner++) {
-				const auto clip = viewProj.mulVec(rawrbox::Vector4f{
+				const rawrbox::Vector4f clip = viewProj.mulVec(rawrbox::Vector4f{
 				    (corner & 1U) != 0 ? this->max.x : this->min.x,
 				    (corner & 2U) != 0 ? this->max.y : this->min.y,
 				    (corner & 4U) != 0 ? this->max.z : this->min.z,
@@ -103,7 +103,7 @@ namespace rawrbox {
 				if (clip.x > clip.w) planes |= 2U;
 				if (clip.y < -clip.w) planes |= 4U;
 				if (clip.y > clip.w) planes |= 8U;
-				if (clip.z < -clip.w) planes |= 16U;
+				if (clip.z < 0.F) planes |= 16U;
 				if (clip.z > clip.w) planes |= 32U;
 
 				outside &= planes;

@@ -15,9 +15,9 @@ namespace rawrbox {
 		if (TIMER::timers.empty()) return;
 		ZoneScopedN("TIMER::update");
 
-		const auto time = rawrbox::TimeUtils::time();
+		const uint64_t time = rawrbox::TimeUtils::time();
 		for (auto it = TIMER::timers.begin(); it != TIMER::timers.end();) {
-			auto& timer = it->second;
+			std::unique_ptr<rawrbox::TIMER>& timer = it->second;
 			if (timer == nullptr) {
 				it = TIMER::timers.erase(it);
 				continue;
@@ -71,7 +71,7 @@ namespace rawrbox {
 		std::string _id = id.empty() ? std::to_string(++TIMER::ID) : id;
 		if (TIMER::exists(_id)) return nullptr;
 
-		auto t = std::make_unique<rawrbox::TIMER>();
+		std::unique_ptr<rawrbox::TIMER> t = std::make_unique<rawrbox::TIMER>();
 		t->_msDelay = static_cast<uint64_t>(std::max(msDelay, 0.F));
 		t->_func = std::move(func);
 		t->_onComplete = std::move(onComplete);

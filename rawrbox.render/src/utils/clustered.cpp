@@ -5,7 +5,7 @@
 
 namespace rawrbox {
 	rawrbox::Vector4f ClusteredUtils::toViewSphere(const rawrbox::Matrix4x4& view, const rawrbox::Vector4f& sphere) {
-		const auto center = view.mulVec(sphere.xyz());
+		const rawrbox::Vector3f center = view.mulVec(sphere.xyz());
 		return {center.x, center.y, center.z, sphere.w};
 	}
 
@@ -21,15 +21,15 @@ namespace rawrbox {
 		if (zFar <= zNear) return; // Invalid camera
 
 		const float scale = static_cast<float>(RB_RENDER_ZBINS) / (zFar - zNear);
-		constexpr auto lastBin = static_cast<float>(RB_RENDER_ZBINS - 1);
+		constexpr const float lastBin = static_cast<float>(RB_RENDER_ZBINS - 1);
 
 		for (size_t i = 0; i < entries.size(); i++) {
-			const auto& entry = entries[i];
+			const rawrbox::ZBinEntry& entry = entries[i];
 			if (entry.maxZ < zNear || entry.minZ > zFar) continue; // Outside
 
-			const auto index = static_cast<uint32_t>(i) + offset;
-			const auto firstBin = static_cast<uint32_t>(std::clamp((entry.minZ - zNear) * scale, 0.F, lastBin));
-			const auto endBin = static_cast<uint32_t>(std::clamp((entry.maxZ - zNear) * scale, 0.F, lastBin));
+			const uint32_t index = static_cast<uint32_t>(i) + offset;
+			const uint32_t firstBin = static_cast<uint32_t>(std::clamp((entry.minZ - zNear) * scale, 0.F, lastBin));
+			const uint32_t endBin = static_cast<uint32_t>(std::clamp((entry.maxZ - zNear) * scale, 0.F, lastBin));
 
 			for (uint32_t bin = firstBin; bin <= endBin; bin++) {
 				const uint32_t first = std::min(bins[bin] & 0xFFFFU, index);

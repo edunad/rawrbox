@@ -15,9 +15,9 @@
 namespace webm_test {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_VULKAN); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_VULKAN); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("WEBM TEST");
@@ -31,10 +31,10 @@ namespace webm_test {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass == rawrbox::DrawPass::PASS_WORLD) {
@@ -46,7 +46,7 @@ namespace webm_test {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -10.F});
 		cam->setAngle({0.F, 0.F, 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -84,22 +84,22 @@ namespace webm_test {
 	void Game::contentLoaded() {
 		if (this->_ready) return;
 
-		auto* tex = rawrbox::RESOURCES::getFile<rawrbox::ResourceWEBM>("./assets/video/webm_test.webm")->get<rawrbox::TextureWEBM>();
-		auto* tex2 = rawrbox::RESOURCES::getFile<rawrbox::ResourceWEBM>("./assets/video/webm_test_2.webm")->get<rawrbox::TextureWEBM>();
+		rawrbox::TextureWEBM* tex = rawrbox::RESOURCES::getFile<rawrbox::ResourceWEBM>("./assets/video/webm_test.webm")->get<rawrbox::TextureWEBM>();
+		rawrbox::TextureWEBM* tex2 = rawrbox::RESOURCES::getFile<rawrbox::ResourceWEBM>("./assets/video/webm_test_2.webm")->get<rawrbox::TextureWEBM>();
 		tex2->onEnd += [tex]() {
 			fmt::print("WEBM reached end\n");
 			tex->seek(6500);
 		};
 
 		{
-			auto mesh = rawrbox::MeshUtils::generatePlane({-3.F, -4.0F, 0.F}, {4.F, 3.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generatePlane({-3.F, -4.0F, 0.F}, {4.F, 3.F});
 			mesh.setTexture(tex);
 
 			this->_model->addMesh(mesh);
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generatePlane({3.F, -4.0F, 0.F}, {4.F, 7.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generatePlane({3.F, -4.0F, 0.F}, {4.F, 7.F});
 			mesh.setTexture(tex2);
 
 			this->_model->addMesh(mesh);
@@ -135,7 +135,7 @@ namespace webm_test {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 	}
 

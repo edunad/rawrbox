@@ -16,7 +16,7 @@ namespace rawrbox {
 			RAWRBOX_CRITICAL("Barriers can only be processed on the main render thread or inside a render job");
 
 		std::vector<Diligent::StateTransitionDesc> states = {};
-		for (const auto& barrier : resources) {
+		for (const Diligent::StateTransitionDesc& barrier : resources) {
 			Diligent::RESOURCE_STATE current = Diligent::RESOURCE_STATE_UNKNOWN;
 
 			Diligent::RefCntAutoPtr<Diligent::ITexture> texture(barrier.pResource, Diligent::IID_Texture);

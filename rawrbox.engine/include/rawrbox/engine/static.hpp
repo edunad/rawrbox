@@ -20,7 +20,7 @@ namespace rawrbox {
 
 	// NOLINTBEGIN(clang-diagnostic-unused-function)
 	static inline void runOnRenderThread(std::function<void()> func) {
-		auto id = std::this_thread::get_id();
+		std::thread::id id = std::this_thread::get_id();
 
 		if (RENDER_THREAD_ID != id) {
 			std::lock_guard<std::mutex> lockGuard(RENDER_THREAD_LOCK);
@@ -33,7 +33,7 @@ namespace rawrbox {
 
 	// ⚠️ INTERNAL - DO NOT CALL UNLESS YOU KNOW WHAT YOU ARE DOING ⚠️
 	static inline void ___runThreadInvokes() {
-		auto id = std::this_thread::get_id();
+		std::thread::id id = std::this_thread::get_id();
 		if (id != RENDER_THREAD_ID) throw std::runtime_error("Invalid thread, must run on main thread!");
 
 		std::queue<std::function<void()>> invokes = {};

@@ -34,15 +34,15 @@ TEST_CASE("STBI should behave as expected", "[rawrbox::STBI]") {
 			pixels.push_back(static_cast<uint8_t>(i * 10));
 		}
 
-		const auto png = rawrbox::STBI::encodePNG({3, 2}, 4, pixels);
+		const std::vector<uint8_t> png = rawrbox::STBI::encodePNG({3, 2}, 4, pixels);
 		REQUIRE_FALSE(png.empty());
 
-		const auto info = rawrbox::STBI::info(png);
+		const std::optional<rawrbox::ImageInfo> info = rawrbox::STBI::info(png);
 		REQUIRE(info.has_value());
 		REQUIRE(info->size == rawrbox::Vector2u{3, 2});
 		REQUIRE(info->channels == 4);
 
-		const auto image = rawrbox::STBI::decode(png);
+		const rawrbox::ImageData image = rawrbox::STBI::decode(png);
 		REQUIRE(image.size == rawrbox::Vector2u{3, 2});
 		REQUIRE(image.channels == 4);
 		REQUIRE(image.frames.front().pixels == pixels);
@@ -54,10 +54,10 @@ TEST_CASE("STBI should behave as expected", "[rawrbox::STBI]") {
 	SECTION("rawrbox::STBI::encodePNG with a stride") {
 		const std::vector<uint8_t> rows = {10, 20, 30, 40, 50, 60, 0, 0, 70, 80, 90, 100, 110, 120};
 
-		const auto png = rawrbox::STBI::encodePNG({2, 2}, 3, rows, 8);
+		const std::vector<uint8_t> png = rawrbox::STBI::encodePNG({2, 2}, 3, rows, 8);
 		REQUIRE_FALSE(png.empty());
 
-		const auto image = rawrbox::STBI::decode(png);
+		const rawrbox::ImageData image = rawrbox::STBI::decode(png);
 		REQUIRE(image.size == rawrbox::Vector2u{2, 2});
 		REQUIRE(image.frames.front().pixels == std::vector<uint8_t>{10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120});
 
@@ -72,7 +72,7 @@ TEST_CASE("STBI should behave as expected", "[rawrbox::STBI]") {
 		const std::vector<uint8_t> pixels = {255, 0, 0, 0, 255, 0};
 		REQUIRE(rawrbox::STBI::writePNG(path, {2, 1}, 3, pixels));
 
-		const auto info = rawrbox::STBI::info(path);
+		const std::optional<rawrbox::ImageInfo> info = rawrbox::STBI::info(path);
 		REQUIRE(info.has_value());
 		REQUIRE(info->size == rawrbox::Vector2u{2, 1});
 		REQUIRE(info->channels == 3);

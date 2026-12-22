@@ -24,7 +24,7 @@ namespace rawrbox {
 
 	std::shared_ptr<rawrbox::SoundInstance> SoundBase::createInstance() {
 		if (!this->isValid()) RAWRBOX_CRITICAL("Sound sample not valid!");
-		auto ptr = std::make_shared<rawrbox::SoundInstance>(this->_sample, this->_isStream, this->_flags);
+		std::shared_ptr<rawrbox::SoundInstance> ptr = std::make_shared<rawrbox::SoundInstance>(this->_sample, this->_isStream, this->_flags);
 
 		this->_instances.push_back(std::move(ptr));
 		return this->_instances.front();

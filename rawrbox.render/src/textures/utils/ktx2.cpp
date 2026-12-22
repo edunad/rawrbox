@@ -18,7 +18,7 @@ namespace rawrbox {
 		std::call_once(initialized, []() {
 			basist::basisu_transcoder_init();
 
-			auto* device = rawrbox::RENDERER->device();
+			Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 			bcSupported = std::ranges::all_of(std::array{
 							      Diligent::TEX_FORMAT_BC1_UNORM,
 							      Diligent::TEX_FORMAT_BC3_UNORM,

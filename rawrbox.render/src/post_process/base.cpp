@@ -7,7 +7,7 @@
 
 namespace rawrbox {
 	void PostProcessBase::init() {
-		const auto* plugin = rawrbox::RENDERER->getPlugin<rawrbox::PostProcessPlugin>("PostProcess");
+		const rawrbox::PostProcessPlugin* plugin = rawrbox::RENDERER->getPlugin<rawrbox::PostProcessPlugin>("PostProcess");
 		if (plugin == nullptr) RAWRBOX_CRITICAL("Post process plugin requires the 'PostProcess' renderer plugin!");
 
 		this->_buffer = plugin->getBuffer();
@@ -33,8 +33,8 @@ namespace rawrbox {
 	void PostProcessBase::draw(Diligent::IPipelineState* pipeline, const rawrbox::TextureRender& target, const rawrbox::Vector4u& textureIDs) {
 		if (pipeline == nullptr) RAWRBOX_CRITICAL("Post process pipeline not initialized!");
 
-		auto* context = rawrbox::RENDERER->context();
-		auto* targetRT = target.getRT();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
+		Diligent::ITextureView* targetRT = target.getRT();
 
 		// SETUP UNIFORMS ----------------------------
 		const rawrbox::BindlessPostProcessBuffer constants = {.data = this->_data, .textureIDs = textureIDs};

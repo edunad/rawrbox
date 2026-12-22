@@ -18,7 +18,7 @@ namespace rawrbox {
 
 			// Textures ---
 			if (primitive.material != nullptr) {
-				auto* mat = primitive.material;
+				rawrbox::GLTFMaterial* mat = primitive.material;
 
 				mesh.setAlphaCutoff(mat->alphaCutoff);
 				mesh.setTransparent(mat->transparent);
@@ -57,21 +57,21 @@ namespace rawrbox {
 
 			mesh.indices = primitive.indices;
 
-			if constexpr (supportsNormals<typename M::vertexBufferType> && supportsBones<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType> && rawrbox::supportsBones<typename M::vertexBufferType>) {
 				mesh.vertices = primitive.vertices;
 			} else {
 				mesh.vertices.reserve(primitive.vertices.size());
 
-				for (const auto& v : primitive.vertices) {
-					if constexpr (supportsNormals<typename M::vertexBufferType>) {
+				for (const rawrbox::VertexNormBoneData& v : primitive.vertices) {
+					if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 						mesh.vertices.emplace_back(rawrbox::VertexNormData(v.position, v.uv, v.normal, v.tangent));
-					} else if constexpr (supportsBones<typename M::vertexBufferType>) {
-						auto data = rawrbox::VertexBoneData(v.position, v.uv);
+					} else if constexpr (rawrbox::supportsBones<typename M::vertexBufferType>) {
+						rawrbox::VertexBoneData data(v.position, v.uv);
 						data.bone_indices = v.bone_indices;
 						data.bone_weights = v.bone_weights;
 
 						mesh.vertices.emplace_back(data);
-					} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+					} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 						mesh.vertices.emplace_back(rawrbox::VertexUVData(v.position, v.uv));
 					} else {
 						mesh.vertices.emplace_back(rawrbox::VertexData(v.position));

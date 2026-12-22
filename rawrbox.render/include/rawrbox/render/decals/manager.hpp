@@ -26,7 +26,7 @@ namespace rawrbox {
 		static std::vector<uint32_t> _zbins;
 
 		static const rawrbox::CameraBase* _zbinCamera;
-		static uint64_t _zbinFrame;
+		static rawrbox::Matrix4x4 _zbinViewProj;
 		static rawrbox::Vector2f _zbinNearFar;
 		// -----------
 

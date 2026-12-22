@@ -10,7 +10,7 @@ namespace rawrbox {
 
 	// DRAW ----
 	void UILoading::draw(rawrbox::Stencil& stencil) {
-		const auto& size = this->getContentSize();
+		const rawrbox::Vector2f& size = this->getContentSize();
 		stencil.drawLoading({}, size, rawrbox::Color::RGBAHex(0xFFFFFF5A));
 	}
 	// -------

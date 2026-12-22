@@ -27,26 +27,26 @@ namespace rawrbox {
 	rawrbox::UIFrame* POPUP::spawn(const std::string& id, const std::string& title, const std::string& message, rawrbox::PopupType type, const std::function<void(bool)>& callback) {
 		if (POPUP::_root == nullptr) RAWRBOX_CRITICAL("UIRoot is not initialized!");
 
-		auto titleColor = rawrbox::Color::RGBHex(0xFFFFFF);
-		auto btnColor = rawrbox::Color::RGBHex(0x282a2e);
+		rawrbox::Colorf titleColor = rawrbox::Color::RGBHex(0xFFFFFF);
+		rawrbox::Colorf btnColor = rawrbox::Color::RGBHex(0x282a2e);
 
 		switch (type) {
-			case PopupType::WARNING:
-				titleColor = Color::RGBHex(0xffb142);
-				btnColor = Color::RGBHex(0x3F3528);
+			case rawrbox::PopupType::WARNING:
+				titleColor = rawrbox::Color::RGBHex(0xffb142);
+				btnColor = rawrbox::Color::RGBHex(0x3F3528);
 				break;
-			case PopupType::ERR:
-				titleColor = Color::RGBHex(0xff5252);
-				btnColor = Color::RGBHex(0x402929);
+			case rawrbox::PopupType::ERR:
+				titleColor = rawrbox::Color::RGBHex(0xff5252);
+				btnColor = rawrbox::Color::RGBHex(0x402929);
 				break;
-			case PopupType::LOADING:
-				titleColor = Color::RGBHex(0x706fd3);
+			case rawrbox::PopupType::LOADING:
+				titleColor = rawrbox::Color::RGBHex(0x706fd3);
 				break;
 			default:
 				break;
 		}
 
-		const auto& windowSize = rawrbox::RENDERER->getSize().cast<float>();
+		const rawrbox::Vector2f& windowSize = rawrbox::RENDERER->getSize().cast<float>();
 
 		rawrbox::Vector2f size = {350, 60};
 		rawrbox::Vector2f pos = (windowSize - size) / 2;
@@ -54,7 +54,7 @@ namespace rawrbox {
 		const bool loading = type == rawrbox::PopupType::LOADING;
 
 		// Destroy old one, if it exists
-		auto* old = POPUP::get(id);
+		rawrbox::UIFrame* old = POPUP::get(id);
 		if (old != nullptr) {
 			pos = old->getPos();
 			old->remove();
@@ -63,7 +63,7 @@ namespace rawrbox {
 		}
 		// -----
 
-		auto* popupFrame = POPUP::_root->createChild<rawrbox::UIFrame>();
+		rawrbox::UIFrame* popupFrame = POPUP::_root->createChild<rawrbox::UIFrame>();
 		popupFrame->setTitle(title);
 		popupFrame->setTitleColor(titleColor);
 		popupFrame->setSize(size);
@@ -77,24 +77,24 @@ namespace rawrbox {
 		};
 
 		if (loading) {
-			auto* loadFrame = popupFrame->createChild<rawrbox::UILoading>();
+			rawrbox::UILoading* loadFrame = popupFrame->createChild<rawrbox::UILoading>();
 			loadFrame->setSize({size.x, size.x});
 		}
 
-		auto* messageLabel = popupFrame->createChild<rawrbox::UILabel>();
+		rawrbox::UILabel* messageLabel = popupFrame->createChild<rawrbox::UILabel>();
 		messageLabel->setText(message);
 		messageLabel->setFont(rawrbox::DEBUG_FONT_REGULAR);
 		messageLabel->sizeToContents();
 
-		const auto& frameSize = popupFrame->getContentSize();
+		const rawrbox::Vector2f& frameSize = popupFrame->getContentSize();
 		if (!loading) {
 			messageLabel->setPos({2, 3});
 
 			if (type == rawrbox::PopupType::QUESTION) {
-				auto halfWidth = frameSize.x / 2;
-				auto offset = 40;
+				float halfWidth = frameSize.x / 2;
+				int offset = 40;
 
-				auto* yesButton = popupFrame->createChild<rawrbox::UIButton>();
+				rawrbox::UIButton* yesButton = popupFrame->createChild<rawrbox::UIButton>();
 				yesButton->setSize({halfWidth + offset - 4, 20}); // - Padding
 				yesButton->setPos({2, frameSize.y - 22});         // - Padding
 				yesButton->setText("YES", 11);
@@ -107,21 +107,21 @@ namespace rawrbox {
 					if (POPUP::destroy(id)) popupFrame->remove();
 				};
 
-				auto* noButton = popupFrame->createChild<rawrbox::UIButton>();
+				rawrbox::UIButton* noButton = popupFrame->createChild<rawrbox::UIButton>();
 				noButton->setSize({halfWidth - offset - 4, 20});              // - Padding
 				noButton->setPos({2 + halfWidth + offset, frameSize.y - 22}); // - Padding
 				noButton->setText("NO", 11);
 				noButton->setEnabled(true);
 				noButton->setTextColor(rawrbox::Colors::White());
 				noButton->setBorder(false);
-				noButton->setBackgroundColor(Color::RGBHex(0x402929));
+				noButton->setBackgroundColor(rawrbox::Color::RGBHex(0x402929));
 				noButton->onClick += [id, callback, popupFrame]() {
 					if (callback != nullptr) callback(false);
 					if (POPUP::destroy(id)) popupFrame->remove();
 				};
 
 			} else {
-				auto* okButton = popupFrame->createChild<rawrbox::UIButton>();
+				rawrbox::UIButton* okButton = popupFrame->createChild<rawrbox::UIButton>();
 				okButton->setSize({frameSize.x - 4, 20}); // - Padding
 				okButton->setPos({2, frameSize.y - 22});  // - Padding
 				okButton->setText("OK", 11);
@@ -171,7 +171,7 @@ namespace rawrbox {
 	}
 
 	void POPUP::clear() {
-		for (const auto& popup : POPUP::_popups) {
+		for (const std::pair<const std::string, rawrbox::UIFrame*>& popup : POPUP::_popups) {
 			popup.second->remove();
 		}
 

@@ -7,37 +7,37 @@ namespace rawrbox {
 		luabridge::getGlobalNamespace(L)
 		    .beginClass<rawrbox::SoundInstance>("SoundInstance")
 
-		    .addFunction("play", &SoundInstance::play)
-		    .addFunction("pause", &SoundInstance::pause)
-		    .addFunction("stop", &SoundInstance::stop)
+		    .addFunction("play", &rawrbox::SoundInstance::play)
+		    .addFunction("pause", &rawrbox::SoundInstance::pause)
+		    .addFunction("stop", &rawrbox::SoundInstance::stop)
 
 		    // UTILS ----
-		    .addFunction("id", &SoundInstance::id)
-		    .addFunction("isValid", &SoundInstance::isValid)
-		    .addFunction("isCreated", &SoundInstance::isCreated)
-		    .addFunction("is3D", &SoundInstance::is3D)
+		    .addFunction("id", &rawrbox::SoundInstance::id)
+		    .addFunction("isValid", &rawrbox::SoundInstance::isValid)
+		    .addFunction("isCreated", &rawrbox::SoundInstance::isCreated)
+		    .addFunction("is3D", &rawrbox::SoundInstance::is3D)
 
-		    .addFunction("getTempo", &SoundInstance::getTempo)
-		    .addFunction("getVolume", &SoundInstance::getVolume)
-		    .addFunction("getSeek", &SoundInstance::getSeek)
-		    .addFunction("isLooping", &SoundInstance::isLooping)
-		    .addFunction("isPlaying", &SoundInstance::isPlaying)
-		    .addFunction("isPaused", &SoundInstance::isPaused)
-		    .addFunction("isHTTPStream", &SoundInstance::isHTTPStream)
+		    .addFunction("getTempo", &rawrbox::SoundInstance::getTempo)
+		    .addFunction("getVolume", &rawrbox::SoundInstance::getVolume)
+		    .addFunction("getSeek", &rawrbox::SoundInstance::getSeek)
+		    .addFunction("isLooping", &rawrbox::SoundInstance::isLooping)
+		    .addFunction("isPlaying", &rawrbox::SoundInstance::isPlaying)
+		    .addFunction("isPaused", &rawrbox::SoundInstance::isPaused)
+		    .addFunction("isHTTPStream", &rawrbox::SoundInstance::isHTTPStream)
 
 		    .addFunction("getFFT", [](rawrbox::SoundInstance& self, int length, lua_State* L) {
 			    return rawrbox::LuaUtils::vectorToTable(L, self.getFFT(length));
 		    })
 
-		    .addFunction("getPosition", &SoundInstance::getPosition)
+		    .addFunction("getPosition", &rawrbox::SoundInstance::getPosition)
 
-		    .addFunction("setBeatSettings", &SoundInstance::setBeatSettings)
-		    .addFunction("setVolume", &SoundInstance::setVolume)
-		    .addFunction("setTempo", &SoundInstance::setTempo)
-		    .addFunction("seek", &SoundInstance::seek)
-		    .addFunction("setLooping", &SoundInstance::setLooping)
-		    .addFunction("setPosition", &SoundInstance::setPosition)
-		    .addFunction("set3D", &SoundInstance::set3D)
+		    .addFunction("setBeatSettings", &rawrbox::SoundInstance::setBeatSettings)
+		    .addFunction("setVolume", &rawrbox::SoundInstance::setVolume)
+		    .addFunction("setTempo", &rawrbox::SoundInstance::setTempo)
+		    .addFunction("seek", &rawrbox::SoundInstance::seek)
+		    .addFunction("setLooping", &rawrbox::SoundInstance::setLooping)
+		    .addFunction("setPosition", &rawrbox::SoundInstance::setPosition)
+		    .addFunction("set3D", &rawrbox::SoundInstance::set3D)
 		    // ------
 
 		    // CALLBACKS ---

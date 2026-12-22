@@ -37,7 +37,7 @@ namespace rawrbox {
 
 		virtual void load(const std::string& rawData) {
 			if (!rawData.empty()) {
-				auto err = glz::read<glz::opts{.comments = 1U, .error_on_unknown_keys = 0U, .skip_null_members = 1U, .error_on_missing_keys = 0U}>(this->_settings, rawData);
+				glz::error_ctx err = glz::read<glz::opts{.comments = 1U, .error_on_unknown_keys = 0U, .skip_null_members = 1U, .error_on_missing_keys = 0U}>(this->_settings, rawData);
 				if (err != glz::error_code::none) RAWRBOX_CRITICAL("Failed to load settings ──> {}", magic_enum::enum_name(err.ec));
 			} else {
 				this->_settings = {};
@@ -47,10 +47,10 @@ namespace rawrbox {
 		}
 
 		virtual void load() {
-			auto filePath = this->getFileName();
+			std::filesystem::path filePath = this->getFileName();
 
 			if (std::filesystem::exists(this->getFileName())) {
-				auto err = glz::read_file_json<glz::opts{.comments = 1U, .error_on_unknown_keys = 0U, .skip_null_members = 1U, .error_on_missing_keys = 0U}>(this->_settings, filePath.generic_string(), std::string{});
+				glz::error_ctx err = glz::read_file_json<glz::opts{.comments = 1U, .error_on_unknown_keys = 0U, .skip_null_members = 1U, .error_on_missing_keys = 0U}>(this->_settings, filePath.generic_string(), std::string{});
 				if (err != glz::error_code::none) RAWRBOX_CRITICAL("Failed to load '{}' ──> {}", filePath.generic_string(), magic_enum::enum_name(err.ec));
 			} else {
 				this->_settings = {};
@@ -60,8 +60,8 @@ namespace rawrbox {
 		}
 
 		virtual void save() {
-			auto fileName = this->getFileName().generic_string();
-			auto ec = glz::write_file_json<glz::opts{.comments = 1U, .prettify = 1U}>(this->_settings, fileName, std::string{});
+			std::string fileName = this->getFileName().generic_string();
+			glz::error_ctx ec = glz::write_file_json<glz::opts{.comments = 1U, .prettify = 1U}>(this->_settings, fileName, std::string{});
 			if (ec != glz::error_code::none) RAWRBOX_CRITICAL("Failed to save settings '{}'", fileName);
 		}
 

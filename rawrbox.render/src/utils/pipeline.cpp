@@ -43,10 +43,10 @@ namespace rawrbox {
 	Diligent::RefCntAutoPtr<Diligent::IDataBlob> PipelineUtils::loadCache(const std::filesystem::path& path) {
 		if (!std::filesystem::exists(path)) return {};
 
-		const auto rawStr = path.generic_string();
+		const std::string rawStr = path.generic_string();
 		Diligent::FileWrapper CacheDataFile(rawStr.c_str());
 
-		auto pCacheData = Diligent::DataBlobImpl::Create();
+		Diligent::RefCntAutoPtr<Diligent::DataBlobImpl> pCacheData = Diligent::DataBlobImpl::Create();
 		if (!CacheDataFile->Read(pCacheData)) return {};
 
 		PipelineUtils::_logger->debug("Loaded pipeline cache from '{}'", rawStr);
@@ -54,7 +54,7 @@ namespace rawrbox {
 	}
 
 	void PipelineUtils::saveCache(const std::filesystem::path& path, const Diligent::IDataBlob& data) {
-		const auto rawStr = path.generic_string();
+		const std::string rawStr = path.generic_string();
 		Diligent::FileWrapper CacheDataFile{rawStr.c_str(), Diligent::EFileAccessMode::Overwrite};
 
 		if (CacheDataFile->Write(data.GetConstDataPtr(), data.GetSize())) {
@@ -100,13 +100,13 @@ namespace rawrbox {
 		PipelineUtils::_psoCachePath = cacheRoot / fmt::format("{}_pso_r.bin", magic_enum::enum_name(rawrbox::RENDERER->getRenderType()));
 #endif
 
-		const auto pCacheData = PipelineUtils::loadCache(PipelineUtils::_stateCachePath);
+		const Diligent::RefCntAutoPtr<Diligent::IDataBlob> pCacheData = PipelineUtils::loadCache(PipelineUtils::_stateCachePath);
 		if (pCacheData != nullptr) PipelineUtils::_stateCache->Load(pCacheData);
 
 		Diligent::PipelineStateCacheCreateInfo PSOCacheCI;
 		PSOCacheCI.Desc.Name = "RawrBox::PSOCache";
 
-		const auto pPSOCacheData = PipelineUtils::loadCache(PipelineUtils::_psoCachePath);
+		const Diligent::RefCntAutoPtr<Diligent::IDataBlob> pPSOCacheData = PipelineUtils::loadCache(PipelineUtils::_psoCachePath);
 		if (pPSOCacheData != nullptr) {
 			PSOCacheCI.pCacheData = pPSOCacheData->GetConstDataPtr();
 			PSOCacheCI.CacheDataSize = static_cast<Diligent::Uint32>(pPSOCacheData->GetSize());
@@ -150,7 +150,7 @@ namespace rawrbox {
 	// ASYNC COMPILE ---
 	bool PipelineUtils::isCompiling() {
 		std::erase_if(PipelineUtils::_compiling, [](const auto& pipe) {
-			const auto status = pipe.first->GetStatus();
+			const Diligent::PIPELINE_STATE_STATUS status = pipe.first->GetStatus();
 			if (status == Diligent::PIPELINE_STATE_STATUS_FAILED) RAWRBOX_CRITICAL("Failed to compile pipeline '{}'", pipe.second);
 
 			return status == Diligent::PIPELINE_STATE_STATUS_READY;
@@ -171,7 +171,7 @@ namespace rawrbox {
 	}
 
 	void PipelineUtils::waitCompiling() {
-		for (const auto& pipe : PipelineUtils::_compiling) {
+		for (const std::pair<Diligent::IPipelineState*, std::string>& pipe : PipelineUtils::_compiling) {
 			if (pipe.first->GetStatus(true) != Diligent::PIPELINE_STATE_STATUS_READY)
 				RAWRBOX_CRITICAL("Failed to compile pipeline '{}'", pipe.second);
 		}
@@ -254,7 +254,7 @@ namespace rawrbox {
 		    Diligent::FILTER_TYPE_POINT, Diligent::FILTER_TYPE_POINT, Diligent::FILTER_TYPE_POINT,
 		    Diligent::TEXTURE_ADDRESS_WRAP, Diligent::TEXTURE_ADDRESS_WRAP, Diligent::TEXTURE_ADDRESS_WRAP};
 
-		for (const auto& sampler : samplers) {
+		for (const rawrbox::PipeSampler& sampler : samplers) {
 			ret.emplace_back(sampler.type, sampler.name.c_str(), SamLinearClampDesc);
 		}
 
@@ -299,9 +299,9 @@ namespace rawrbox {
 
 		if (settings.signatures.empty()) PipelineUtils::waitCompiling(); // Static variables & binds need compiled
 		if (settings.signatures.empty()) {
-			for (auto& uni : settings.uniforms) {
+			for (rawrbox::PipeUniforms& uni : settings.uniforms) {
 				if (uni.uniform == nullptr) continue;
-				auto* var = pipe->GetStaticVariableByName(uni.type, uni.name.c_str());
+				Diligent::IShaderResourceVariable* var = pipe->GetStaticVariableByName(uni.type, uni.name.c_str());
 
 				if (var == nullptr) RAWRBOX_CRITICAL("Failed to create pipeline '{}', could not find variable '{}' on '{}'", name, uni.name, magic_enum::enum_name(uni.type));
 				var->Set(uni.uniform);
@@ -322,7 +322,7 @@ namespace rawrbox {
 		const auto& fnd = PipelineUtils::_pipelines.find(name);
 		if (fnd != PipelineUtils::_pipelines.end()) return fnd->second;
 
-		const auto& desc = rawrbox::RENDERER->swapChain()->GetDesc();
+		const Diligent::SwapChainDesc& desc = rawrbox::RENDERER->swapChain()->GetDesc();
 
 		Diligent::RefCntAutoPtr<Diligent::IPipelineState> pipe;
 		std::string pipeName = fmt::format("RawrBox::{}", name);
@@ -401,7 +401,7 @@ namespace rawrbox {
 		// ----
 
 		// Resources ----
-		auto samplers = PipelineUtils::compileSamplers(settings.immutableSamplers);
+		std::vector<Diligent::ImmutableSamplerDesc> samplers = PipelineUtils::compileSamplers(settings.immutableSamplers);
 		if (!settings.resources.empty()) {
 			info.PSODesc.ResourceLayout.Variables = settings.resources.data();
 			info.PSODesc.ResourceLayout.NumVariables = static_cast<uint32_t>(settings.resources.size());
@@ -424,10 +424,10 @@ namespace rawrbox {
 
 		if (settings.signatures.empty()) PipelineUtils::waitCompiling(); //  Static variables & binds need compiled
 		if (settings.signatures.empty()) {
-			for (auto& uni : settings.uniforms) {
+			for (rawrbox::PipeUniforms& uni : settings.uniforms) {
 				if (uni.uniform == nullptr) continue;
 
-				auto* var = pipe->GetStaticVariableByName(uni.type, uni.name.c_str());
+				Diligent::IShaderResourceVariable* var = pipe->GetStaticVariableByName(uni.type, uni.name.c_str());
 				if (var == nullptr) RAWRBOX_CRITICAL("Failed to create pipeline '{}', could not find variable '{}' on '{}'", name, uni.name, magic_enum::enum_name(uni.type));
 
 				var->Set(uni.uniform);

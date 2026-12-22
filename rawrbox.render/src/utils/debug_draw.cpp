@@ -124,14 +124,14 @@ namespace rawrbox {
 		std::lock_guard<std::mutex> lock(DebugDraw::_lock);
 
 		size_t total = 0;
-		for (const auto& queue : DebugDraw::_queues) {
+		for (const std::vector<rawrbox::DebugVertex>& queue : DebugDraw::_queues) {
 			total += queue.size();
 		}
 
 		if (total == 0) return;
 		if (rawrbox::MAIN_CAMERA == nullptr) RAWRBOX_CRITICAL("Main camera not initialized");
 
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		// Upload, drop if overflow ----
 		std::array<uint32_t, 4> offsets = {};
@@ -170,7 +170,7 @@ namespace rawrbox {
 			context->Draw(attrs);
 		}
 
-		for (auto& queue : DebugDraw::_queues)
+		for (std::vector<rawrbox::DebugVertex>& queue : DebugDraw::_queues)
 			queue.clear();
 	}
 } // namespace rawrbox

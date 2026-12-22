@@ -22,8 +22,8 @@ namespace rawrbox {
 	};
 
 	struct MarkdownElement {
-		rawrbox::MarkdownType type = MarkdownType::NONE;
-		rawrbox::MarkdownFont font = MarkdownFont::REGULAR;
+		rawrbox::MarkdownType type = rawrbox::MarkdownType::NONE;
+		rawrbox::MarkdownFont font = rawrbox::MarkdownFont::REGULAR;
 
 		std::string text;
 		rawrbox::Vector2f size = {};

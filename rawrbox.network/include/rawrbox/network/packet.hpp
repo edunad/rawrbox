@@ -48,7 +48,7 @@ namespace rawrbox {
 
 		template <class T>
 		void read(T& ret) {
-			if constexpr (isNetworkReadable<T>) {
+			if constexpr (rawrbox::isNetworkReadable<T>) {
 				ret.networkRead(*this);
 			} else {
 				static_assert(std::is_trivially_copyable_v<T>, "Fallback option for not a (vector, map, string, and does not supply a networkRead), T needs to be trivially copyable.");
@@ -66,7 +66,7 @@ namespace rawrbox {
 
 		template <class T>
 		void read(std::vector<T>& ret) {
-			auto elms = this->readLength<size_t>();
+			size_t elms = this->readLength<size_t>();
 			if (elms <= 0) return;
 
 			while (elms-- > 0) {
@@ -98,7 +98,7 @@ namespace rawrbox {
 
 		template <class A, class B>
 		void read(std::map<A, B>& ret) {
-			auto elms = this->readLength<size_t>();
+			size_t elms = this->readLength<size_t>();
 			if (elms <= 0) return;
 
 			while (elms-- > 0) {
@@ -108,7 +108,7 @@ namespace rawrbox {
 
 		template <class A, class B>
 		void read(std::unordered_map<A, B>& ret) {
-			auto elms = this->readLength<size_t>();
+			size_t elms = this->readLength<size_t>();
 			if (elms <= 0) return;
 
 			while (elms-- > 0) {
@@ -147,12 +147,12 @@ namespace rawrbox {
 
 		template <class T>
 		void write(const T& obj) {
-			if constexpr (isNetworkWritable<T>) {
+			if constexpr (rawrbox::isNetworkWritable<T>) {
 				obj.networkWrite(*this);
 			} else {
 				static_assert(std::is_trivially_copyable_v<T>, "Fallback option for not a (vector, map, string, and does not supply a networkRead), T needs to be trivially copyable.");
 
-				auto ptr = std::bit_cast<const uint8_t*>(&obj);
+				const uint8_t* ptr = std::bit_cast<const uint8_t*>(&obj);
 				this->buffer.insert(this->buffer.begin() + this->pos, ptr, ptr + sizeof(const T));
 				this->pos += sizeof(const T);
 			}
@@ -176,7 +176,7 @@ namespace rawrbox {
 
 		template <class T>
 		void write(const std::optional<T>& obj) {
-			auto val = obj.has_value();
+			bool val = obj.has_value();
 
 			this->write(val);
 			if (val) this->write(obj.value());
@@ -216,7 +216,7 @@ namespace rawrbox {
 				return;
 			}
 
-			auto remaining = static_cast<size_t>(size);
+			size_t remaining = static_cast<size_t>(size);
 			constexpr uint64_t maskNum = 0x7F;
 			constexpr uint64_t maskFlag = 0x80;
 

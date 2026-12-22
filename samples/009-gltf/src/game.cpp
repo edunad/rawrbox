@@ -14,9 +14,9 @@
 namespace gltf {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("GLTF TEST");
@@ -30,10 +30,10 @@ namespace gltf {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->addPlugin<rawrbox::ClusteredPlugin>();
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
@@ -46,7 +46,7 @@ namespace gltf {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -5.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -98,7 +98,7 @@ namespace gltf {
 
 		// PHASMO
 		{
-			auto* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/ps1_phasmophobia/scene.glb")->get();
+			rawrbox::GLTFImporter* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/ps1_phasmophobia/scene.glb")->get();
 
 			this->_phasmo = std::make_unique<rawrbox::GLTFModel<rawrbox::MaterialLit>>();
 			this->_phasmo->load(*mdl);
@@ -110,7 +110,7 @@ namespace gltf {
 
 		// TV
 		{
-			auto* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/grandma_tv/scene.gltf")->get();
+			rawrbox::GLTFImporter* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/grandma_tv/scene.gltf")->get();
 
 			this->_grandmaTV = std::make_unique<rawrbox::GLTFModel<>>();
 			this->_grandmaTV->load(*mdl);
@@ -126,7 +126,7 @@ namespace gltf {
 
 		// BLEND SHAPE
 		{
-			auto* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/shape_keys/shape_keys.glb")->get();
+			rawrbox::GLTFImporter* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/shape_keys/shape_keys.glb")->get();
 
 			this->_blendTest = std::make_unique<rawrbox::GLTFModel<>>();
 			this->_blendTest->load(*mdl);
@@ -140,7 +140,7 @@ namespace gltf {
 
 		// ANIMATION TEST
 		{
-			auto* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/anim_test.glb")->get();
+			rawrbox::GLTFImporter* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/anim_test.glb")->get();
 
 			this->_animTest = std::make_unique<rawrbox::GLTFModel<rawrbox::MaterialSkinned>>();
 			this->_animTest->load(*mdl);
@@ -153,7 +153,7 @@ namespace gltf {
 
 		// WOLF ----
 		{
-			auto* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/wolf/wolf.glb")->get();
+			rawrbox::GLTFImporter* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/wolf/wolf.glb")->get();
 
 			this->_wolf = std::make_unique<rawrbox::GLTFModel<rawrbox::MaterialSkinned>>();
 			this->_wolfLit = std::make_unique<rawrbox::GLTFModel<rawrbox::MaterialSkinnedLit>>();
@@ -177,7 +177,7 @@ namespace gltf {
 		{
 			this->_modelGrid = std::make_unique<rawrbox::Model<>>();
 
-			auto mesh = rawrbox::MeshUtils::generateGrid(24, {0.F, 0.F, 0.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateGrid(24, {0.F, 0.F, 0.F});
 			this->_modelGrid->addMesh(mesh);
 			this->_modelGrid->upload();
 		}
@@ -215,7 +215,7 @@ namespace gltf {
 		this->_animTest->playSingleAnimation("TEST.UP", false, [this](const std::string&) {
 			if (this->_animTest == nullptr) return;
 
-			auto* a = this->_animTest->playSingleAnimation("TEST.LEFT", false, [this](const std::string&) {
+			rawrbox::AnimationSampler* a = this->_animTest->playSingleAnimation("TEST.LEFT", false, [this](const std::string&) {
 				if (this->_animTest == nullptr) return;
 
 				this->_animTest->playSingleAnimation("TEST.BACK", false, [this](const std::string&) {
@@ -294,7 +294,7 @@ namespace gltf {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 	}
 

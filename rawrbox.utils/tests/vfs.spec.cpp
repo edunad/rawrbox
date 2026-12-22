@@ -24,7 +24,7 @@ namespace rawrbox {
 
 	static std::vector<std::string> toVFSNames(const std::vector<std::filesystem::path>& paths, const std::string& root) {
 		std::vector<std::string> names = {};
-		for (const auto& path : paths) {
+		for (const std::filesystem::path& path : paths) {
 			names.push_back(rawrbox::VFS::normalize(path.lexically_relative(root)));
 		}
 
@@ -125,7 +125,7 @@ TEST_CASE("VFS should behave as expected", "[rawrbox::VFS]") {
 	SECTION("rawrbox::VFS::open") {
 		REQUIRE(rawrbox::VFS::mount(base, assets));
 
-		auto packed = rawrbox::VFS::open(assets + "/textures/sub/b.png");
+		std::unique_ptr<rawrbox::VFSStream> packed = rawrbox::VFS::open(assets + "/textures/sub/b.png");
 		REQUIRE(packed != nullptr);
 		REQUIRE(packed->size() == 8);
 
@@ -135,7 +135,7 @@ TEST_CASE("VFS should behave as expected", "[rawrbox::VFS]") {
 		REQUIRE(packed->read(6, std::bit_cast<uint8_t*>(data.data()), data.size()) == 2);
 
 		rawrbox::writeVFSFile(assets + "/loose.txt", "loose file");
-		auto loose = rawrbox::VFS::open(assets + "/loose.txt");
+		std::unique_ptr<rawrbox::VFSStream> loose = rawrbox::VFS::open(assets + "/loose.txt");
 		REQUIRE(loose != nullptr);
 		REQUIRE(loose->size() == 10);
 		REQUIRE(loose->read(6, std::bit_cast<uint8_t*>(data.data()), data.size()) == 3);
@@ -161,7 +161,7 @@ TEST_CASE("VFS should behave as expected", "[rawrbox::VFS]") {
 	SECTION("rawrbox::FileUtils::getRawData") {
 		REQUIRE(rawrbox::VFS::mount(base, assets));
 
-		const auto data = rawrbox::FileUtils::getRawData(assets + "/textures/a.png");
+		const std::vector<uint8_t> data = rawrbox::FileUtils::getRawData(assets + "/textures/a.png");
 		REQUIRE(data.size() == 9);
 		REQUIRE(data.back() == '\0');
 		REQUIRE(std::string(data.begin(), data.end() - 1) == "packed a");

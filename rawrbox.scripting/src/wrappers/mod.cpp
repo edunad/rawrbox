@@ -8,15 +8,15 @@ namespace rawrbox {
 	void MODWrapper::call(const std::string& method, const luabridge::LuaRef& ref) const {
 		if (this->_mod == nullptr) throw std::runtime_error("Invalid mod reference");
 
-		auto* modEnv = this->_mod->getEnvironment();
-		auto func = luabridge::getGlobal(modEnv, method.c_str());
+		lua_State* modEnv = this->_mod->getEnvironment();
+		luabridge::LuaRef func = luabridge::getGlobal(modEnv, method.c_str());
 		if (!func.isValid()) throw std::runtime_error(fmt::format("Failed to find method {}", method));
 		if (!func.isCallable()) throw std::runtime_error("Invalid method id, not callable");
 
-		auto argTable = luabridge::newTable(modEnv);
+		luabridge::LuaRef argTable = luabridge::newTable(modEnv);
 		rawrbox::LuaUtils::getVariadicArgs(ref, argTable);
 
-		auto result = rawrbox::LuaUtils::call(func, argTable);
+		rawrbox::LuaResult result = rawrbox::LuaUtils::call(func, argTable);
 		if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 		// TODO: SUPPORT RETURN ARGUMENTS
 	}
@@ -38,9 +38,9 @@ namespace rawrbox {
 
 	luabridge::LuaRef MODWrapper::getMetadata(lua_State* L) const {
 		if (this->_mod == nullptr) throw std::runtime_error("Invalid mod reference");
-		const auto& metadata = this->_mod->getMetadata();
+		const rawrbox::ModMetadata& metadata = this->_mod->getMetadata();
 
-		auto table = luabridge::newTable(L);
+		luabridge::LuaRef table = luabridge::newTable(L);
 
 		table["name"] = metadata.name;
 		table["author"] = metadata.author;

@@ -31,7 +31,7 @@ namespace rawrbox {
 		size_t _concurrent = 1;
 
 		void runTask(std::unique_ptr<T>&& task) {
-			auto* ptr = task.get();
+			T* ptr = task.get();
 			this->_executing.push_back(std::move(task));
 
 			ptr->run([this, ptr]() {
@@ -40,7 +40,7 @@ namespace rawrbox {
 				});
 
 				if (!this->_tasks.empty()) {
-					auto nextTask = std::move(this->_tasks.front());
+					std::unique_ptr<T> nextTask = std::move(this->_tasks.front());
 					this->_tasks.pop();
 
 					this->runTask(std::move(nextTask));
@@ -53,7 +53,7 @@ namespace rawrbox {
 
 		template <typename... Args>
 		void addTask(Args&&... args) {
-			auto task = std::make_unique<T>(std::forward<Args>(args)...);
+			std::unique_ptr<T> task = std::make_unique<T>(std::forward<Args>(args)...);
 
 			if (this->_executing.size() < this->_concurrent) {
 				this->runTask(std::move(task));
@@ -65,7 +65,7 @@ namespace rawrbox {
 
 		void clear() {
 			// Cancel executing tasks ----
-			for (auto& task : this->_executing) {
+			for (std::unique_ptr<T>& task : this->_executing) {
 				task->cancel();
 			}
 

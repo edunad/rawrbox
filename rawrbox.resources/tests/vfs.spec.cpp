@@ -43,7 +43,7 @@ TEST_CASE("RESOURCES should load from a mounted VPK", "[rawrbox::RESOURCES]") {
 	REQUIRE(rawrbox::VFS::mount(pack, assets));
 
 	SECTION("rawrbox::RESOURCES::loadFile") {
-		auto* json = rawrbox::RESOURCES::loadFile<rawrbox::ResourceJSON>(assets + "/json/packed.json");
+		rawrbox::ResourceJSON* json = rawrbox::RESOURCES::loadFile<rawrbox::ResourceJSON>(assets + "/json/packed.json");
 		REQUIRE(json != nullptr);
 		REQUIRE(json->get()["source"].get<std::string>() == "packed");
 
@@ -70,12 +70,12 @@ TEST_CASE("RESOURCES should load from a mounted VPK", "[rawrbox::RESOURCES]") {
 		}
 
 		std::vector<rawrbox::ResourceJSON*> results = {};
-		for (auto& job : jobs) {
+		for (std::future<rawrbox::ResourceJSON*>& job : jobs) {
 			results.push_back(job.get());
 		}
 
 		REQUIRE(results.front() != nullptr);
-		for (auto* result : results) {
+		for (rawrbox::ResourceJSON* result : results) {
 			REQUIRE(result == results.front());
 			REQUIRE(result->status == rawrbox::LoadStatus::LOADED);
 			REQUIRE(result->get()["id"].get<std::string>() == "shared");

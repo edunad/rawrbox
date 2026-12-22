@@ -236,12 +236,12 @@ namespace rawrbox {
 
 				    return glz::generic(std::move(parts)); },
 			    [](const glz::generic& json) -> std::optional<T> {
-				    const auto* parts = json.get_if<glz::generic::array_t>();
+				    const glz::generic::array_t* parts = json.get_if<glz::generic::array_t>();
 				    if (parts == nullptr || parts->size() != count) return std::nullopt;
 
 				    Components values = {};
 				    for (size_t i = 0; i < count; i++) {
-					    const auto* number = (*parts)[i].template get_if<double>();
+					    const double* number = (*parts)[i].template get_if<double>();
 					    if (number == nullptr) return std::nullopt;
 
 					    if constexpr (std::is_integral_v<Number>) {
@@ -267,11 +267,11 @@ namespace rawrbox {
 			if (L == nullptr) throw std::runtime_error("Invalid lua state");
 
 			lua_State* main = lua_mainthread(L);
-			const auto bytes = std::bit_cast<std::array<char, sizeof(V)>>(version);
+			const std::array<char, sizeof(V)> bytes = std::bit_cast<std::array<char, sizeof(V)>>(version);
 			const std::string_view stamp(bytes.data(), bytes.size());
 
 			if (LuaUtils::pushCached(main, key, stamp)) {
-				auto value = luabridge::LuaRef::fromStack(main, -1);
+				luabridge::LuaRef value = luabridge::LuaRef::fromStack(main, -1);
 				lua_pop(main, 1);
 
 				return value;
@@ -318,7 +318,7 @@ namespace rawrbox {
 
 			lua_getfield(L, LUA_ENVIRONINDEX, varId.c_str());
 
-			const auto* conv = lua_tostring(L, -1);
+			const char* conv = lua_tostring(L, -1);
 			if (conv == nullptr) {
 				lua_pop(L, 1);
 				throw std::runtime_error(fmt::format("Invalid lua env variable '{}'", varId));
@@ -329,7 +329,7 @@ namespace rawrbox {
 				lua_pop(L, 1);
 				return value;
 			} else {
-				const auto value = static_cast<T>(lua_tonumber(L, -1));
+				const T value = static_cast<T>(lua_tonumber(L, -1));
 				lua_pop(L, 1);
 				return value;
 			}
@@ -338,7 +338,7 @@ namespace rawrbox {
 		template <typename T>
 			requires(std::is_arithmetic_v<T> || std::is_same_v<T, std::string>)
 		static luabridge::LuaRef vectorToTable(lua_State* L, const std::vector<T>& in) {
-			auto tbl = luabridge::newTable(L);
+			luabridge::LuaRef tbl = luabridge::newTable(L);
 			for (size_t i = 0; i < in.size(); i++) {
 				tbl[i + 1] = in[i];
 			}

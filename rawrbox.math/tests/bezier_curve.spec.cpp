@@ -13,7 +13,7 @@ TEST_CASE("BezierCurve functionalities are correct", "[rawrbox::BezierCurve]") {
 	rawrbox::BezierCurve curve(controlPoints, 100);
 
 	SECTION("rawrbox::getPoint") {
-		auto point = curve.getPoint(0.5F);
+		rawrbox::Vector3f point = curve.getPoint(0.5F);
 
 		REQUIRE_THAT(point.x, Catch::Matchers::WithinAbs(1.5F, 0.01F));
 		REQUIRE_THAT(point.y, Catch::Matchers::WithinAbs(1.5F, 0.01F));
@@ -39,7 +39,7 @@ TEST_CASE("BezierCurve functionalities are correct", "[rawrbox::BezierCurve]") {
 	}
 
 	SECTION("rawrbox::getOrientedPoint") {
-		auto orientedPoint = curve.getOrientedPoint(0.5F);
+		rawrbox::OrientedPoint orientedPoint = curve.getOrientedPoint(0.5F);
 
 		REQUIRE_THAT(orientedPoint.position.x, Catch::Matchers::WithinAbs(1.5F, 0.01F));
 		REQUIRE_THAT(orientedPoint.position.y, Catch::Matchers::WithinAbs(1.5F, 0.01F));

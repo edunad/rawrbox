@@ -42,7 +42,7 @@ namespace rawrbox {
 			    self.setFont(fnt);
 		    })
 		    .addFunction("setFontPath", [](rawrbox::UIInput& self, const std::string& path, std::optional<uint16_t> size, lua_State* L) {
-			    const auto fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
+			    const std::expected<std::filesystem::path, std::string> fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
 			    if (!fixedPath) throw std::runtime_error(fixedPath.error());
 
 			    self.setFont(fixedPath.value(), size.value_or(11));
@@ -58,7 +58,7 @@ namespace rawrbox {
 			    if (!callback.isCallable()) throw std::runtime_error("Callback not a function");
 
 			    self.onKey += [callback](uint32_t key) -> void {
-				    auto result = rawrbox::LuaUtils::call(callback, key);
+				    rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback, key);
 				    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 			    };
 		    })
@@ -66,7 +66,7 @@ namespace rawrbox {
 			    if (!callback.isCallable()) throw std::runtime_error("Callback not a function");
 
 			    self.onTextUpdate += [callback]() -> void {
-				    auto result = rawrbox::LuaUtils::call(callback);
+				    rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback);
 				    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 			    };
 		    })
@@ -74,7 +74,7 @@ namespace rawrbox {
 			    if (!callback.isCallable()) throw std::runtime_error("Callback not a function");
 
 			    self.onEnter += [callback]() -> void {
-				    auto result = rawrbox::LuaUtils::call(callback);
+				    rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback);
 				    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 			    };
 		    })

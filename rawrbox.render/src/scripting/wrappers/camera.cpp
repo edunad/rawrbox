@@ -7,35 +7,35 @@ namespace rawrbox {
 		    .beginClass<rawrbox::CameraBase>("Camera")
 
 		    // UTILS ----
-		    .addFunction("setPos", &CameraBase::setPos)
-		    .addFunction("getPos", &CameraBase::getPos)
+		    .addFunction("setPos", &rawrbox::CameraBase::setPos)
+		    .addFunction("getPos", &rawrbox::CameraBase::getPos)
 
-		    .addFunction("setAngle", &CameraBase::setAngle)
-		    .addFunction("getAngle", &CameraBase::getAngle)
+		    .addFunction("setAngle", &rawrbox::CameraBase::setAngle)
+		    .addFunction("getAngle", &rawrbox::CameraBase::getAngle)
 
-		    .addFunction("getForward", &CameraBase::getForward)
-		    .addFunction("getRight", &CameraBase::getRight)
-		    .addFunction("getUp", &CameraBase::getUp)
+		    .addFunction("getForward", &rawrbox::CameraBase::getForward)
+		    .addFunction("getRight", &rawrbox::CameraBase::getRight)
+		    .addFunction("getUp", &rawrbox::CameraBase::getUp)
 
-		    .addFunction("getZFar", &CameraBase::getZFar)
-		    .addFunction("getZNear", &CameraBase::getZNear)
+		    .addFunction("getZFar", &rawrbox::CameraBase::getZFar)
+		    .addFunction("getZNear", &rawrbox::CameraBase::getZNear)
 
-		    .addFunction("getViewMtx", &CameraBase::getViewMtx)
-		    .addFunction("getProjMtx", &CameraBase::getProjMtx)
-		    .addFunction("getViewProjMtx", &CameraBase::getViewProjMtx)
+		    .addFunction("getViewMtx", &rawrbox::CameraBase::getViewMtx)
+		    .addFunction("getProjMtx", &rawrbox::CameraBase::getProjMtx)
+		    .addFunction("getViewProjMtx", &rawrbox::CameraBase::getViewProjMtx)
 
-		    .addFunction("worldToScreen", &CameraBase::worldToScreen)
+		    .addFunction("worldToScreen", &rawrbox::CameraBase::worldToScreen)
 		    .addFunction("screenToWorld", [](const rawrbox::CameraBase* camera, const rawrbox::Vector2f& screenPos) { return camera->screenToWorld(screenPos); })
-		    .addFunction("screenRayDir", &CameraBase::screenRayDir)
+		    .addFunction("screenRayDir", &rawrbox::CameraBase::screenRayDir)
 		    // ----------------
 
 		    // STATE ----
-		    .addFunction("isEnabled", &CameraBase::isEnabled)
-		    .addFunction("setEnabled", &CameraBase::setEnabled)
+		    .addFunction("isEnabled", &rawrbox::CameraBase::isEnabled)
+		    .addFunction("setEnabled", &rawrbox::CameraBase::setEnabled)
 
-		    .addFunction("getLayers", &CameraBase::getLayers)
-		    .addFunction("setLayers", &CameraBase::setLayers)
-		    .addFunction("shouldRenderLayer", &CameraBase::shouldRenderLayer)
+		    .addFunction("getLayers", &rawrbox::CameraBase::getLayers)
+		    .addFunction("setLayers", &rawrbox::CameraBase::setLayers)
+		    .addFunction("shouldRenderLayer", &rawrbox::CameraBase::shouldRenderLayer)
 		    // ----------------
 
 		    .endClass();

@@ -31,23 +31,23 @@ namespace rawrbox {
 			rawrbox::Vector2f offset = {};
 
 			switch (alignX) {
-				case Alignment::Left:
+				case rawrbox::Alignment::Left:
 					break;
-				case Alignment::Center:
+				case rawrbox::Alignment::Center:
 					offset.x -= tsize.x / 2;
 					break;
-				case Alignment::Right:
+				case rawrbox::Alignment::Right:
 					offset.x -= tsize.x;
 					break;
 			}
 
 			switch (alignY) {
-				case Alignment::Left: // Top
+				case rawrbox::Alignment::Left: // Top
 					break;
-				case Alignment::Center:
+				case rawrbox::Alignment::Center:
 					offset.y += tsize.y / 2;
 					break;
-				case Alignment::Right: // Bottom
+				case rawrbox::Alignment::Right: // Bottom
 					offset.y += tsize.y;
 					break;
 			}
@@ -98,7 +98,7 @@ namespace rawrbox {
 		// ----------
 
 		void upload(rawrbox::UploadType /*type*/ = rawrbox::UploadType::STATIC) override {
-			Model<M>::upload(rawrbox::UploadType::RESIZABLE_DYNAMIC); // Always force dynamic, since we can remove text
+			rawrbox::Model<M>::upload(rawrbox::UploadType::RESIZABLE_DYNAMIC); // Always force dynamic, since we can remove text
 		}
 	};
 } // namespace rawrbox

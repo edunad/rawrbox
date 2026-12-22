@@ -34,7 +34,7 @@ bool IsVisible(float3x4 world, bool occlusion) {
 		float4 pos = float4(mul(world, float4(local, 1.0)), 1.0);
 		float4 clip = float4(dot(CullConstants.clip[0], pos), dot(CullConstants.clip[1], pos), dot(CullConstants.clip[2], pos), dot(CullConstants.clip[3], pos));
 
-		uint planes = (clip.x < -clip.w ? 1u : 0u) | (clip.x > clip.w ? 2u : 0u) | (clip.y < -clip.w ? 4u : 0u) | (clip.y > clip.w ? 8u : 0u) | (clip.z < -clip.w ? 16u : 0u) | (clip.z > clip.w ? 32u : 0u);
+		uint planes = (clip.x < -clip.w ? 1u : 0u) | (clip.x > clip.w ? 2u : 0u) | (clip.y < -clip.w ? 4u : 0u) | (clip.y > clip.w ? 8u : 0u) | (clip.z < 0.0 ? 16u : 0u) | (clip.z > clip.w ? 32u : 0u);
 		outside &= planes;
 		corners[corner] = clip;
 	}

@@ -13,9 +13,9 @@
 namespace steamworks {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("STEAMWORKS TEST");
@@ -29,10 +29,10 @@ namespace steamworks {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass == rawrbox::DrawPass::PASS_OVERLAY) {
@@ -44,7 +44,7 @@ namespace steamworks {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -5.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -66,7 +66,7 @@ namespace steamworks {
 
 	void Game::loadContent() {
 		CSteamID id = rawrbox::SteamSDK::getSteamID();
-		auto plyAvatar = rawrbox::SteamSDK::getAvatar(id, rawrbox::AvatarSize::LARGE);
+		rawrbox::SteamImage plyAvatar = rawrbox::SteamSDK::getAvatar(id, rawrbox::AvatarSize::LARGE);
 
 		if (!plyAvatar.pixels.empty()) {
 			this->_avatar = std::make_unique<rawrbox::TextureImage>(rawrbox::Vector2u{plyAvatar.width, plyAvatar.height}, plyAvatar.pixels);
@@ -75,14 +75,14 @@ namespace steamworks {
 		}
 
 		// Setup friends -----
-		auto friends = rawrbox::SteamSDK::getFriends();
+		std::vector<CSteamID> friends = rawrbox::SteamSDK::getFriends();
 
-		auto maxFriends = std::min<size_t>(friends.size(), 11U);
+		size_t maxFriends = std::min<size_t>(friends.size(), 11U);
 		this->_friendAvatars.resize(maxFriends);
 
 		for (size_t i = 0; i < maxFriends; i++) {
-			auto avatar = rawrbox::SteamSDK::getAvatar(friends[i], rawrbox::AvatarSize::MEDIUM);
-			auto avatarPixels = std::make_unique<rawrbox::TextureImage>(rawrbox::Vector2u{avatar.width, avatar.height}, avatar.pixels);
+			rawrbox::SteamImage avatar = rawrbox::SteamSDK::getAvatar(friends[i], rawrbox::AvatarSize::MEDIUM);
+			std::unique_ptr<rawrbox::TextureImage> avatarPixels = std::make_unique<rawrbox::TextureImage>(rawrbox::Vector2u{avatar.width, avatar.height}, avatar.pixels);
 			avatarPixels->setName(std::to_string(friends[i].GetAccountID()));
 			avatarPixels->upload();
 
@@ -98,7 +98,7 @@ namespace steamworks {
 
 		// MAIN CUBE ---
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube<>({0, 0, 0}, {2.F, 2.F, 2.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube<>({0, 0, 0}, {2.F, 2.F, 2.F});
 			if (this->_avatar != nullptr) mesh.setTexture(this->_avatar.get());
 			this->_model->addMesh(mesh);
 		}
@@ -107,13 +107,13 @@ namespace steamworks {
 		// FRIENDS CUBE ---
 		{
 			for (size_t i = 0; i < this->_friendAvatars.size(); i++) {
-				auto& f = this->_friendAvatars[i];
+				std::unique_ptr<rawrbox::TextureImage>& f = this->_friendAvatars[i];
 				if (f == nullptr) continue;
 
-				auto pCos = std::cos(static_cast<float>(i) * 0.55F) * 3.5F;
-				auto pSin = std::sin(static_cast<float>(i) * 0.55F) * 3.5F;
+				float pCos = std::cos(static_cast<float>(i) * 0.55F) * 3.5F;
+				float pSin = std::sin(static_cast<float>(i) * 0.55F) * 3.5F;
 
-				auto mesh = rawrbox::MeshUtils::generateCube<>({pSin, pCos, 0}, {1.F, 1.F, 1.F});
+				rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube<>({pSin, pCos, 0}, {1.F, 1.F, 1.F});
 				mesh.setTexture(f.get());
 
 				this->_model->addMesh(mesh);
@@ -150,7 +150,7 @@ namespace steamworks {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 
 		if (!this->_ready) return;

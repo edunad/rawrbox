@@ -40,9 +40,9 @@ namespace light {
 
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("LIGHT + SHADOW TEST");
@@ -56,16 +56,16 @@ namespace light {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer(rawrbox::Colorf{0.0F, 0.0F, 0.0F, 1.0F});
+		rawrbox::RendererBase* render = window->createRenderer(rawrbox::Colorf{0.0F, 0.0F, 0.0F, 1.0F});
 
 		render->addPlugin<rawrbox::ClusteredPlugin>();
 		this->_shadows = render->addPlugin<rawrbox::ShadowPlugin>();
 		this->_volumetric = render->addPlugin<rawrbox::VolumetricPlugin>();
 
-		auto* postProcess = render->addPlugin<rawrbox::PostProcessPlugin>();
+		rawrbox::PostProcessPlugin* postProcess = render->addPlugin<rawrbox::PostProcessPlugin>();
 		this->_noise = postProcess->add<rawrbox::PostProcessNoise>(0.08F);
 
 		render->onIntroCompleted = [this]() { this->loadContent(); };
@@ -144,17 +144,17 @@ namespace light {
 	void Game::contentLoaded() {
 		if (this->_ready) return;
 
-		const auto* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/kelley_road/scene.gltf")->get();
+		const rawrbox::GLTFImporter* mdl = rawrbox::RESOURCES::getFile<rawrbox::ResourceGLTF>("./assets/models/kelley_road/scene.gltf")->get();
 
 		// House ----
 		this->_house->load(*mdl);
 		this->_house->removeMeshIf([](const auto& mesh) { return mesh.skeleton != nullptr || !mesh.isMergeable(); });
 
 		// Lamp glow ---
-		auto* hallwayShade = this->_house->getMeshByName("Icosphere.001_accessories_0");
-		auto* kitchenShade = this->_house->getMeshByName("Icosphere_accessories_0");
+		rawrbox::Mesh<rawrbox::MaterialLit::vertexBufferType>* hallwayShade = this->_house->getMeshByName("Icosphere.001_accessories_0");
+		rawrbox::Mesh<rawrbox::MaterialLit::vertexBufferType>* kitchenShade = this->_house->getMeshByName("Icosphere_accessories_0");
 
-		for (auto* shade : {hallwayShade, kitchenShade}) {
+		for (rawrbox::Mesh<rawrbox::VertexNormData>* shade : {hallwayShade, kitchenShade}) {
 			if (shade == nullptr) continue;
 
 			shade->setMergeable(false);
@@ -164,8 +164,8 @@ namespace light {
 		// ----------
 
 		// TV screen & basement glow---
-		auto* tvScreen = this->_house->getMeshByName("Cube.044_television_0");
-		auto* basementTube = this->_house->getMeshByName("Cube.228_accessories_0");
+		rawrbox::Mesh<rawrbox::MaterialLit::vertexBufferType>* tvScreen = this->_house->getMeshByName("Cube.044_television_0");
+		rawrbox::Mesh<rawrbox::MaterialLit::vertexBufferType>* basementTube = this->_house->getMeshByName("Cube.228_accessories_0");
 
 		const std::array<std::pair<rawrbox::Mesh<rawrbox::MaterialLit::vertexBufferType>*, std::string>, 2> masks = {{
 		    {tvScreen, "./assets/models/kelley_road/textures/television_emission.png"},
@@ -210,35 +210,35 @@ namespace light {
 		constexpr rawrbox::Colorf tvColor = {0.45F, 0.6F, 1.F, 1.F};
 		constexpr rawrbox::Colorf basementColor = {1.F, 0.08F, 0.05F, 1.F};
 
-		auto& tv = this->addLight(rawrbox::LIGHTS::add<rawrbox::RectLight>(scale(320.F, 250.F, 564.F), rawrbox::Vector3f{0.F, 0.F, 1.F}, rawrbox::Vector3f{1.F, 0.F, 0.F}, tvColor, rawrbox::Vector2f{0.5F, 0.38F}, 6.F), light::Flicker::TV, 16.F);
+		light::TestLight& tv = this->addLight(rawrbox::LIGHTS::add<rawrbox::RectLight>(scale(320.F, 250.F, 564.F), rawrbox::Vector3f{0.F, 0.F, 1.F}, rawrbox::Vector3f{1.F, 0.F, 0.F}, tvColor, rawrbox::Vector2f{0.5F, 0.38F}, 6.F), light::Flicker::TV, 16.F);
 		tv.shade = tvScreen;
 		tv.shadeEmission = 4.F;
 		this->_volumetric->add(*tv.light);
 
 		this->addLight(rawrbox::LIGHTS::add<rawrbox::PointLight>(scale(320.F, 230.F, 500.F), tvColor, 0.6F), light::Flicker::TV, 4.F, false);
 
-		auto& hallway = this->addLight(rawrbox::LIGHTS::add<rawrbox::SpotLight>(scale(-590.F, 800.F, -850.F), rawrbox::Vector3f{0.F, -1.F, 0.F}, rawrbox::Colorf{1.F, 0.72F, 0.42F, 1.F}, 100.F, 160.F, 4.5F), light::Flicker::FAILING, 10.F);
+		light::TestLight& hallway = this->addLight(rawrbox::LIGHTS::add<rawrbox::SpotLight>(scale(-590.F, 800.F, -850.F), rawrbox::Vector3f{0.F, -1.F, 0.F}, rawrbox::Colorf{1.F, 0.72F, 0.42F, 1.F}, 100.F, 160.F, 4.5F), light::Flicker::FAILING, 10.F);
 		hallway.glow = rawrbox::LIGHTS::add<rawrbox::PointLight>(scale(-590.F, 640.F, -850.F), rawrbox::Colorf{1.F, 0.72F, 0.42F, 1.F}, 0.8F);
 		hallway.glowIntensity = 3.F;
 		hallway.shade = hallwayShade;
 		hallway.shadeEmission = 1.5F;
 		this->_volumetric->add(*hallway.light, {.width = 0.4F});
 
-		auto* kitchen = rawrbox::LIGHTS::add<rawrbox::SpotLight>(scale(-1400.F, 800.F, 100.F), rawrbox::Vector3f{0.F, -1.F, 0.F}, rawrbox::Colorf{0.75F, 0.9F, 0.55F, 1.F}, 100.F, 160.F, 5.F);
+		rawrbox::LightBase* kitchen = rawrbox::LIGHTS::add<rawrbox::SpotLight>(scale(-1400.F, 800.F, 100.F), rawrbox::Vector3f{0.F, -1.F, 0.F}, rawrbox::Colorf{0.75F, 0.9F, 0.55F, 1.F}, 100.F, 160.F, 5.F);
 		kitchen->setShadowLodBias(1.F);
 		this->_volumetric->add(*kitchen, {.width = 0.4F});
 
-		auto& kitchenLamp = this->addLight(kitchen, light::Flicker::BUZZ, 5.F);
+		light::TestLight& kitchenLamp = this->addLight(kitchen, light::Flicker::BUZZ, 5.F);
 		kitchenLamp.glow = rawrbox::LIGHTS::add<rawrbox::PointLight>(scale(-1400.F, 640.F, 100.F), rawrbox::Colorf{0.75F, 0.9F, 0.55F, 1.F}, 0.8F);
 		kitchenLamp.glowIntensity = 3.F;
 		kitchenLamp.shade = kitchenShade;
 		kitchenLamp.shadeEmission = 1.5F;
 
-		auto* bathroom = rawrbox::LIGHTS::add<rawrbox::PointLight>(scale(-1500.F, 700.F, -830.F), rawrbox::Colorf{0.6F, 0.85F, 0.8F, 1.F}, 3.5F);
+		rawrbox::LightBase* bathroom = rawrbox::LIGHTS::add<rawrbox::PointLight>(scale(-1500.F, 700.F, -830.F), rawrbox::Colorf{0.6F, 0.85F, 0.8F, 1.F}, 3.5F);
 		bathroom->setShadowLodBias(1.F);
 
 		this->addLight(bathroom, light::Flicker::FAILING, 4.F);
-		auto& basement = this->addLight(rawrbox::LIGHTS::add<rawrbox::RectLight>(scale(325.F, -275.F, 200.F), rawrbox::Vector3f{0.F, -1.F, 0.F}, rawrbox::Vector3f{1.F, 0.F, 0.F}, basementColor, rawrbox::Vector2f{1.3F, 0.2F}, 6.F), light::Flicker::TV, 14.F);
+		light::TestLight& basement = this->addLight(rawrbox::LIGHTS::add<rawrbox::RectLight>(scale(325.F, -275.F, 200.F), rawrbox::Vector3f{0.F, -1.F, 0.F}, rawrbox::Vector3f{1.F, 0.F, 0.F}, basementColor, rawrbox::Vector2f{1.3F, 0.2F}, 6.F), light::Flicker::TV, 14.F);
 		basement.shade = basementTube;
 		basement.shadeEmission = 1.5F;
 		this->_volumetric->add(*basement.light, {.density = 0.015F});
@@ -276,7 +276,7 @@ namespace light {
 	}
 
 	void Game::setRoom(const size_t index) {
-		const auto& room = ROOMS[index];
+		const light::Room& room = ROOMS[index];
 		this->_room = index;
 
 		this->_camera->setPos(room.pos);
@@ -304,7 +304,7 @@ namespace light {
 		if (!this->_ready) return;
 		this->_time += rawrbox::FIXED_DELTA_TIME;
 
-		for (const auto& light : this->_lights) {
+		for (const light::TestLight& light : this->_lights) {
 			const float flicker = this->getFlicker(light);
 			light.light->setIntensity(light.intensity * flicker);
 
@@ -323,7 +323,7 @@ namespace light {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 
 		if (!this->_ready || this->_shadows == nullptr) return;

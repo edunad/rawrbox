@@ -74,6 +74,11 @@ TEST_CASE("RESOURCES should behave as expected", "[rawrbox::RESOURCES]") {
 		REQUIRE(ld->getPreload().empty());
 		rawrbox::RESOURCES::preLoadFile("./assets/json/test.json");
 		REQUIRE(ld->getPreload().size() == 1);
+
+		static_cast<void>(ld->processPreload());
+		rawrbox::RESOURCES::preLoadFile("./assets/json/test.json", 4U);
+		REQUIRE(ld->getPreload().size() == 1);
+		REQUIRE(ld->getPreload().front().second == 4U);
 	}
 }
 

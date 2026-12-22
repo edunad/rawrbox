@@ -19,6 +19,13 @@ namespace rawrbox {
 		COUNT
 	};
 
+	struct ShadowHash {
+		uint64_t value = 0xCBF29CE484222325ULL;
+
+		void add(uint64_t data);
+		void add(const rawrbox::Matrix4x4& matrix);
+	};
+
 	struct ShadowSubmit {
 		rawrbox::BBOX bounds = {};
 
@@ -70,7 +77,8 @@ namespace rawrbox {
 
 		[[nodiscard]] virtual bool canCastShadows() const = 0;
 		[[nodiscard]] virtual rawrbox::BBOX getShadowBounds() = 0;
-		[[nodiscard]] virtual bool getShadowInstances(rawrbox::ShadowInstances& /*instances*/) { return false; }
+		[[nodiscard]] virtual uint64_t getShadowHash() const { return 0U; }
+		[[nodiscard]] virtual bool getShadowInstances(rawrbox::ShadowInstances& /*instances*/, uint32_t /*lights*/) { return false; }
 
 		virtual void drawShadow(const rawrbox::ShadowDraw& draw) = 0;
 	};

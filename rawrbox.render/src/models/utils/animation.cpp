@@ -29,7 +29,7 @@ namespace rawrbox {
 		const size_t total = std::min(skeleton.getNumSkinJoints(), transforms.size());
 
 		for (size_t i = 0; i < total; i++) {
-			const auto joint = static_cast<size_t>(skeleton.getJointIndex(i));
+			const size_t joint = static_cast<size_t>(skeleton.getJointIndex(i));
 			if (joint >= models.size()) RAWRBOX_CRITICAL("Invalid skin joint {}", i);
 
 			transforms[i] = rawrbox::AnimationUtils::toMatrix(models[joint]) * skeleton.getInverseBindMatrix(i);

@@ -20,7 +20,7 @@ TEST_CASE("DirtyRanges should behave", "[rawrbox::DirtyRanges]") {
 		ranges.push(300, 10);
 		ranges.push(100000, 10);
 
-		const auto& out = ranges.merge(1u << 20u);
+		const std::vector<rawrbox::DirtyRanges::Range>& out = ranges.merge(1u << 20u);
 
 		REQUIRE(out.size() == 2);
 		REQUIRE(out[0].offset == 100);
@@ -34,7 +34,7 @@ TEST_CASE("DirtyRanges should behave", "[rawrbox::DirtyRanges]") {
 		ranges.push(50, 100);
 		ranges.push(500, 10);
 
-		const auto& out = ranges.merge(100);
+		const std::vector<rawrbox::DirtyRanges::Range>& out = ranges.merge(100);
 
 		REQUIRE(ranges.full());
 		REQUIRE(out.empty());

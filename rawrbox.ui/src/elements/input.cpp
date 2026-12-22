@@ -17,7 +17,7 @@ namespace rawrbox {
 		this->_fillText = "";
 		if (this->_fillTextPattern.empty()) return;
 
-		const auto& size = this->getSize();
+		const rawrbox::Vector2f& size = this->getSize();
 		float x = this->_textSize.x;
 
 		while (true) {
@@ -36,13 +36,13 @@ namespace rawrbox {
 		if (this->_numeric) paste_text = rawrbox::StrUtils::extractNumbers(paste_text);
 		if (paste_text.empty()) return;
 
-		const auto bytePos = Font::getByteCount(this->getText(), this->_charXPos);
+		const size_t bytePos = rawrbox::Font::getByteCount(this->getText(), this->_charXPos);
 
 		// add the result UTF8 to our buffer
-		auto curStr = this->getText();
+		std::string curStr = this->getText();
 
 		this->setText(curStr.insert(bytePos, paste_text));
-		this->_charXPos += Font::getCharacterCount(paste_text);
+		this->_charXPos += rawrbox::Font::getCharacterCount(paste_text);
 
 		// be sure the font contains the letters typed
 		this->_font->addChars(paste_text);
@@ -51,30 +51,30 @@ namespace rawrbox {
 	void UIInput::combo_backspace(uint32_t mods) {
 		if (this->_readOnly) return;
 
-		auto text = this->getText();
+		std::string text = this->getText();
 		if (text.empty() || this->_charXPos == 0) return;
 
 		// If pressing ctrl we're removing text in chunks rather than per letter
 		if ((mods & KEY_MODIFIER_CTRL) != 0) {
-			auto bytePos = Font::getByteCount(text, this->_charXPos);
-			auto tmp = text.substr(0, bytePos);
+			size_t bytePos = rawrbox::Font::getByteCount(text, this->_charXPos);
+			std::string tmp = text.substr(0, bytePos);
 
 			size_t found = tmp.find_last_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"); // TODO: SUPPORT UTF8
 			if (found == std::string::npos) {
-				auto erasePos = Font::getByteCount(text, this->_charXPos);
+				size_t erasePos = rawrbox::Font::getByteCount(text, this->_charXPos);
 				text.erase(text.begin(), text.begin() + erasePos);
 				this->_charXPos = 0;
 			} else {
-				auto foundPos = Font::getByteCount(text, this->_charXPos - 1);
+				size_t foundPos = rawrbox::Font::getByteCount(text, this->_charXPos - 1);
 				if (found == foundPos) found--;
 
-				auto oldChars = Font::getCharacterCount(text);
-				text.erase(text.begin() + found + 1, text.begin() + Font::getByteCount(text, this->_charXPos));
-				this->_charXPos -= oldChars - Font::getCharacterCount(text);
+				size_t oldChars = rawrbox::Font::getCharacterCount(text);
+				text.erase(text.begin() + found + 1, text.begin() + rawrbox::Font::getByteCount(text, this->_charXPos));
+				this->_charXPos -= oldChars - rawrbox::Font::getCharacterCount(text);
 			}
 		} else {
-			auto fromPos = Font::getByteCount(text, this->_charXPos - 1);
-			auto toPos = Font::getByteCount(text, this->_charXPos);
+			size_t fromPos = rawrbox::Font::getByteCount(text, this->_charXPos - 1);
+			size_t toPos = rawrbox::Font::getByteCount(text, this->_charXPos);
 
 			text.erase(text.begin() + fromPos, text.begin() + toPos);
 			this->moveCharet(false);
@@ -86,15 +86,15 @@ namespace rawrbox {
 	void UIInput::combo_delete(uint32_t mods) {
 		if (this->_readOnly) return;
 
-		auto text = this->getText();
-		if (text.empty() || this->_charXPos == Font::getCharacterCount(text)) return;
+		std::string text = this->getText();
+		if (text.empty() || this->_charXPos == rawrbox::Font::getCharacterCount(text)) return;
 
 		// If pressing ctrl we're removing text in chunks rather than per letter
 		if ((mods & KEY_MODIFIER_CTRL) != 0) {
-			auto offset = Font::getByteCount(text, this->_charXPos);
+			size_t offset = rawrbox::Font::getByteCount(text, this->_charXPos);
 			auto start = text.begin() + offset;
 
-			auto found = text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", offset); // TODO: SUPPORT UTF8
+			size_t found = text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", offset); // TODO: SUPPORT UTF8
 			if (found == std::string::npos) {
 				text.erase(start, text.end());
 			} else {
@@ -102,8 +102,8 @@ namespace rawrbox {
 				text.erase(start, text.begin() + found);
 			}
 		} else {
-			auto fromPos = Font::getByteCount(text, this->_charXPos);
-			auto toPos = Font::getByteCount(text, this->_charXPos + 1);
+			size_t fromPos = rawrbox::Font::getByteCount(text, this->_charXPos);
+			size_t toPos = rawrbox::Font::getByteCount(text, this->_charXPos + 1);
 
 			text.erase(text.begin() + fromPos, text.begin() + toPos);
 		}
@@ -114,7 +114,7 @@ namespace rawrbox {
 	void UIInput::moveCharet(bool forward) {
 		if (this->_readOnly) return;
 		int xPos = static_cast<int>(this->_charXPos);
-		int charCount = static_cast<int>(Font::getCharacterCount(this->_text));
+		int charCount = static_cast<int>(rawrbox::Font::getCharacterCount(this->_text));
 		int p = std::clamp<int>(forward ? xPos + 1 : xPos - 1, 0, charCount);
 
 		this->_charXPos = static_cast<size_t>(p);
@@ -135,7 +135,7 @@ namespace rawrbox {
 		if (this->_font == nullptr) return;
 
 		if (this->_limit > 0 && rawrbox::Font::getCharacterCount(text) > this->_limit) {
-			this->_text = text.substr(0, Font::getByteCount(text, this->_limit));
+			this->_text = text.substr(0, rawrbox::Font::getByteCount(text, this->_limit));
 		} else {
 			this->_text = text;
 		}
@@ -216,11 +216,11 @@ namespace rawrbox {
 	void UIInput::mouseDown(const rawrbox::Vector2i& mousePos, uint32_t /*button*/, uint32_t /*mods*/) {
 		if (this->_readOnly || this->_font == nullptr) return;
 
-		const auto& text = this->getText();
-		auto characterCount = Font::getCharacterCount(text);
+		const std::string& text = this->getText();
+		size_t characterCount = rawrbox::Font::getCharacterCount(text);
 
 		for (size_t i = 1; i < characterCount; i++) {
-			auto size = this->_font->getStringSize(text.substr(0, Font::getByteCount(text, i)));
+			rawrbox::Vector2f size = this->_font->getStringSize(text.substr(0, rawrbox::Font::getByteCount(text, i)));
 			if (mousePos.x < size.x) {
 				this->_charXPos = i - 1;
 				return;
@@ -235,18 +235,18 @@ namespace rawrbox {
 		if (this->_numeric && ((key < KEY_0 || key > KEY_9) && (key < KEY_KP_0 || key > KEY_KP_9))) return;
 
 		// check if we're going past our limit
-		if (this->_limit > 0 && Font::getCharacterCount(this->_text) + 1 > this->_limit) return;
+		if (this->_limit > 0 && rawrbox::Font::getCharacterCount(this->_text) + 1 > this->_limit) return;
 
 		// convert input key to UTF8
-		auto letter = static_cast<wchar_t>(key);
+		wchar_t letter = static_cast<wchar_t>(key);
 		std::wstring wstr;
 		wstr += letter;
 
-		auto utf8 = Font::toUTF8(wstr);
+		std::string utf8 = rawrbox::Font::toUTF8(wstr);
 
 		// insert our new uf8 letter into our existing utf8 string
-		auto oldtext = this->_text;
-		auto bytePos = Font::getByteCount(oldtext, this->_charXPos);
+		std::string oldtext = this->_text;
+		size_t bytePos = rawrbox::Font::getByteCount(oldtext, this->_charXPos);
 
 		this->setText(oldtext.insert(bytePos, utf8));
 		this->moveCharet(true);
@@ -288,7 +288,7 @@ namespace rawrbox {
 		}
 
 		if (key == KEY_END) {
-			this->_charXPos = static_cast<int>(Font::getCharacterCount(this->getText()));
+			this->_charXPos = static_cast<int>(rawrbox::Font::getCharacterCount(this->getText()));
 		}
 
 		if (key == KEY_RIGHT) {
@@ -312,28 +312,28 @@ namespace rawrbox {
 
 	// DRAW ----
 	bool UIInput::clipOverflow() const { return true; }
-	void UIInput::draw(Stencil& stencil) {
+	void UIInput::draw(rawrbox::Stencil& stencil) {
 		if (this->_font == nullptr) return;
 
-		const auto& text = this->getText();
-		const auto& size = this->getSize();
+		const std::string& text = this->getText();
+		const rawrbox::Vector2f& size = this->getSize();
 
 		stencil.drawBox({}, size, !(this->focused() || this->hovering()) || this->_readOnly ? this->getBackgroundColor() : this->getBackgroundColor() * 0.9F);
 		stencil.drawBox({0, 2}, {2, size.y - 2}, this->getBackgroundColor() * 0.5F);
 		stencil.drawBox({0, 0}, {size.x, 2}, this->getBackgroundColor() * 0.5F);
 
-		auto pos = Vector2f(this->_padding, (size.y - this->_textSize.y) / 2 + this->_offsetY);
+		rawrbox::Vector2f pos = rawrbox::Vector2f(this->_padding, (size.y - this->_textSize.y) / 2 + this->_offsetY);
 
-		const auto offset = this->_textSize.x + this->_charSize.x + this->_padding;
+		const float offset = this->_textSize.x + this->_charSize.x + this->_padding;
 		if (offset > size.x) pos.x -= offset - size.x;
 
 		if ((time(nullptr) % 2) == 0 && this->focused() && !this->_readOnly) {
-			const auto charPos = this->_font->getStringSize(text.substr(0, Font::getByteCount(text, this->_charXPos)));
+			const rawrbox::Vector2f charPos = this->_font->getStringSize(text.substr(0, rawrbox::Font::getByteCount(text, this->_charXPos)));
 			stencil.drawBox({this->_padding + charPos.x + pos.x, 2}, {1, size.y - 4}, this->getColor());
 		}
 
 		if (!this->_hint.empty()) {
-			stencil.drawText(*this->_font, this->_hint, {size.x, pos.y}, Color::RGBAHex(0x000000A4), rawrbox::Alignment::Right);
+			stencil.drawText(*this->_font, this->_hint, {size.x, pos.y}, rawrbox::Color::RGBAHex(0x000000A4), rawrbox::Alignment::Right);
 		}
 
 		if (text.empty() && !this->_readOnly) {

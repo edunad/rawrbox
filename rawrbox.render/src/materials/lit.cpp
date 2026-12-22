@@ -22,7 +22,7 @@ namespace rawrbox {
 	}
 
 	void MaterialLit::createPipelines(const std::string& id, const std::vector<Diligent::LayoutElement>& layout, const Diligent::ShaderMacroHelper& helper) {
-		auto* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
+		rawrbox::ClusteredPlugin* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
 		if (cluster == nullptr) RAWRBOX_CRITICAL("This material requires the `Clustered` renderer plugin");
 
 		// PIPELINE ----
@@ -33,7 +33,7 @@ namespace rawrbox {
 		settings.cull = Diligent::CULL_MODE_FRONT;
 		settings.macros = cluster->getClusterMacros() + helper;
 
-		auto* shadows = rawrbox::RENDERER->getPlugin<rawrbox::ShadowPlugin>("Shadows");
+		rawrbox::ShadowPlugin* shadows = rawrbox::RENDERER->getPlugin<rawrbox::ShadowPlugin>("Shadows");
 		if (shadows != nullptr) {
 			settings.macros += shadows->getShadowMacros();
 			shadows->createCasterPipeline(id, layout, helper, true);

@@ -130,7 +130,7 @@ namespace rawrbox {
 		virtual ~Console() = default;
 
 		virtual std::vector<rawrbox::ConsoleLog> getLogs();
-		virtual void print(const std::string& message, rawrbox::PrintType type = PrintType::LOG);
+		virtual void print(const std::string& message, rawrbox::PrintType type = rawrbox::PrintType::LOG);
 		virtual void clear();
 
 		// COMMANDS ----
@@ -160,7 +160,7 @@ namespace rawrbox {
 		bool registerCommand(std::string key, const rawrbox::ConsoleFunction& func, std::string description = "", uint32_t flags = ConsoleFlags::NONE) {
 			std::ranges::transform(key, key.begin(), [](const char c) { return static_cast<char>(std::tolower(c)); });
 			if (this->_commands.contains(key)) {
-				this->print(fmt::format("Console command `{}` has already been registered.", key), PrintType::ERR);
+				this->print(fmt::format("Console command `{}` has already been registered.", key), rawrbox::PrintType::ERR);
 				return false;
 			}
 
@@ -174,7 +174,7 @@ namespace rawrbox {
 		bool registerCommand(std::string key, T& ref, std::string description = "", uint32_t flags = ConsoleFlags::NONE) {
 			std::ranges::transform(key, key.begin(), [](const char c) { return static_cast<char>(std::tolower(c)); });
 			if (this->_commands.contains(key)) {
-				this->print(fmt::format("Console command `{}` has already been registered.", key), PrintType::ERR);
+				this->print(fmt::format("Console command `{}` has already been registered.", key), rawrbox::PrintType::ERR);
 				return false;
 			}
 

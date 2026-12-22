@@ -92,10 +92,10 @@ namespace rawrbox {
 	}
 
 	void ClusteredPlugin::preRender(const rawrbox::CameraBase& camera) {
-		auto* renderer = rawrbox::RENDERER;
+		rawrbox::RendererBase* renderer = rawrbox::RENDERER;
 		if (renderer == nullptr) RAWRBOX_CRITICAL("Renderer not initialized!");
 
-		auto* context = renderer->context();
+		Diligent::IDeviceContext* context = renderer->context();
 		if (context == nullptr) RAWRBOX_CRITICAL("Context not initialized!");
 
 		if (this->_tileCullProgram == nullptr) RAWRBOX_CRITICAL("Compute pipelines not initialized, did you call 'upload'");
@@ -143,7 +143,7 @@ namespace rawrbox {
 	}
 
 	void ClusteredPlugin::buildBuffers() {
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
 		// Light ---
 		{

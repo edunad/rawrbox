@@ -14,9 +14,9 @@
 namespace phys_3d_test {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("3D PHYSICS TEST");
@@ -30,10 +30,10 @@ namespace phys_3d_test {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass == rawrbox::DrawPass::PASS_WORLD) {
@@ -45,7 +45,7 @@ namespace phys_3d_test {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -5.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -63,7 +63,7 @@ namespace phys_3d_test {
 		// Initialize physics
 		rawrbox::PHYSICS::init(20, 2048, 2048, 2048, 2048, 5);
 
-		auto settings = rawrbox::PHYSICS::physicsSystem->GetPhysicsSettings();
+		JPH::PhysicsSettings settings = rawrbox::PHYSICS::physicsSystem->GetPhysicsSettings();
 		settings.mNumPositionSteps = 1;
 		settings.mNumVelocitySteps = 2;
 		settings.mTimeBeforeSleep = 0.15F;
@@ -150,7 +150,7 @@ namespace phys_3d_test {
 
 		// Setup grid --
 		{
-			auto mesh = rawrbox::MeshUtils::generateGrid(24, {0.F, 0.F, 0.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateGrid(24, {0.F, 0.F, 0.F});
 			this->_modelGrid->addMesh(mesh);
 			this->_modelGrid->upload();
 		}
@@ -174,7 +174,7 @@ namespace phys_3d_test {
 	void Game::createBox(const rawrbox::Vector3f& pos, const rawrbox::Vector3f& size) {
 		if (this->_texture == nullptr) return;
 
-		auto box = std::make_unique<BoxOfDoom>();
+		std::unique_ptr<phys_3d_test::BoxOfDoom> box = std::make_unique<BoxOfDoom>();
 
 		JPH::BodyInterface& body_interface = rawrbox::PHYSICS::physicsSystem->GetBodyInterface();
 		JPH::BoxShapeSettings box_shape_settings(JPH::Vec3(size.x / 2.F, size.y / 2.F, size.z / 2.F));
@@ -194,7 +194,7 @@ namespace phys_3d_test {
 		// Create model
 		box->mdl = std::make_unique<rawrbox::Model<>>();
 
-		auto mesh = rawrbox::MeshUtils::generateCube({}, size);
+		rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({}, size);
 		mesh.setTexture(this->_texture);
 
 		box->mdl->addMesh(mesh);
@@ -239,12 +239,12 @@ namespace phys_3d_test {
 		if (this->_modelGrid != nullptr) this->_modelGrid->draw();
 
 		// Draw boxes ----
-		for (auto& b : this->_boxes) {
-			auto* body = b->body;
+		for (std::unique_ptr<phys_3d_test::BoxOfDoom>& b : this->_boxes) {
+			JPH::Body* body = b->body;
 			if (body == nullptr) continue;
 
-			auto pos = rawrbox::PhysUtils::posToVec(body->GetCenterOfMassPosition());
-			auto ang = rawrbox::PhysUtils::quatToVec4(body->GetRotation());
+			rawrbox::Vector3f pos = rawrbox::PhysUtils::posToVec(body->GetCenterOfMassPosition());
+			rawrbox::Vector4f ang = rawrbox::PhysUtils::quatToVec4(body->GetRotation());
 
 			b->mdl->setPos(pos);
 			b->mdl->setAngle(ang);
@@ -253,7 +253,7 @@ namespace phys_3d_test {
 
 		rawrbox::RENDERER->parallelRender(static_cast<uint32_t>(this->_boxes.size()), [this](Diligent::IDeviceContext& /*context*/, uint32_t begin, uint32_t end) {
 			for (uint32_t i = begin; i < end; i++) {
-				const auto& b = this->_boxes[i];
+				const std::unique_ptr<phys_3d_test::BoxOfDoom>& b = this->_boxes[i];
 				if (b->body != nullptr) b->mdl->draw();
 			}
 		});
@@ -261,7 +261,7 @@ namespace phys_3d_test {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 
 		if (!this->_ready) return;

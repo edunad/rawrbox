@@ -10,7 +10,6 @@
 #include <condition_variable>
 #include <exception>
 #include <functional>
-#include <limits>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -25,8 +24,6 @@ namespace rawrbox {
 		using RecordFunc = std::function<void(Diligent::IDeviceContext& context, uint32_t begin, uint32_t end)>;
 
 	protected:
-		static constexpr uint64_t NO_FRAME = std::numeric_limits<uint64_t>::max();
-
 		struct Slot {
 			Diligent::RefCntAutoPtr<Diligent::IDeviceContext> context;
 			uint32_t index = 0;
@@ -38,14 +35,14 @@ namespace rawrbox {
 			uint32_t begin = 0;
 			uint32_t end = 0;
 
-			uint64_t dirty = NO_FRAME;
+			bool dirty = false;
 		};
 
 		struct Job {
-			const RecordFunc* record = nullptr;
-			const SetupFunc* setup = nullptr;
+			const rawrbox::RenderThreadPool::RecordFunc* record = nullptr;
+			const rawrbox::RenderThreadPool::SetupFunc* setup = nullptr;
 
-			uint64_t frame = 0;
+			uint32_t parts = 0;
 		};
 
 		class RecordingScope {
@@ -64,7 +61,7 @@ namespace rawrbox {
 
 		Diligent::RefCntAutoPtr<Diligent::IDeviceContext> _immediate;
 
-		std::vector<Slot> _slots = {};
+		std::vector<rawrbox::RenderThreadPool::Slot> _slots = {};
 		std::vector<std::thread> _workers = {};
 		std::vector<Diligent::ICommandList*> _executeList = {};
 		std::vector<uint32_t> _bounds = {};
@@ -75,19 +72,18 @@ namespace rawrbox {
 		std::condition_variable _wake;
 		std::condition_variable _done;
 
-		Job _job = {};
+		rawrbox::RenderThreadPool::Job _job = {};
 		uint64_t _generation = 0;
 		uint32_t _pending = 0;
-		uint64_t _frame = 0;
 
 		bool _stop = false;
 
 		std::unique_ptr<rawrbox::Logger> _logger = std::make_unique<rawrbox::Logger>("RawrBox-RenderThreadPool");
 
 		void workerMain(size_t slotIndex);
-		void runSlot(Slot& slot, const Job& job) const;
+		void runJob(rawrbox::RenderThreadPool::Slot& slot, const rawrbox::RenderThreadPool::Job& job) const;
 
-		void split(uint32_t count, uint32_t parts, std::span<const uint32_t> weights);
+		[[nodiscard]] static uint32_t split(std::vector<uint32_t>& bounds, uint32_t count, uint32_t parts, std::span<const uint32_t> weights);
 
 	public:
 		RenderThreadPool(Diligent::IDeviceContext& immediate, std::vector<Diligent::RefCntAutoPtr<Diligent::IDeviceContext>> deferred);
@@ -97,7 +93,7 @@ namespace rawrbox {
 		RenderThreadPool& operator=(RenderThreadPool&&) = delete;
 		~RenderThreadPool();
 
-		bool record(uint32_t count, const RecordFunc& record, const SetupFunc& setup = nullptr, std::span<const uint32_t> weights = {});
+		bool record(uint32_t count, const rawrbox::RenderThreadPool::RecordFunc& record, const rawrbox::RenderThreadPool::SetupFunc& setup = nullptr, std::span<const uint32_t> weights = {}, uint32_t grain = 1U);
 		void finishFrame();
 
 		[[nodiscard]] uint32_t slots() const;

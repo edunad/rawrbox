@@ -39,33 +39,33 @@ namespace rawrbox {
 
 		Batch CreateTriangleBatch(const Triangle* inTriangles, int inTriangleCount) override {
 			// NOLINTBEGIN(*)
-			return new RBatch(inTriangles->mV, inTriangleCount * 3, nullptr, inTriangleCount * 3); // Screams in memory leak
-													       // NOLINTEND(*)
+			return new rawrbox::RBatch(inTriangles->mV, inTriangleCount * 3, nullptr, inTriangleCount * 3); // Screams in memory leak
+															// NOLINTEND(*)
 		}
 
 		Batch CreateTriangleBatch(const Vertex* inVertices, int inVertexCount, const JPH::uint32* inIndices, int inIndexCount) override {
 			// NOLINTBEGIN(*)
-			return new RBatch(inVertices, inVertexCount, inIndices, inIndexCount); // Screams in memory leak
-											       // NOLINTEND(*)
+			return new rawrbox::RBatch(inVertices, inVertexCount, inIndices, inIndexCount); // Screams in memory leak
+													// NOLINTEND(*)
 		}
 
 		void DrawGeometry(JPH::RMat44Arg inModelMatrix, const JPH::AABox& inWorldSpaceBounds, float inLODScaleSq, JPH::ColorArg inModelColor, const GeometryRef& inGeometry, ECullMode /*inCullMode*/ = ECullMode::CullBackFace, ECastShadow /*inCastShadow*/ = ECastShadow::On, EDrawMode inDrawMode = EDrawMode::Solid) override {
-			auto* renderer = rawrbox::RENDERER;
-			auto* camera = rawrbox::MAIN_CAMERA;
+			rawrbox::RendererBase* renderer = rawrbox::RENDERER;
+			rawrbox::CameraBase* camera = rawrbox::MAIN_CAMERA;
 			if (renderer == nullptr || camera == nullptr) return;
 
-			auto camPos = rawrbox::PhysUtils::vecToPos(camera->getPos());
-			const auto& screenSize = renderer->getSize();
-			auto* stencil = renderer->stencil();
+			JPH::Vec3 camPos = rawrbox::PhysUtils::vecToPos(camera->getPos());
+			const rawrbox::Vector2u& screenSize = renderer->getSize();
+			rawrbox::Stencil* stencil = renderer->stencil();
 			if (stencil == nullptr) return;
 
 			if (inWorldSpaceBounds.GetSqDistanceTo(camPos) > this->_maxRenderDistance) {
 				return;
 			}
 
-			const RBatch& b = *dynamic_cast<const RBatch*>(inGeometry->GetLOD(camPos, inWorldSpaceBounds, inLODScaleSq).mTriangleBatch.GetPtr());
+			const rawrbox::RBatch& b = *dynamic_cast<const rawrbox::RBatch*>(inGeometry->GetLOD(camPos, inWorldSpaceBounds, inLODScaleSq).mTriangleBatch.GetPtr());
 
-			auto mdlColor = inModelColor.ToVec4();
+			JPH::Vec4 mdlColor = inModelColor.ToVec4();
 			rawrbox::Color color = {mdlColor.GetX(), mdlColor.GetY(), mdlColor.GetZ(), mdlColor.GetW()};
 
 			// Transform 3D vertices to 2D screen coordinates
@@ -103,22 +103,22 @@ namespace rawrbox {
 		}
 
 		void DrawLine(JPH::RVec3Arg inFrom, JPH::RVec3Arg inTo, JPH::ColorArg inColor) override {
-			auto* renderer = rawrbox::RENDERER;
-			auto* camera = rawrbox::MAIN_CAMERA;
+			rawrbox::RendererBase* renderer = rawrbox::RENDERER;
+			rawrbox::CameraBase* camera = rawrbox::MAIN_CAMERA;
 			if (renderer == nullptr || camera == nullptr) return;
 
-			auto* stencil = rawrbox::RENDERER->stencil();
+			rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 			if (stencil == nullptr) return;
 
 			rawrbox::Vector3f start = camera->worldToScreen(rawrbox::PhysUtils::posToVec(inFrom));
 			rawrbox::Vector3f end = camera->worldToScreen(rawrbox::PhysUtils::posToVec(inTo));
 
-			auto mdlColor = inColor.ToVec4();
+			JPH::Vec4 mdlColor = inColor.ToVec4();
 			stencil->drawLine(start.xy(), end.xy(), {mdlColor.GetX(), mdlColor.GetY(), mdlColor.GetZ(), mdlColor.GetW()});
 		}
 
 		void DrawTriangle(JPH::RVec3Arg inV1, JPH::RVec3Arg inV2, JPH::RVec3Arg inV3, JPH::ColorArg inColor, ECastShadow /*inCastShadow*/ = ECastShadow::Off) override {
-			auto* stencil = rawrbox::RENDERER->stencil();
+			rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 
 			rawrbox::Vector2f v1(inV1.GetX(), inV1.GetY());
 			rawrbox::Vector2f v2(inV2.GetX(), inV2.GetY());
@@ -129,11 +129,11 @@ namespace rawrbox {
 		}
 
 		static void DrawRay(const JPH::RRayCast& ray, const rawrbox::Color& color = rawrbox::Colors::Red()) {
-			auto* renderer = rawrbox::RENDERER;
-			auto* camera = rawrbox::MAIN_CAMERA;
+			rawrbox::RendererBase* renderer = rawrbox::RENDERER;
+			rawrbox::CameraBase* camera = rawrbox::MAIN_CAMERA;
 			if (renderer == nullptr || camera == nullptr) return;
 
-			auto* stencil = rawrbox::RENDERER->stencil();
+			rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 			if (stencil == nullptr) return;
 
 			rawrbox::Vector3f start = camera->worldToScreen(rawrbox::PhysUtils::posToVec(ray.mOrigin));

@@ -11,17 +11,17 @@ namespace rawrbox {
 	}
 
 	void RectLight::orthonormalizeRight() {
-		auto right = this->_right - this->_direction * this->_right.dot(this->_direction);
+		rawrbox::Vector3f right = this->_right - this->_direction * this->_right.dot(this->_direction);
 		if (right.length() <= 1e-4F)
 			right = (std::abs(this->_direction.y) < 0.99F ? rawrbox::Vector3f{0.F, 1.F, 0.F} : rawrbox::Vector3f{1.F, 0.F, 0.F}).cross(this->_direction);
 
 		this->_right = right.normalized();
 	}
 
-	rawrbox::LightType RectLight::getType() const { return LightType::RECT; }
+	rawrbox::LightType RectLight::getType() const { return rawrbox::LightType::RECT; }
 
 	rawrbox::Vector4f RectLight::getData() const {
-		const auto oct = rawrbox::PackUtils::encodeOctahedron(this->_right.x, this->_right.y, this->_right.z);
+		const std::array<float, 2> oct = rawrbox::PackUtils::encodeOctahedron(this->_right.x, this->_right.y, this->_right.z);
 		return {this->_size.x * 0.5F, this->_size.y * 0.5F, oct[0], oct[1]};
 	}
 

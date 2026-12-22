@@ -10,7 +10,7 @@ namespace rawrbox {
 	rawrbox::ImageData GIF::internalLoad(int width, int height, int frames_n, uint8_t* gifPixels, int* delays) {
 		if (width == 0 || height == 0) RAWRBOX_CRITICAL("Invalid image size: {}x{}", width, height);
 		if (gifPixels == nullptr || delays == nullptr) {
-			const auto* failure = stbi_failure_reason();
+			const char* failure = stbi_failure_reason();
 			RAWRBOX_CRITICAL("Error loading image: {}", failure);
 		}
 
@@ -28,7 +28,7 @@ namespace rawrbox {
 			frame.delay = static_cast<float>(delays[i]); // in ms
 			frame.pixels.resize(framePixelCount);
 
-			auto* pixelsOffset = gifPixels + i * framePixelCount;
+			uint8_t* pixelsOffset = gifPixels + i * framePixelCount;
 			std::copy(pixelsOffset, pixelsOffset + framePixelCount, frame.pixels.data());
 		}
 

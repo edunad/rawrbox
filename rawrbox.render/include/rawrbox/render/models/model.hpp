@@ -13,6 +13,7 @@
 #include <rawrbox/render/static.hpp>
 
 #include <limits>
+#include <span>
 #include <unordered_set>
 
 namespace rawrbox {
@@ -60,16 +61,16 @@ namespace rawrbox {
 		virtual rawrbox::AnimationSampler* playAnimation(size_t index, rawrbox::Animation* animation, std::function<void(const std::string&)> onComplete = nullptr) {
 			if (animation == nullptr || animation->empty()) return nullptr;
 
-			if constexpr (!supportsBones<typename M::vertexBufferType>) {
-				for (const auto& part : animation->getParts()) {
+			if constexpr (!rawrbox::supportsBones<typename M::vertexBufferType>) {
+				for (const rawrbox::AnimationPart& part : animation->getParts()) {
 					if (part.type != rawrbox::AnimationType::SKELETON) continue;
 					this->_logger->warn("Animation '{}' has a skeleton, but model does not support bones!", animation->name);
 					break;
 				}
 			}
 
-			auto sampler = std::make_unique<rawrbox::AnimationSampler>(index, animation, onComplete);
-			auto* ptr = sampler.get();
+			std::unique_ptr<rawrbox::AnimationSampler> sampler = std::make_unique<rawrbox::AnimationSampler>(index, animation, onComplete);
+			rawrbox::AnimationSampler* ptr = sampler.get();
 
 			this->_playingAnimations[animation->name] = std::move(sampler);
 			return ptr;
@@ -79,8 +80,8 @@ namespace rawrbox {
 			const auto& fnd = this->_blenders.find(skeleton);
 			if (fnd != this->_blenders.end()) return fnd->second.get();
 
-			auto blender = std::make_unique<rawrbox::AnimationBlender>(skeleton);
-			auto* ptr = blender.get();
+			std::unique_ptr<rawrbox::AnimationBlender> blender = std::make_unique<rawrbox::AnimationBlender>(skeleton);
+			rawrbox::AnimationBlender* ptr = blender.get();
 
 			this->_blenders[skeleton] = std::move(blender);
 			return ptr;
@@ -90,10 +91,10 @@ namespace rawrbox {
 			const float weight = sampler.getWeight();
 			if (weight <= 0.F) return;
 
-			const auto& parts = sampler.getAnimation()->getParts();
+			const std::vector<rawrbox::AnimationPart>& parts = sampler.getAnimation()->getParts();
 			for (size_t i = 0; i < parts.size(); i++) {
-				const auto& part = parts[i];
-				const auto& locals = sampler.getLocalOutput(i);
+				const rawrbox::AnimationPart& part = parts[i];
+				const ozz::vector<ozz::math::SoaTransform>& locals = sampler.getLocalOutput(i);
 
 				switch (part.type) {
 					case rawrbox::AnimationType::VERTEX:
@@ -110,7 +111,7 @@ namespace rawrbox {
 						}
 						break;
 					case rawrbox::AnimationType::SKELETON:
-						if constexpr (supportsBones<typename M::vertexBufferType>) {
+						if constexpr (rawrbox::supportsBones<typename M::vertexBufferType>) {
 							this->getBlender(part.skeleton)->addLayer(locals, weight, sampler.getJointWeights(i), part.additive);
 						}
 						break;
@@ -120,7 +121,7 @@ namespace rawrbox {
 
 		void applyAnimations() {
 			// Vertex ----
-			for (auto& vertex : this->_vertexBlends) {
+			for (std::pair<const uint32_t, rawrbox::TransformBlend>& vertex : this->_vertexBlends) {
 				const auto& fnd = this->_animatedMeshes.find(vertex.first);
 				if (fnd == this->_animatedMeshes.end()) continue;
 
@@ -133,8 +134,8 @@ namespace rawrbox {
 			// -------------
 
 			// Skeleton ----
-			if constexpr (supportsBones<typename M::vertexBufferType>) {
-				for (auto& blender : this->_blenders) {
+			if constexpr (rawrbox::supportsBones<typename M::vertexBufferType>) {
+				for (std::pair<rawrbox::Skeleton* const, std::unique_ptr<rawrbox::AnimationBlender>>& blender : this->_blenders) {
 					if (blender.second->empty() && !blender.second->hasIK()) continue;
 					this->applySkeleton(*blender.first, blender.second->blend());
 				}
@@ -160,7 +161,7 @@ namespace rawrbox {
 			this->_animationFrame = rawrbox::FRAME;
 
 			// Animation blending ----
-			for (auto& blender : this->_blenders) {
+			for (std::pair<rawrbox::Skeleton* const, std::unique_ptr<rawrbox::AnimationBlender>>& blender : this->_blenders) {
 				blender.second->reset();
 			}
 
@@ -169,7 +170,7 @@ namespace rawrbox {
 
 			std::vector<std::unique_ptr<rawrbox::AnimationSampler>> finished = {};
 			for (auto it = this->_playingAnimations.begin(); it != this->_playingAnimations.end();) {
-				auto& sampler = it->second;
+				std::unique_ptr<rawrbox::AnimationSampler>& sampler = it->second;
 				if (sampler == nullptr) {
 					it = this->_playingAnimations.erase(it);
 					continue;
@@ -191,7 +192,7 @@ namespace rawrbox {
 
 			this->applyAnimations();
 
-			for (auto& sampler : finished) {
+			for (std::unique_ptr<rawrbox::AnimationSampler>& sampler : finished) {
 				sampler->complete();
 			}
 
@@ -201,7 +202,7 @@ namespace rawrbox {
 
 		void updateLights() {
 			// Update lights ---
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				for (auto& mesh : this->meshes()) {
 					// auto p = rawrbox::MathUtils::applyRotation(meshPos + this->getPos(), this->getAngle()); // TODO
 
@@ -282,7 +283,7 @@ namespace rawrbox {
 			// Shadow bounds ---
 			this->_meshBounds.clear();
 			for (auto& mesh : this->_meshes) {
-				this->_meshBounds.push_back(mesh == nullptr ? rawrbox::BBOX::infinite() : ModelBase<M>::getVertexBounds(*mesh));
+				this->_meshBounds.push_back(mesh == nullptr ? rawrbox::BBOX::infinite() : this->getVertexBounds(*mesh));
 			}
 			// --------
 
@@ -290,7 +291,7 @@ namespace rawrbox {
 			this->_boneBounds.clear();
 			this->_boneBounds.resize(this->_meshes.size());
 
-			if constexpr (supportsBones<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsBones<typename M::vertexBufferType>) {
 				for (size_t i = 0; i < this->_meshes.size(); i++) {
 					auto& mesh = this->_meshes[i];
 					if (mesh == nullptr || mesh->skeleton == nullptr) continue;
@@ -358,6 +359,28 @@ namespace rawrbox {
 			if (old != this->_meshes.size() && !this->isUploaded()) this->_logger->debug("Merged mesh for rendering ({} -> {})", fmt::styled(old, fmt::fg(fmt::color::cyan)), fmt::styled(this->_meshes.size(), fmt::fg(fmt::color::cyan))); // Only do it once
 		}
 
+		void updateVertexRange(size_t firstVertex, size_t count) override {
+			rawrbox::ModelBase<M>::updateVertexRange(firstVertex, count);
+
+			const std::span<const typename M::vertexBufferType> vertices(this->_mesh->vertices);
+			const size_t total = std::min(this->_meshes.size(), this->_meshBounds.size());
+
+			for (size_t i = 0; i < total; i++) {
+				const std::unique_ptr<rawrbox::Mesh<typename M::vertexBufferType>>& mesh = this->_meshes[i];
+				if (mesh == nullptr || mesh->empty()) continue;
+
+				const size_t start = mesh->baseVertex;
+				const size_t end = start + mesh->vertices.size();
+				if (start >= firstVertex + count || end <= firstVertex || end > vertices.size()) continue;
+
+				if (mesh->skeleton != nullptr) {
+					this->_boneBounds[i].clear();
+				} else {
+					this->_meshBounds[i] = this->getVertexBounds(vertices.subspan(start, end - start));
+				}
+			}
+		}
+
 		void updateBuffers() override {
 			if (!this->isUploaded()) RAWRBOX_CRITICAL("Model is not uploaded!");
 			if (!this->isDynamic()) RAWRBOX_CRITICAL("Model is not dynamic!");
@@ -382,7 +405,7 @@ namespace rawrbox {
 
 			this->stopAllAnimations();
 			for (size_t i = 0; i < this->_animations.size(); i++) {
-				auto* anim = this->playAnimation(i, this->_animations[i], onComplete);
+				rawrbox::AnimationSampler* anim = this->playAnimation(i, this->_animations[i], onComplete);
 				if (anim == nullptr) continue;
 
 				anim->setLoop(loop);
@@ -399,7 +422,7 @@ namespace rawrbox {
 
 				if (this->isAnimationPlaying(name)) return nullptr; // Already playing
 
-				auto* playingAnim = this->playAnimation(i, anim, onComplete);
+				rawrbox::AnimationSampler* playingAnim = this->playAnimation(i, anim, onComplete);
 				if (playingAnim == nullptr) return nullptr;
 
 				playingAnim->setLoop(loop);
@@ -419,7 +442,7 @@ namespace rawrbox {
 		template <typename T>
 			requires(std::derived_from<T, rawrbox::AnimationIKBase>)
 		bool addIK(const std::string& joint, const T& ik) {
-			if constexpr (!supportsBones<typename M::vertexBufferType>) {
+			if constexpr (!rawrbox::supportsBones<typename M::vertexBufferType>) {
 				return false;
 			} else {
 				bool found = false;
@@ -443,20 +466,20 @@ namespace rawrbox {
 		}
 
 		virtual void removeIK(const std::string& joint) {
-			for (auto& blender : this->_blenders) {
+			for (std::pair<rawrbox::Skeleton* const, std::unique_ptr<rawrbox::AnimationBlender>>& blender : this->_blenders) {
 				blender.second->removeIK(joint);
 			}
 		}
 
 		virtual void clearIK() {
-			for (auto& blender : this->_blenders) {
+			for (std::pair<rawrbox::Skeleton* const, std::unique_ptr<rawrbox::AnimationBlender>>& blender : this->_blenders) {
 				blender.second->clearIK();
 			}
 		}
 
 		[[nodiscard]] virtual const rawrbox::AnimationIKBase* getIK(const std::string& joint) const {
-			for (const auto& blender : this->_blenders) {
-				const auto* ik = blender.second->getIK(joint);
+			for (const std::pair<rawrbox::Skeleton* const, std::unique_ptr<rawrbox::AnimationBlender>>& blender : this->_blenders) {
+				const rawrbox::AnimationIKBase* ik = blender.second->getIK(joint);
 				if (ik != nullptr) return ik;
 			}
 
@@ -494,13 +517,13 @@ namespace rawrbox {
 		template <typename T = rawrbox::LightBase, typename... CallbackArgs>
 			requires(std::derived_from<T, rawrbox::LightBase>)
 		T* addLight(std::optional<size_t> parentIndex, CallbackArgs&&... args) {
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				auto* parent = this->_meshes.back().get();
 				if (parentIndex.has_value() && parentIndex.value() < this->_meshes.size()) {
 					parent = this->_meshes[parentIndex.value()].get();
 				}
 
-				auto light = rawrbox::LIGHTS::add<T>(std::forward<CallbackArgs>(args)...);
+				rawrbox::LightBase* light = rawrbox::LIGHTS::add<T>(std::forward<CallbackArgs>(args)...);
 				light->setOffsetPos(parent->getPos() + this->getPos());
 				parent->lights.push_back(light);
 
@@ -659,7 +682,7 @@ namespace rawrbox {
 
 		void upload(rawrbox::UploadType type = rawrbox::UploadType::STATIC) override {
 			this->flattenMeshes(); // Merge and optimize meshes for drawing
-			ModelBase<M>::upload(type);
+			rawrbox::ModelBase<M>::upload(type);
 
 			this->createCullSlots();
 		}
@@ -675,7 +698,7 @@ namespace rawrbox {
 				auto& mesh = this->_meshes[i];
 				if (mesh == nullptr || mesh->empty()) continue;
 
-				const auto meshBounds = this->getMeshBounds(i).transform(this->getMatrix() * mesh->getMatrix());
+				const rawrbox::BBOX meshBounds = this->getMeshBounds(i).transform(this->getMatrix() * mesh->getMatrix());
 				if (empty) {
 					bounds = meshBounds;
 				} else {
@@ -686,6 +709,19 @@ namespace rawrbox {
 			}
 
 			return empty ? rawrbox::BBOX::infinite() : bounds;
+		}
+
+		[[nodiscard]] uint64_t getShadowHash() const override {
+			rawrbox::ShadowHash hash = {};
+			hash.add(this->_dirty);
+			hash.add(this->getMatrix());
+
+			for (const std::unique_ptr<rawrbox::Mesh<typename M::vertexBufferType>>& mesh : this->_meshes) {
+				if (mesh == nullptr || mesh->empty()) continue;
+				this->hashShadowMesh(hash, *mesh);
+			}
+
+			return hash.value;
 		}
 
 		void drawShadow(const rawrbox::ShadowDraw& draw) override {
@@ -702,8 +738,8 @@ namespace rawrbox {
 				auto& mesh = this->_meshes[i];
 				if (mesh == nullptr || mesh->empty() || !this->canCastShadows(*mesh)) continue;
 
-				const auto matrix = this->getMatrix() * mesh->getMatrix();
-				const auto bounds = i < this->_meshBounds.size() ? this->getMeshBounds(i).transform(matrix) : rawrbox::BBOX::infinite();
+				const rawrbox::Matrix4x4 matrix = this->getMatrix() * mesh->getMatrix();
+				const rawrbox::BBOX bounds = i < this->_meshBounds.size() ? this->getMeshBounds(i).transform(matrix) : rawrbox::BBOX::infinite();
 				if (draw.isVisible && !draw.isVisible(bounds)) continue;
 
 				if (draw.bind) this->bindShadowMesh(*mesh, matrix);
@@ -742,9 +778,10 @@ namespace rawrbox {
 			if (this->_cullSlots == 0 && meshes != 0) this->_logger->warn("Out of occlusion slots, {} meshes will only be frustum culled", fmt::styled(meshes, fmt::fg(fmt::color::cyan)));
 		}
 
-		virtual void cullMeshes() {
+		[[nodiscard]] virtual bool cullMeshes() {
 			rawrbox::Occlusion* occlusion = rawrbox::RENDERER->occlusion();
 			const size_t total = std::min(this->_meshes.size(), this->_inFrustum.size());
+			bool queued = false;
 
 			for (size_t i = 0; i < total; i++) {
 				auto& mesh = this->_meshes[i];
@@ -759,12 +796,16 @@ namespace rawrbox {
 				item.draw = draw;
 
 				occlusion->queue(item);
+
 				this->_cullDraws[i] = draw;
+				queued = true;
 			}
+
+			return queued;
 		}
 		// -----------
 
-		// DRAW (NO TRANSPARENT) ---
+		// DRAW ---
 		virtual void drawMeshes(rawrbox::CullPass pass) {
 			const size_t total = std::min(this->_meshes.size(), this->_inFrustum.size());
 
@@ -775,11 +816,12 @@ namespace rawrbox {
 				const bool occluded = pass != rawrbox::CullPass::FRUSTUM && this->isOccludable(i);
 
 				if (pass == rawrbox::CullPass::EARLY && mesh->isTransparent()) continue;
-				if (pass == rawrbox::CullPass::LATE && !occluded && !mesh->isTransparent()) continue;
+				if (pass == rawrbox::CullPass::LATE && !occluded) continue;
+				if (pass == rawrbox::CullPass::BLENDED && !mesh->isTransparent()) continue;
 
 				const bool indirect = occluded && (pass == rawrbox::CullPass::LATE || this->_cullDraws[i] == this->getCullDraw(*mesh));
 
-				const auto matrix = this->getMatrix() * mesh->getMatrix();
+				const rawrbox::Matrix4x4 matrix = this->getMatrix() * mesh->getMatrix();
 
 				// Bind pipelines ----
 				this->_material->bindPipeline(*mesh);
@@ -792,7 +834,7 @@ namespace rawrbox {
 				// -----------
 
 				// DRAW -------
-				auto flags = Diligent::DRAW_FLAG_VERIFY_ALL;
+				Diligent::DRAW_FLAGS flags = Diligent::DRAW_FLAG_VERIFY_ALL;
 				if (!buffersUpdated) flags |= Diligent::DRAW_FLAG_DYNAMIC_RESOURCE_BUFFERS_INTACT;
 
 				if (indirect) {
@@ -824,26 +866,30 @@ namespace rawrbox {
 
 	public:
 		void draw() override {
-			ModelBase<M>::draw();
+			rawrbox::ModelBase<M>::draw();
 			this->tickAnimations();
 
 			// FRUSTUM ---
-			const auto viewProj = rawrbox::RENDERER->getPassCamera()->getViewProjMtx();
-			const auto total = std::min(this->_meshes.size(), this->_inFrustum.size());
+			const rawrbox::Matrix4x4 viewProj = rawrbox::RENDERER->getPassCamera()->getViewProjMtx();
+			const size_t total = std::min(this->_meshes.size(), this->_inFrustum.size());
 
 			std::ranges::fill(this->_inFrustum, 1U);
+			bool transparent = false;
 
 			for (size_t i = 0; i < total; i++) {
 				auto& mesh = this->_meshes[i];
-				if (mesh == nullptr || mesh->empty() || !this->isCullable(i)) continue;
+				if (mesh == nullptr || mesh->empty()) continue;
 
-				auto& bounds = this->_frameBounds[i];
+				transparent |= mesh->isTransparent();
+				if (!this->isCullable(i)) continue;
+
+				rawrbox::BBOX& bounds = this->_frameBounds[i];
 				bounds = this->getMeshBounds(i);
 
-				const auto& bones = this->_cullBounds.has_value() ? this->NO_BONES : this->_boneBounds[i];
+				const std::vector<std::pair<uint32_t, rawrbox::BBOX>>& bones = this->_cullBounds.has_value() ? this->NO_BONES : this->_boneBounds[i];
 				for (size_t bone = 0; bone < bones.size(); bone++) {
 					const auto& [joint, box] = bones[bone];
-					const auto posed = joint < RB_RENDER_MAX_BONES_PER_MODEL ? box.transform(mesh->boneTransforms[joint]) : box;
+					const rawrbox::BBOX posed = joint < RB_RENDER_MAX_BONES_PER_MODEL ? box.transform(mesh->boneTransforms[joint]) : box;
 
 					if (bone == 0) {
 						bounds = posed;
@@ -857,22 +903,27 @@ namespace rawrbox {
 			// -----------
 
 			// OCCLUSION ---
-			auto* occlusion = rawrbox::RENDERER->occlusion();
+			rawrbox::Occlusion* occlusion = rawrbox::RENDERER->occlusion();
 			if (!occlusion->isRecording()) {
 				this->drawMeshes(rawrbox::CullPass::FRUSTUM);
 				return;
 			}
 
 			this->drawMeshes(rawrbox::CullPass::EARLY);
-			this->cullMeshes();
 
-			occlusion->queue(*this);
+			if (this->cullMeshes()) occlusion->queue(*this);
+			if (transparent) occlusion->queueTransparent(*this);
 			// -----------
 		}
 
 		void drawLate() override {
-			ModelBase<M>::draw();
+			rawrbox::ModelBase<M>::draw();
 			this->drawMeshes(rawrbox::CullPass::LATE);
+		}
+
+		void drawTransparent() override {
+			rawrbox::ModelBase<M>::draw();
+			this->drawMeshes(rawrbox::CullPass::BLENDED);
 		}
 	};
 } // namespace rawrbox

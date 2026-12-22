@@ -92,11 +92,16 @@ bool IsRecorded(uint index, uint mip) {
 	return ShadowRectsOverlap(UnpackShadowRect(ShadowBatchRects[face * 2u + SHADOW_LAYER_STATIC]), uint4(page << mip, ((page + 1u) << mip) - 1u));
 }
 
-uint GetCoarseRank(uint counter, uint totals, uint mip) {
-	uint rank;
-	InterlockedAdd(ShadowAllocator[counter + mip], 1u, rank);
+uint GetMIPDetail(uint index, uint mip) {
+	if (!IsShadowClipmap(index / SHADOW_LIGHT_ENTRIES)) return mip;
+	return min((index / SHADOW_FACE_ENTRIES) % 6u, SHADOW_MIPS - 1u);
+}
 
-	for (uint coarser = mip + 1u; coarser < SHADOW_MIPS; coarser++) {
+uint GetMIPRank(uint counter, uint totals, uint detail) {
+	uint rank;
+	InterlockedAdd(ShadowAllocator[counter + detail], 1u, rank);
+
+	for (uint coarser = detail + 1u; coarser < SHADOW_MIPS; coarser++) {
 		rank += ShadowAllocator[totals + coarser];
 	}
 
@@ -173,7 +178,7 @@ void Free(uint3 id : SV_DispatchThreadID) {
 
 	if (id.x < SHADOW_ACTIVE_SLOTS * SHADOW_LIGHT_ENTRIES && NeedsPage(id.x)) {
 		InterlockedAdd(ShadowAllocator[1], 1u);
-		InterlockedAdd(ShadowAllocator[ALLOCATOR_DEMAND + GetEntryMip(id.x)], 1u);
+		InterlockedAdd(ShadowAllocator[ALLOCATOR_DEMAND + GetMIPDetail(id.x, GetEntryMip(id.x))], 1u);
 	}
 
 	// Reset ---
@@ -256,6 +261,7 @@ void Allocate(uint3 id : SV_DispatchThreadID) {
 	if (index >= SHADOW_ACTIVE_SLOTS * SHADOW_LIGHT_ENTRIES) return;
 
 	uint mip = GetEntryMip(index);
+	uint detail = GetMIPDetail(index, mip);
 	uint entry = ShadowPageTableRW[index];
 
 	if (ShadowRequests[index] + 1u == SHADOW_FRAME) {
@@ -270,14 +276,14 @@ void Allocate(uint3 id : SV_DispatchThreadID) {
 
 	if ((entry & SHADOW_ALLOCATED) != 0u) {
 		if ((entry & SHADOW_RENDERED) == 0u && IsRecorded(index, mip))
-		    InterlockedAdd(ShadowAllocator[ALLOCATOR_PENDING + mip], 1u);
+		    InterlockedAdd(ShadowAllocator[ALLOCATOR_PENDING + detail], 1u);
 		return;
 	}
 
 	if (!NeedsPage(index)) return;
 
 	uint free = GetFreePages();
-	uint rank = GetCoarseRank(ALLOCATOR_RANKS, ALLOCATOR_DEMAND, mip);
+	uint rank = GetMIPRank(ALLOCATOR_RANKS, ALLOCATOR_DEMAND, detail);
 	if (rank >= free) return;
 
 	uint phys = ShadowFreeStack[free - 1u - rank];
@@ -286,7 +292,7 @@ void Allocate(uint3 id : SV_DispatchThreadID) {
 	ShadowPhysOwner[phys] = index;
 
 	InterlockedOr(ShadowPhysClear[phys], SHADOW_CLEAR_STATIC | SHADOW_CLEAR_DYNAMIC);
-	if (IsRecorded(index, mip)) InterlockedAdd(ShadowAllocator[ALLOCATOR_PENDING + mip], 1u);
+	if (IsRecorded(index, mip)) InterlockedAdd(ShadowAllocator[ALLOCATOR_PENDING + detail], 1u);
 }
 
 [numthreads(64, 1, 1)]
@@ -310,7 +316,7 @@ void Select(uint3 id : SV_DispatchThreadID) {
 
 	bool selected = IsRecorded(index, mip);
 	if (selected && SHADOW_RENDER_BUDGET != 0u)
-	    selected = GetCoarseRank(ALLOCATOR_DRAWS, ALLOCATOR_PENDING, mip) < SHADOW_RENDER_BUDGET;
+	    selected = GetMIPRank(ALLOCATOR_DRAWS, ALLOCATOR_PENDING, GetMIPDetail(index, mip)) < SHADOW_RENDER_BUDGET;
 
 	if (!selected) {
 		ShadowFeedback[slot * 6u + face] = 1u;
@@ -469,17 +475,19 @@ void Cull(uint3 id : SV_DispatchThreadID) {
 		float3 offset = center - light.xyz;
 		float reach = light.w + radius;
 
-		bool hit = !IsShadowClipmap(slot) && dot(offset, offset) <= reach * reach;
+		bool hit = dot(offset, offset) <= reach * reach;
 
+		// COUNT ---
 		if (!scatter) {
-			if (hit) InterlockedAdd(ShadowCull[counter + slot].x, 1u);
+			if (hit && ShadowCull[counter + slot].w != 0u) InterlockedAdd(ShadowCull[counter + slot].x, 1u);
 			continue;
 		}
+		// ------
 
 		// SCATTER ---
 		uint count = ShadowCull[counter + slot].x;
 
-		if (hit) {
+		if (hit && count != 0u) {
 			uint index;
 			InterlockedAdd(ShadowCull[counter + slot].y, 1u, index);
 			if (first + index < settings.z) ShadowIndices[first + index] = id.x;

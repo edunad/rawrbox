@@ -38,7 +38,7 @@ namespace rawrbox {
 		[[nodiscard]] bool ShouldCollide(JPH::ObjectLayer inObject1, JPH::ObjectLayer inObject2) const override {
 			switch (static_cast<rawrbox::PHYS_LAYERS>(inObject1)) {
 				case rawrbox::PHYS_LAYERS::STATIC:
-					return static_cast<PHYS_LAYERS>(inObject2) == rawrbox::PHYS_LAYERS::DYNAMIC;
+					return static_cast<rawrbox::PHYS_LAYERS>(inObject2) == rawrbox::PHYS_LAYERS::DYNAMIC;
 				case rawrbox::PHYS_LAYERS::DYNAMIC:
 					return true;
 				default:
@@ -54,8 +54,8 @@ namespace rawrbox {
 	public:
 		BPLayerInterface() {
 			// Create a mapping table from object to broad phase layer
-			constexpr auto phys = magic_enum::enum_values<rawrbox::PHYS_LAYERS>();
-			for (PHYS_LAYERS p : phys)
+			constexpr const std::array<rawrbox::PHYS_LAYERS, 2> phys = magic_enum::enum_values<rawrbox::PHYS_LAYERS>();
+			for (rawrbox::PHYS_LAYERS p : phys)
 				this->_objectToBroadPhase.emplace_back(static_cast<uint8_t>(p));
 		}
 
@@ -70,8 +70,8 @@ namespace rawrbox {
 
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
 		[[nodiscard]] const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer inLayer) const override {
-			auto a = static_cast<uint8_t>(inLayer);
-			const auto* name = magic_enum::enum_name(static_cast<rawrbox::PHYS_LAYERS>(a)).data();
+			const uint8_t a = static_cast<uint8_t>(inLayer);
+			const char* name = magic_enum::enum_name(static_cast<rawrbox::PHYS_LAYERS>(a)).data();
 			return name;
 		}
 #endif
@@ -125,10 +125,10 @@ namespace rawrbox {
 	class BPLayerFilter : public JPH::ObjectVsBroadPhaseLayerFilter {
 	public:
 		[[nodiscard]] bool ShouldCollide(JPH::ObjectLayer inLayer1, JPH::BroadPhaseLayer inLayer2) const override {
-			auto layer1 = static_cast<rawrbox::PHYS_LAYERS>(inLayer1);
-			auto layer2 = static_cast<rawrbox::PHYS_LAYERS>(static_cast<uint8_t>(inLayer2));
+			rawrbox::PHYS_LAYERS layer1 = static_cast<rawrbox::PHYS_LAYERS>(inLayer1);
+			rawrbox::PHYS_LAYERS layer2 = static_cast<rawrbox::PHYS_LAYERS>(static_cast<uint8_t>(inLayer2));
 
-			if (PHYSICS::shouldCollide == nullptr) {
+			if (rawrbox::PHYSICS::shouldCollide == nullptr) {
 				switch (layer1) {
 					case rawrbox::PHYS_LAYERS::STATIC:
 						return layer2 == rawrbox::PHYS_LAYERS::DYNAMIC;
@@ -138,7 +138,7 @@ namespace rawrbox {
 						return false;
 				}
 			} else {
-				return PHYSICS::shouldCollide(layer1, layer2);
+				return rawrbox::PHYSICS::shouldCollide(layer1, layer2);
 			}
 		}
 	};
@@ -146,11 +146,11 @@ namespace rawrbox {
 	class BodyActivationListener : public JPH::BodyActivationListener {
 	public:
 		void OnBodyActivated(const JPH::BodyID& inBodyID, uint64_t inBodyUserData) override {
-			PHYSICS::onBodyAwake(inBodyID, inBodyUserData);
+			rawrbox::PHYSICS::onBodyAwake(inBodyID, inBodyUserData);
 		}
 
 		void OnBodyDeactivated(const JPH::BodyID& inBodyID, uint64_t inBodyUserData) override {
-			PHYSICS::onBodySleep(inBodyID, inBodyUserData);
+			rawrbox::PHYSICS::onBodySleep(inBodyID, inBodyUserData);
 		}
 	};
 

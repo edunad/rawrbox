@@ -103,13 +103,23 @@ void MarkClipmap(Light light, float3 worldPos, float3 normal, float viewDepth) {
 
 	float lod = GetShadowLod(slot, viewDepth, GetClipmapExtent(slot), NdotL);
 	uint marked = 0u;
-	for (uint level = min((uint)lod, SHADOW_CLIPMAP_LEVELS - 1u); level < SHADOW_CLIPMAP_LEVELS && marked < 2u; level++) {
+	uint level = min((uint)lod, SHADOW_CLIPMAP_LEVELS - 1u);
+
+	for (; level < SHADOW_CLIPMAP_LEVELS && marked < 2u; level++) {
 		int2 local = GetClipmapTexel(slot, level, worldPos) - GetClipmapOrigin(slot, level);
 		if (!IsClipmapInside(local)) continue;
 
 		MarkClipmapPages(slot, level, local);
 		marked++;
 	}
+
+	// CLIPMAP LEVEL ---
+	if (SHADOW_RENDER_BUDGET == 0u || level >= SHADOW_CLIPMAP_LEVELS) return;
+
+	uint clipmapLevel = SHADOW_CLIPMAP_LEVELS - 1u;
+	int2 local = GetClipmapTexel(slot, clipmapLevel, worldPos) - GetClipmapOrigin(slot, clipmapLevel);
+	if (IsClipmapInside(local)) MarkEntry(GetShadowEntry(slot, clipmapLevel, 0u, GetShadowTablePage(slot, clipmapLevel, uint2(local) / SHADOW_PAGE_SIZE)));
+	// -----------
 }
 // -----------
 

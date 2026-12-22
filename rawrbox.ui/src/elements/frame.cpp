@@ -13,16 +13,16 @@ namespace rawrbox {
 		this->_overlay = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/ui/overlay/overlay.png")->get();
 
 		// Build close button ---
-		auto size = this->getSize();
+		rawrbox::Vector2f size = this->getSize();
 
 		this->_closeButton->setTexture("./assets/textures/ui/icons/close.png");
 		this->_closeButton->setSize({30, this->TITLE_SIZE - 1});
 		this->_closeButton->setPos({size.x - 30, -this->TITLE_SIZE});
 		this->_closeButton->setTextureSize({8, 8});
-		this->_closeButton->setTextureColor(Colors::Black());
+		this->_closeButton->setTextureColor(rawrbox::Colors::Black());
 		this->_closeButton->setEnabled(true);
 		this->_closeButton->setBorder(false);
-		this->_closeButton->setBackgroundColor(Colors::Transparent());
+		this->_closeButton->setBackgroundColor(rawrbox::Colors::Transparent());
 		this->_closeButton->setVisible(this->_closable);
 
 		this->_closeButton->onClick += [this]() {
@@ -63,7 +63,7 @@ namespace rawrbox {
 		if (this->hasParent()) {
 			this->setPos((this->getPos() + (mousePos.cast<float>() - this->_dragStart)).clamp(this->_parent->getPos(), this->_parent->getPos() + this->_parent->getSize() - this->getSize()));
 		} else {
-			const auto& bb = this->getRoot()->getAABB();
+			const rawrbox::AABBf& bb = this->getRoot()->getAABB();
 			this->setPos((this->getPos() + (mousePos.cast<float>() - this->_dragStart)).clamp(bb.pos, bb.size - this->getSize()));
 		}
 	}
@@ -82,32 +82,32 @@ namespace rawrbox {
 
 	// DRAWING ---
 	void UIFrame::draw(rawrbox::Stencil& stencil) {
-		const auto& size = this->getSize();
+		const rawrbox::Vector2f& size = this->getSize();
 
 		// Panel Background
-		stencil.drawBox({}, size, Color::RGBHex(0x0C0C0C));
+		stencil.drawBox({}, size, rawrbox::Color::RGBHex(0x0C0C0C));
 
 		// Title
 		stencil.drawBox({}, {size.x, this->TITLE_SIZE}, this->_titleColor);
 		if (rawrbox::DEBUG_FONT_REGULAR != nullptr) {
-			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, this->_title, {4, 8}, Color::RGBAHex(0x000000D9), rawrbox::Alignment::Left, rawrbox::Alignment::Center);
+			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, this->_title, {4, 8}, rawrbox::Color::RGBAHex(0x000000D9), rawrbox::Alignment::Left, rawrbox::Alignment::Center);
 		}
 
 		if (this->_closable) {
-			stencil.drawTexture({size.x - 36, 0}, {6, this->TITLE_SIZE}, *this->_stripes, Color::RGBAHex(0x0000004A), {}, {1, static_cast<float>(this->TITLE_SIZE) / static_cast<float>(this->_stripes->getSize().y / 2)});
+			stencil.drawTexture({size.x - 36, 0}, {6, this->TITLE_SIZE}, *this->_stripes, rawrbox::Color::RGBAHex(0x0000004A), {}, {1, static_cast<float>(this->TITLE_SIZE) / static_cast<float>(this->_stripes->getSize().y / 2)});
 		}
 
 		// Title bottom border
-		stencil.drawLine({0, this->TITLE_SIZE}, {size.x, this->TITLE_SIZE}, Color::RGBAHex(0x0000004A));
+		stencil.drawLine({0, this->TITLE_SIZE}, {size.x, this->TITLE_SIZE}, rawrbox::Color::RGBAHex(0x0000004A));
 	}
 
 	void UIFrame::afterDraw(rawrbox::Stencil& stencil) {
 		if (this->_overlay == nullptr) return;
 
-		const auto& size = this->getSize();
-		auto overlaySize = this->_overlay->getSize().cast<float>() / 2.F;
+		const rawrbox::Vector2f& size = this->getSize();
+		rawrbox::Vector2f overlaySize = this->_overlay->getSize().cast<float>() / 2.F;
 
-		stencil.drawTexture({}, size, *this->_overlay, Color::RGBAHex(0xffffff01), {}, {size.x / overlaySize.x, size.y / overlaySize.y});
+		stencil.drawTexture({}, size, *this->_overlay, rawrbox::Color::RGBAHex(0xffffff01), {}, {size.x / overlaySize.x, size.y / overlaySize.y});
 	}
 	// -----
 

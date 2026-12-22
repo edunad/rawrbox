@@ -108,7 +108,7 @@ namespace rawrbox {
 		if (SteamFriends() == nullptr) RAWRBOX_CRITICAL("SteamFriends not initialized");
 
 		if (!SteamFriends()->RequestUserInformation(id, true)) {
-			const auto* name = SteamFriends()->GetFriendPersonaName(id);
+			const char* name = SteamFriends()->GetFriendPersonaName(id);
 			return name;
 		}
 

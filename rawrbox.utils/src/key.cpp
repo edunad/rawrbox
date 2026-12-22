@@ -232,7 +232,7 @@ namespace rawrbox {
 	}
 
 	uint32_t KeyUtils::strToKey(const std::string& rawKey) {
-		auto key = rawrbox::StrUtils::toUpper(rawKey);
+		std::string key = rawrbox::StrUtils::toUpper(rawKey);
 
 		if (key == " ") return KEY_SPACE;
 		if (key == "'") return KEY_APOSTROPHE;

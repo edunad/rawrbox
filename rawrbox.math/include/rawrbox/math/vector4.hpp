@@ -179,7 +179,7 @@ namespace rawrbox {
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
 			if (std::abs(this->w) > rawrbox::ONE<NumberType>) {
-				auto nrm = this->normalized();
+				VecType nrm = this->normalized();
 
 				this->x = nrm.x;
 				this->y = nrm.y;
@@ -201,12 +201,12 @@ namespace rawrbox {
 			NumberType y = in.y * -rawrbox::HALFONE<NumberType>;
 			NumberType z = in.z * rawrbox::HALFONE<NumberType>;
 
-			auto sinX = static_cast<NumberType>(std::sin(static_cast<float>(x)));
-			auto cosX = static_cast<NumberType>(std::cos(static_cast<float>(x)));
-			auto sinY = static_cast<NumberType>(std::sin(static_cast<float>(y)));
-			auto cosY = static_cast<NumberType>(std::cos(static_cast<float>(y)));
-			auto sinZ = static_cast<NumberType>(std::sin(static_cast<float>(z)));
-			auto cosZ = static_cast<NumberType>(std::cos(static_cast<float>(z)));
+			NumberType sinX = static_cast<NumberType>(std::sin(static_cast<float>(x)));
+			NumberType cosX = static_cast<NumberType>(std::cos(static_cast<float>(x)));
+			NumberType sinY = static_cast<NumberType>(std::sin(static_cast<float>(y)));
+			NumberType cosY = static_cast<NumberType>(std::cos(static_cast<float>(y)));
+			NumberType sinZ = static_cast<NumberType>(std::sin(static_cast<float>(z)));
+			NumberType cosZ = static_cast<NumberType>(std::cos(static_cast<float>(z)));
 
 			ret.w = cosY * cosX * cosZ + sinY * sinX * sinZ;
 			ret.x = cosY * sinX * cosZ + sinY * cosX * sinZ;
@@ -219,19 +219,19 @@ namespace rawrbox {
 		static Vector4_t<NumberType> lookRotation(const rawrbox::Vector3_t<NumberType>& lookAt, const rawrbox::Vector3_t<NumberType>& upDirection)
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			auto forward = lookAt.normalized();
-			auto right = upDirection.cross(forward).normalized();
-			auto up = forward.cross(right);
+			rawrbox::Vector3_t<NumberType> forward = lookAt.normalized();
+			rawrbox::Vector3_t<NumberType> right = upDirection.cross(forward).normalized();
+			rawrbox::Vector3_t<NumberType> up = forward.cross(right);
 
-			auto m00 = right.x;
-			auto m01 = right.y;
-			auto m02 = right.z;
-			auto m10 = up.x;
-			auto m11 = up.y;
-			auto m12 = up.z;
-			auto m20 = forward.x;
-			auto m21 = forward.y;
-			auto m22 = forward.z;
+			NumberType m00 = right.x;
+			NumberType m01 = right.y;
+			NumberType m02 = right.z;
+			NumberType m10 = up.x;
+			NumberType m11 = up.y;
+			NumberType m12 = up.z;
+			NumberType m20 = forward.x;
+			NumberType m21 = forward.y;
+			NumberType m22 = forward.z;
 
 			auto num8 = (m00 + m11) + m22;
 			rawrbox::Vector4_t<NumberType> ret = {};
@@ -345,17 +345,17 @@ namespace rawrbox {
 
 		void rotate(NumberType angle, rawrbox::AXIS axis) {
 			NumberType halfAngle = angle / rawrbox::TWO<NumberType>;
-			auto cosHalfAngle = static_cast<NumberType>(std::cos(halfAngle));
-			auto sinHalfAngle = static_cast<NumberType>(std::sin(halfAngle));
+			NumberType cosHalfAngle = static_cast<NumberType>(std::cos(halfAngle));
+			NumberType sinHalfAngle = static_cast<NumberType>(std::sin(halfAngle));
 
 			switch (axis) {
-				case AXIS::X:
+				case rawrbox::AXIS::X:
 					*this = Vector4_t<NumberType>(cosHalfAngle, sinHalfAngle * rawrbox::ONE<NumberType>, rawrbox::ZERO<NumberType>, rawrbox::ZERO<NumberType>) * (*this);
 					return;
-				case AXIS::Y:
+				case rawrbox::AXIS::Y:
 					*this = Vector4_t<NumberType>(cosHalfAngle, rawrbox::ZERO<NumberType>, sinHalfAngle * rawrbox::ONE<NumberType>, rawrbox::ZERO<NumberType>) * (*this);
 					return;
-				case AXIS::Z:
+				case rawrbox::AXIS::Z:
 					*this = Vector4_t<NumberType>(cosHalfAngle, rawrbox::ZERO<NumberType>, rawrbox::ZERO<NumberType>, sinHalfAngle * rawrbox::ONE<NumberType>) * (*this);
 					return;
 			}

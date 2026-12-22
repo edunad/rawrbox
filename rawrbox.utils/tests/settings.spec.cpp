@@ -23,7 +23,7 @@ TEST_CASE("Settings should behave as expected", "[rawrbox::Settings]") {
 
 	SECTION("rawrbox::Settings::load") {
 		REQUIRE_NOTHROW(_settings->load(R"({"video":{"scale":0.3,"monitor":-3},"steam_id":"aaaaaaaaaaaaaaaaaaaaaaa","controls":{"jump":"B"},"VERSION":"0.0.1"})"));
-		auto& settings = _settings->getSettings();
+		TestSettingsData& settings = _settings->getSettings();
 
 		REQUIRE(settings.video.contains("scale"));
 		REQUIRE(settings.video["scale"] == 0.3F);
@@ -42,7 +42,7 @@ TEST_CASE("Settings should behave as expected", "[rawrbox::Settings]") {
 
 	SECTION("rawrbox::Settings::load::defaults") {
 		REQUIRE_NOTHROW(_settings->load(""));
-		auto& settings = _settings->getSettings();
+		TestSettingsData& settings = _settings->getSettings();
 
 		REQUIRE(settings.video.contains("scale"));
 		REQUIRE(settings.video["scale"] == 0.5F);

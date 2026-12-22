@@ -14,10 +14,10 @@ namespace rawrbox {
 	protected:
 		// INTERNAL -------
 		void loadMeshes(const rawrbox::GLTFImporter& model) {
-			for (const auto& gltfMesh : model.meshes) {
+			for (const std::unique_ptr<rawrbox::GLTFMesh>& gltfMesh : model.meshes) {
 				if (gltfMesh->primitives.empty()) continue; // Bone / empty
-				for (const auto& gltfPrimitive : gltfMesh->primitives) {
-					auto mesh = rawrbox::GLTFUtils::extractMesh<M>(*gltfMesh, gltfPrimitive);
+				for (const rawrbox::GLTFPrimitive& gltfPrimitive : gltfMesh->primitives) {
+					rawrbox::Mesh<typename M::vertexBufferType> mesh = rawrbox::GLTFUtils::extractMesh<M>(*gltfMesh, gltfPrimitive);
 					mesh.meshID = static_cast<uint32_t>(gltfMesh->index);
 
 					this->addMesh(mesh);
@@ -47,11 +47,11 @@ namespace rawrbox {
 			// Map vertex animations
 			this->_animatedMeshes.clear();
 
-			for (const auto& anim : model.animations) {
-				for (const auto& part : anim->getParts()) {
+			for (const std::unique_ptr<rawrbox::Animation>& anim : model.animations) {
+				for (const rawrbox::AnimationPart& part : anim->getParts()) {
 					if (part.type != rawrbox::AnimationType::VERTEX) continue;
 
-					for (const auto& id : part.meshes) {
+					for (const uint32_t id : part.meshes) {
 						if (this->_animatedMeshes.contains(id)) continue;
 
 						auto meshes = this->getMeshesByID(id);
@@ -73,11 +73,11 @@ namespace rawrbox {
 		void loadBlendShapes(const rawrbox::GLTFImporter& model) {
 			this->_blend_shapes.clear();
 
-			for (const auto& gltfMesh : model.meshes) {
+			for (const std::unique_ptr<rawrbox::GLTFMesh>& gltfMesh : model.meshes) {
 				auto meshes = this->getMeshesByID(static_cast<uint32_t>(gltfMesh->index));
 
 				for (size_t p = 0; p < gltfMesh->primitives.size(); p++) {
-					const auto& primitive = gltfMesh->primitives[p];
+					const rawrbox::GLTFPrimitive& primitive = gltfMesh->primitives[p];
 					if (primitive.blendShapes.empty()) continue;
 
 					if (p >= meshes.size()) {
@@ -85,8 +85,8 @@ namespace rawrbox {
 						break;
 					}
 
-					for (const auto& blend : primitive.blendShapes) {
-						auto s = std::make_unique<rawrbox::BlendShapes<M>>();
+					for (const rawrbox::GLTFBlendShape& blend : primitive.blendShapes) {
+						std::unique_ptr<rawrbox::BlendShapes<M>> s = std::make_unique<rawrbox::BlendShapes<M>>();
 						s->normals = blend.norms;
 						s->pos = blend.pos;
 						s->weight = blend.weight;
@@ -106,9 +106,9 @@ namespace rawrbox {
 		void loadLights(const rawrbox::GLTFImporter& model) {
 			if (this->_meshes.empty()) return;
 
-			for (const auto& gltfLight : model.lights) {
+			for (const std::unique_ptr<rawrbox::GLTFLight>& gltfLight : model.lights) {
 				const size_t parentIndex = gltfLight->parent.value_or(this->_meshes.size() - 1);
-				const auto pos = gltfLight->pos - this->_meshes[parentIndex < this->_meshes.size() ? parentIndex : this->_meshes.size() - 1]->getPos();
+				const rawrbox::Vector3f pos = gltfLight->pos - this->_meshes[parentIndex < this->_meshes.size() ? parentIndex : this->_meshes.size() - 1]->getPos();
 
 				rawrbox::LightBase* light = nullptr;
 
@@ -153,7 +153,7 @@ namespace rawrbox {
 			}
 			// ---------------------------------
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				this->loadLights(model);
 			}
 		}

@@ -160,7 +160,7 @@ namespace rawrbox {
 
 		template <typename T>
 		static void render(const void* call) {
-			const auto& calldraw = *static_cast<const T*>(call);
+			const T& calldraw = *static_cast<const T*>(call);
 			if (calldraw == nullptr) return;
 
 			if constexpr (requires { calldraw->isUploaded(); }) {
@@ -191,12 +191,12 @@ namespace rawrbox {
 			requires(std::derived_from<T, rawrbox::RenderPlugin>)
 		T* addPlugin(CallbackArgs&&... args) {
 			if (this->_initialized) RAWRBOX_CRITICAL("'addPlugin' must be called before 'init'!");
-			auto renderPass = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
+			std::unique_ptr<T> renderPass = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
 
-			auto id = renderPass->getID();
+			std::string id = renderPass->getID();
 			if (this->hasPlugin(id)) RAWRBOX_CRITICAL("Plugin '{}' already registered!", id);
 
-			auto* pass = renderPass.get();
+			T* pass = renderPass.get();
 			const auto& order = std::ranges::upper_bound(this->_renderPlugins, pass->getPriority(), {}, [](const auto& plugin) { return plugin.second->getPriority(); });
 			this->_renderPlugins.emplace(order, id, std::move(renderPass));
 			this->_logger->info("Registered renderer plugin '{}'", id);
@@ -236,7 +236,7 @@ namespace rawrbox {
 		virtual void setRenderThreads(uint32_t threads);
 		[[nodiscard]] virtual uint32_t getRenderThreads() const;
 
-		virtual void parallelRender(uint32_t count, const rawrbox::RenderThreadPool::RecordFunc& record, std::span<const uint32_t> weights = {});
+		virtual void parallelRender(uint32_t count, const rawrbox::RenderThreadPool::RecordFunc& record, std::span<const uint32_t> weights = {}, uint32_t grain = 1U);
 
 		template <typename... T>
 			requires(sizeof...(T) > 0 && (rawrbox::ParallelRender<T> && ...))
@@ -270,9 +270,9 @@ namespace rawrbox {
 		template <class T = rawrbox::CameraBase, typename... CallbackArgs>
 		T* createCamera(CallbackArgs&&... args) {
 			if (this->_initialized) RAWRBOX_CRITICAL("'createCamera' must be called before initializing the renderer!");
-			auto camera = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
+			std::unique_ptr<T> camera = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
 
-			auto cameraPtr = camera.get();
+			T* cameraPtr = camera.get();
 			this->_cameras.push_back(std::move(camera));
 			return dynamic_cast<T*>(cameraPtr);
 		}

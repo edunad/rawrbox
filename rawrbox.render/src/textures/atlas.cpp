@@ -62,7 +62,7 @@ namespace rawrbox {
 	void TextureAtlas::processAtlas(const rawrbox::ImageData& data) {
 		if (!data.valid() || data.total() == 0) RAWRBOX_CRITICAL("Invalid image data!");
 
-		const auto& pixels = data.frames[0].pixels;
+		const std::vector<uint8_t>& pixels = data.frames[0].pixels;
 
 		this->_data.channels = data.channels;
 		this->_data.size = {this->_spriteSize, this->_spriteSize};
@@ -76,11 +76,11 @@ namespace rawrbox {
 			uint32_t x = spriteIndex % (data.size.x / this->_spriteSize);
 			uint32_t y = spriteIndex / (data.size.x / this->_spriteSize);
 
-			auto& pix = this->_data.frames[spriteIndex].pixels;
+			std::vector<uint8_t>& pix = this->_data.frames[spriteIndex].pixels;
 			pix.resize(this->_spriteSize * this->_spriteSize * data.channels);
 
 			for (uint32_t iy = 0; iy < this->_spriteSize; iy++) {
-				auto offset = (iy + y * this->_spriteSize) * data.size.x * data.channels;
+				uint32_t offset = (iy + y * this->_spriteSize) * data.size.x * data.channels;
 				offset += x * this->_spriteSize * data.channels;
 
 				std::copy(pixels.begin() + offset, pixels.begin() + offset + tileSizeX, pix.begin() + iy * tileSizeX);

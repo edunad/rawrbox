@@ -38,8 +38,8 @@ namespace rawrbox {
 
 		return ConsoleWrapper::_console->registerCommand(
 		    command, [callback](const std::vector<std::string>& args) -> std::pair<bool, std::string> {
-			    auto tbl = rawrbox::LuaUtils::vectorToTable(callback.state(), args);
-			    auto ret = rawrbox::LuaUtils::call(callback, tbl);
+			    luabridge::LuaRef tbl = rawrbox::LuaUtils::vectorToTable(callback.state(), args);
+			    rawrbox::LuaResult ret = rawrbox::LuaUtils::call(callback, tbl);
 			    if (ret.hasFailed()) fmt::print("Lua error\n  └── {}\n", ret.errorMessage());
 
 			    switch (ret.size()) {

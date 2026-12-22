@@ -40,14 +40,14 @@ TEST_CASE("Engine should behave as expected", "[rawrbox::Engine]") {
 
 		rawrbox::RENDER_THREAD_ID = std::this_thread::get_id();
 		rawrbox::runOnRenderThread([]() {
-			auto t1 = std::jthread([]() {
+			std::jthread t1([]() {
 				threadCalls++;
 				rawrbox::runOnRenderThread([]() {
 					threadCalls++;
-					auto t2 = std::jthread([]() {
+					std::jthread t2([]() {
 						rawrbox::runOnRenderThread([]() {
 							threadCalls++;
-							auto t3 = std::jthread([]() {
+							std::jthread t3([]() {
 								rawrbox::runOnRenderThread([]() {
 									threadCalls++;
 									shutdownThread = true;

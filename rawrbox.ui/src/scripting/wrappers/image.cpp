@@ -13,7 +13,7 @@ namespace rawrbox {
 			    self.setTexture(tex);
 		    })
 		    .addFunction("setTexturePath", [](rawrbox::UIImage& self, const std::string& path, lua_State* L) {
-			    const auto fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
+			    const std::expected<std::filesystem::path, std::string> fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
 			    if (!fixedPath) throw std::runtime_error(fixedPath.error());
 
 			    self.setTexture(fixedPath.value());

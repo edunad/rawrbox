@@ -23,7 +23,7 @@ namespace rawrbox {
 
 	// JSON TYPES ---
 	const rawrbox::LuaJSONType* LuaUtils::findJSONType(lua_State* L, int index) {
-		for (const auto& type : LuaUtils::_jsonTypes) {
+		for (const rawrbox::LuaJSONType& type : LuaUtils::_jsonTypes) {
 			if (type.is(L, index)) return &type;
 		}
 
@@ -37,14 +37,14 @@ namespace rawrbox {
 	// ---------
 
 	// ERRORS ---
-	std::unexpected<LuaUtils::JSONError> LuaUtils::valueError(std::string reason) { return std::unexpected(JSONError{.path = "", .reason = std::move(reason)}); }
+	std::unexpected<rawrbox::LuaUtils::JSONError> LuaUtils::valueError(std::string reason) { return std::unexpected(JSONError{.path = "", .reason = std::move(reason)}); }
 
-	LuaUtils::JSONError LuaUtils::atKey(JSONError error, const std::string& key) {
+	rawrbox::LuaUtils::JSONError LuaUtils::atKey(JSONError error, const std::string& key) {
 		error.path = fmt::format(".{}{}", key, error.path);
 		return error;
 	}
 
-	LuaUtils::JSONError LuaUtils::atIndex(JSONError error, size_t index) {
+	rawrbox::LuaUtils::JSONError LuaUtils::atIndex(JSONError error, size_t index) {
 		error.path = fmt::format("[{}]{}", index, error.path);
 		return error;
 	}
@@ -54,7 +54,7 @@ namespace rawrbox {
 	// ---------
 
 	// TABLES ---
-	LuaUtils::TableKeys LuaUtils::countKeys(lua_State* L, int index) {
+	rawrbox::LuaUtils::TableKeys LuaUtils::countKeys(lua_State* L, int index) {
 		TableKeys keys = {};
 
 		lua_pushnil(L);
@@ -102,7 +102,7 @@ namespace rawrbox {
 		}
 	}
 
-	std::expected<glz::generic, LuaUtils::JSONError> LuaUtils::encode(lua_State* L, int index, const rawrbox::LuaJSONOptions& options, uint32_t depth) {
+	std::expected<glz::generic, rawrbox::LuaUtils::JSONError> LuaUtils::encode(lua_State* L, int index, const rawrbox::LuaJSONOptions& options, uint32_t depth) {
 		index = lua_absindex(L, index);
 
 		switch (lua_type(L, index)) {
@@ -129,9 +129,9 @@ namespace rawrbox {
 				}
 			case LUA_TUSERDATA:
 				{
-					const auto* type = LuaUtils::findJSONType(L, index);
+					const rawrbox::LuaJSONType* type = LuaUtils::findJSONType(L, index);
 					if (type != nullptr) {
-						auto json = type->encode(L, index);
+						std::optional<glz::generic> json = type->encode(L, index);
 						if (!json.has_value()) return LuaUtils::valueError(fmt::format("failed to encode '{}'", type->tag));
 
 						return glz::generic(glz::generic::object_t{{type->tag, std::move(json.value())}});
@@ -145,7 +145,7 @@ namespace rawrbox {
 					if (depth >= options.maxDepth) return LuaUtils::valueError(fmt::format("is nested deeper than {} tables", options.maxDepth));
 					if (lua_checkstack(L, 4) == 0) return LuaUtils::valueError("lua stack overflow");
 
-					const auto keys = LuaUtils::countKeys(L, index);
+					const rawrbox::LuaUtils::TableKeys keys = LuaUtils::countKeys(L, index);
 					if (keys.count == 0) return glz::generic(glz::generic::object_t{});
 
 					// ARRAY ---
@@ -155,7 +155,7 @@ namespace rawrbox {
 
 						for (size_t i = 1; i <= keys.count; i++) {
 							lua_rawgeti(L, index, static_cast<int>(i));
-							auto item = LuaUtils::encode(L, -1, options, depth + 1);
+							std::expected<glz::generic, rawrbox::LuaUtils::JSONError> item = LuaUtils::encode(L, -1, options, depth + 1);
 							lua_pop(L, 1);
 
 							if (!item.has_value()) return std::unexpected(LuaUtils::atIndex(std::move(item.error()), i));
@@ -178,13 +178,13 @@ namespace rawrbox {
 
 					lua_pushnil(L);
 					while (lua_next(L, index) != 0) {
-						auto key = LuaUtils::keyName(L, -2, options.strict);
+						std::optional<std::string> key = LuaUtils::keyName(L, -2, options.strict);
 						if (!key.has_value()) {
 							lua_pop(L, 2);
 							return LuaUtils::valueError("non-string invalid keys");
 						}
 
-						auto value = LuaUtils::encode(L, -1, options, depth + 1);
+						std::expected<glz::generic, rawrbox::LuaUtils::JSONError> value = LuaUtils::encode(L, -1, options, depth + 1);
 						lua_pop(L, 1);
 
 						if (!value.has_value()) {
@@ -217,7 +217,7 @@ namespace rawrbox {
 		}
 	}
 
-	std::expected<void, LuaUtils::JSONError> LuaUtils::decode(lua_State* L, const glz::generic& json, const rawrbox::LuaJSONOptions& options, uint32_t depth) {
+	std::expected<void, rawrbox::LuaUtils::JSONError> LuaUtils::decode(lua_State* L, const glz::generic& json, const rawrbox::LuaJSONOptions& options, uint32_t depth) {
 		if (lua_checkstack(L, 3) == 0) return LuaUtils::valueError("lua stack overflow");
 
 		if (json.is_null()) {
@@ -225,27 +225,27 @@ namespace rawrbox {
 			return {};
 		}
 
-		if (const auto* boolean = json.get_if<bool>(); boolean != nullptr) {
+		if (const bool* boolean = json.get_if<bool>(); boolean != nullptr) {
 			lua_pushboolean(L, *boolean ? 1 : 0);
 			return {};
 		}
 
-		if (const auto* number = json.get_if<double>(); number != nullptr) {
+		if (const double* number = json.get_if<double>(); number != nullptr) {
 			lua_pushnumber(L, *number);
 			return {};
 		}
 
-		if (const auto* text = json.get_if<std::string>(); text != nullptr) {
+		if (const std::string* text = json.get_if<std::string>(); text != nullptr) {
 			lua_pushlstring(L, text->data(), text->size());
 			return {};
 		}
 
-		if (const auto* items = json.get_if<glz::generic::array_t>(); items != nullptr) {
+		if (const glz::generic::array_t* items = json.get_if<glz::generic::array_t>(); items != nullptr) {
 			if (depth >= options.maxDepth) return LuaUtils::valueError(fmt::format("is nested deeper than {} tables", options.maxDepth));
 			lua_createtable(L, static_cast<int>(items->size()), 0);
 
 			for (size_t i = 0; i < items->size(); i++) {
-				auto item = LuaUtils::decode(L, (*items)[i], options, depth + 1);
+				std::expected<void, rawrbox::LuaUtils::JSONError> item = LuaUtils::decode(L, (*items)[i], options, depth + 1);
 				if (!item.has_value()) {
 					lua_pop(L, 1);
 					return std::unexpected(LuaUtils::atIndex(std::move(item.error()), i + 1));
@@ -257,9 +257,9 @@ namespace rawrbox {
 			return {};
 		}
 
-		if (const auto* fields = json.get_if<glz::generic::object_t>(); fields != nullptr) {
+		if (const glz::generic::object_t* fields = json.get_if<glz::generic::object_t>(); fields != nullptr) {
 			if (fields->size() == 1U) {
-				const auto* type = LuaUtils::findJSONType(fields->begin()->first);
+				const rawrbox::LuaJSONType* type = LuaUtils::findJSONType(fields->begin()->first);
 				if (type != nullptr) {
 					if (!type->decode(L, fields->begin()->second)) return LuaUtils::valueError(fmt::format("is not a valid {}", type->tag));
 					return {};
@@ -272,7 +272,7 @@ namespace rawrbox {
 			for (const auto& [key, value] : *fields) {
 				lua_pushlstring(L, key.data(), key.size());
 
-				auto field = LuaUtils::decode(L, value, options, depth + 1);
+				std::expected<void, rawrbox::LuaUtils::JSONError> field = LuaUtils::decode(L, value, options, depth + 1);
 				if (!field.has_value()) {
 					lua_pop(L, 2);
 					return std::unexpected(LuaUtils::atKey(std::move(field.error()), key));
@@ -287,7 +287,7 @@ namespace rawrbox {
 		return LuaUtils::valueError("unknown json type");
 	}
 
-	std::expected<void, LuaUtils::JSONError> LuaUtils::copyValue(lua_State* from, int index, lua_State* to, const rawrbox::LuaJSONOptions& options, uint32_t depth) {
+	std::expected<void, rawrbox::LuaUtils::JSONError> LuaUtils::copyValue(lua_State* from, int index, lua_State* to, const rawrbox::LuaJSONOptions& options, uint32_t depth) {
 		index = lua_absindex(from, index);
 		if (lua_checkstack(to, 3) == 0) return LuaUtils::valueError("lua stack overflow");
 
@@ -311,7 +311,7 @@ namespace rawrbox {
 				}
 			case LUA_TVECTOR:
 				{
-					const auto* vec = lua_tovector(from, index);
+					const float* vec = lua_tovector(from, index);
 #if LUA_VECTOR_SIZE == 4
 					lua_pushvector(to, vec[0], vec[1], vec[2], vec[3]);
 #else
@@ -321,14 +321,14 @@ namespace rawrbox {
 				}
 			case LUA_TUSERDATA:
 				{
-					const auto* type = LuaUtils::findJSONType(from, index);
+					const rawrbox::LuaJSONType* type = LuaUtils::findJSONType(from, index);
 					if (type != nullptr) {
 						if (!type->copy(from, index, to)) return LuaUtils::valueError("failed to copy different types");
 						return {};
 					}
 
 					if (options.strict) return LuaUtils::valueError("is a userdata without a registered JSON type");
-					const auto text = LuaUtils::describe(from, index);
+					const std::string text = LuaUtils::describe(from, index);
 					lua_pushlstring(to, text.data(), text.size());
 					return {};
 				}
@@ -366,12 +366,12 @@ namespace rawrbox {
 							return LuaUtils::valueError(reason);
 						}
 
-						auto copied = LuaUtils::copyValue(from, key, to, options, depth + 1);
+						std::expected<void, rawrbox::LuaUtils::JSONError> copied = LuaUtils::copyValue(from, key, to, options, depth + 1);
 						if (copied.has_value()) copied = LuaUtils::copyValue(from, value, to, options, depth + 1);
 
 						if (!copied.has_value()) {
 							const double position = keyType == LUA_TNUMBER ? lua_tonumber(from, key) : 0.0;
-							auto error = position >= 1.0 && position == std::floor(position) ? LuaUtils::atIndex(std::move(copied.error()), static_cast<size_t>(position)) : LuaUtils::atKey(std::move(copied.error()), LuaUtils::keyName(from, key, false).value_or("?"));
+							rawrbox::LuaUtils::JSONError error = position >= 1.0 && position == std::floor(position) ? LuaUtils::atIndex(std::move(copied.error()), static_cast<size_t>(position)) : LuaUtils::atKey(std::move(copied.error()), LuaUtils::keyName(from, key, false).value_or("?"));
 
 							unwind();
 							return std::unexpected(std::move(error));
@@ -387,7 +387,7 @@ namespace rawrbox {
 				{
 					if (options.strict) return LuaUtils::valueError(fmt::format("is a {}. Cannot be copied", luaL_typename(from, index)));
 
-					const auto text = LuaUtils::describe(from, index);
+					const std::string text = LuaUtils::describe(from, index);
 					lua_pushlstring(to, text.data(), text.size());
 					return {};
 				}
@@ -429,7 +429,7 @@ namespace rawrbox {
 		if (!rawrbox::VFS::contains(path)) throw std::runtime_error(fmt::format("File '{}' not found", path.generic_string()));
 
 		// Load script ---
-		const auto bytes = rawrbox::VFS::read(path);
+		const std::vector<uint8_t> bytes = rawrbox::VFS::read(path);
 		if (bytes.empty()) throw std::runtime_error("File empty / failed to load");
 		// --------------
 
@@ -479,7 +479,7 @@ namespace rawrbox {
 		if (L == nullptr) throw std::runtime_error("Invalid lua state");
 
 		const int top = lua_gettop(L);
-		auto* thread = LuaUtils::loadThread(L, chunkID, bytecode);
+		lua_State* thread = LuaUtils::loadThread(L, chunkID, bytecode);
 
 		luabridge::detail::ScopeGuard restore([L, top]() { lua_settop(L, top); });
 		rawrbox::LuaUtils::resume(thread, L);
@@ -493,7 +493,7 @@ namespace rawrbox {
 		if (L == nullptr) throw std::runtime_error("Invalid lua state");
 
 		const int top = lua_gettop(L);
-		auto* thread = lua_newthread(L);
+		lua_State* thread = lua_newthread(L);
 
 		const std::string chunk = fmt::format("={}", chunkID);
 		if (luau_load(thread, chunk.c_str(), bytecode.data(), bytecode.size(), 0) != 0) {
@@ -588,7 +588,7 @@ namespace rawrbox {
 	}
 
 	void LuaUtils::getVariadicArgs(const luabridge::LuaRef& in, luabridge::LuaRef& out) {
-		auto* L = in.state();
+		lua_State* L = in.state();
 
 		int nargs = lua_gettop(L);
 		if (nargs == 0) return;
@@ -631,7 +631,7 @@ namespace rawrbox {
 		std::vector<std::string> tags = {};
 		tags.reserve(LuaUtils::_jsonTypes.size());
 
-		for (const auto& type : LuaUtils::_jsonTypes) {
+		for (const rawrbox::LuaJSONType& type : LuaUtils::_jsonTypes) {
 			tags.push_back(type.tag);
 		}
 
@@ -643,7 +643,7 @@ namespace rawrbox {
 		if (L == nullptr) return std::unexpected("Invalid lua state");
 
 		value.push(L);
-		auto json = LuaUtils::toJSON(L, -1, options);
+		std::expected<glz::generic, std::string> json = LuaUtils::toJSON(L, -1, options);
 		lua_pop(L, 1);
 
 		return json;
@@ -652,7 +652,7 @@ namespace rawrbox {
 	std::expected<glz::generic, std::string> LuaUtils::toJSON(lua_State* L, int index, const rawrbox::LuaJSONOptions& options) {
 		if (L == nullptr) return std::unexpected("Invalid lua state");
 
-		auto json = LuaUtils::encode(L, index, options, 0);
+		std::expected<glz::generic, rawrbox::LuaUtils::JSONError> json = LuaUtils::encode(L, index, options, 0);
 		if (!json.has_value()) return std::unexpected(LuaUtils::formatError(json.error(), options.root));
 		return std::move(json.value());
 	}
@@ -662,13 +662,13 @@ namespace rawrbox {
 
 		const int top = lua_gettop(L);
 
-		auto pushed = LuaUtils::decode(L, json, options, 0);
+		std::expected<void, rawrbox::LuaUtils::JSONError> pushed = LuaUtils::decode(L, json, options, 0);
 		if (!pushed.has_value()) {
 			lua_settop(L, top);
 			return std::unexpected(LuaUtils::formatError(pushed.error(), options.root));
 		}
 
-		auto value = luabridge::LuaRef::fromStack(L, -1);
+		luabridge::LuaRef value = luabridge::LuaRef::fromStack(L, -1);
 		lua_settop(L, top);
 
 		return value;
@@ -677,7 +677,7 @@ namespace rawrbox {
 	std::expected<void, std::string> LuaUtils::copy(lua_State* from, int index, lua_State* to, const rawrbox::LuaJSONOptions& options) {
 		if (from == nullptr || to == nullptr) return std::unexpected("Invalid lua state");
 
-		auto copied = LuaUtils::copyValue(from, index, to, options, 0);
+		std::expected<void, rawrbox::LuaUtils::JSONError> copied = LuaUtils::copyValue(from, index, to, options, 0);
 		if (!copied.has_value()) return std::unexpected(LuaUtils::formatError(copied.error(), options.root));
 
 		return {};
@@ -758,20 +758,20 @@ namespace rawrbox {
 	std::pair<std::string, std::filesystem::path> LuaUtils::getContent(const std::filesystem::path& path, const std::filesystem::path& modPath) {
 		if (path.empty()) throw std::runtime_error("Invalid path"); // Invalid path
 
-		const auto pth = rawrbox::StrUtils::replaceAll(path.generic_string(), "\\", "/");
+		const std::string pth = rawrbox::StrUtils::replaceAll(path.generic_string(), "\\", "/");
 
 		std::string modID = {};
 		std::filesystem::path root = modPath;
 		std::string relative = pth;
 
 		if (pth.front() == '#') { // #/ == Root assets
-			const auto slash = pth.find('/');
+			const size_t slash = pth.find('/');
 			if (slash == std::string::npos) throw std::runtime_error("Invalid path");
 
 			root = "assets";
 			relative = pth.substr(slash + 1);
 		} else if (pth.front() == '@') { // @cats/ == `cats` mod
-			const auto slash = pth.find('/');
+			const size_t slash = pth.find('/');
 
 			modID = pth.substr(1, slash == std::string::npos ? std::string::npos : slash - 1);
 			if (modID.empty()) throw std::runtime_error("Invalid mod ID");
@@ -780,7 +780,7 @@ namespace rawrbox {
 			relative = slash == std::string::npos ? "" : pth.substr(slash + 1);
 		}
 
-		auto normal = std::filesystem::path(relative).lexically_normal();
+		std::filesystem::path normal = std::filesystem::path(relative).lexically_normal();
 		if (normal.has_root_path() || (!normal.empty() && *normal.begin() == "..")) throw std::runtime_error(fmt::format("Path '{}' escapes its folder", path.generic_string()));
 		if (normal == ".") normal.clear();
 
@@ -790,10 +790,10 @@ namespace rawrbox {
 
 	std::expected<std::filesystem::path, std::string> LuaUtils::resolveContent(const std::filesystem::path& path, const rawrbox::Mod& mod) {
 		try {
-			auto content = LuaUtils::getContent(path, mod.getFolder());
+			std::pair<std::string, std::filesystem::path> content = LuaUtils::getContent(path, mod.getFolder());
 			if (content.first.empty()) return std::move(content.second);
 
-			const auto* owner = rawrbox::SCRIPTING::getMod(content.first);
+			const rawrbox::Mod* owner = rawrbox::SCRIPTING::getMod(content.first);
 			if (owner == nullptr) return std::unexpected(fmt::format("Mod '{}' is not loaded", content.first));
 
 			return (owner->getFolder() / content.second).lexically_normal();
@@ -803,14 +803,14 @@ namespace rawrbox {
 	}
 
 	std::expected<std::filesystem::path, std::string> LuaUtils::resolveContent(const std::filesystem::path& path, lua_State* L) {
-		const auto* mod = rawrbox::SCRIPTING::getMod(L);
+		const rawrbox::Mod* mod = rawrbox::SCRIPTING::getMod(L);
 		if (mod == nullptr) return std::unexpected("Not called from a mod");
 
 		return LuaUtils::resolveContent(path, *mod);
 	}
 
 	std::expected<std::filesystem::path, std::string> LuaUtils::resolveContent(const std::filesystem::path& path, std::string_view modId) {
-		const auto* mod = rawrbox::SCRIPTING::getMod(std::string(modId));
+		const rawrbox::Mod* mod = rawrbox::SCRIPTING::getMod(std::string(modId));
 		if (mod == nullptr) return std::unexpected(fmt::format("Mod '{}' is not loaded", modId));
 
 		return LuaUtils::resolveContent(path, *mod);

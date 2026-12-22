@@ -108,7 +108,7 @@ namespace rawrbox {
 		const rawrbox::Matrix4x4 mul = translationMatrix * rotationMatrix * reverseTranslationMatrix;
 
 		const rawrbox::Vector4f v = {vert.x, vert.y, 0, -1.0F};
-		const auto res = mul.mulVec(v);
+		const rawrbox::Vector4f res = mul.mulVec(v);
 
 		vert.x = res.x;
 		vert.y = res.y;
@@ -121,7 +121,7 @@ namespace rawrbox {
 		scaleMtx.scale({this->_scale.x, this->_scale.y, 1.F});
 
 		rawrbox::Vector4f v = {vert.x, vert.y, 0, -1.0F};
-		auto res = scaleMtx.mulVec(v);
+		rawrbox::Vector4f res = scaleMtx.mulVec(v);
 
 		vert.x = res.x;
 		vert.y = res.y;
@@ -179,7 +179,7 @@ namespace rawrbox {
 			this->drawLine(poly.verts[poly.indices.back()].pos, poly.verts[poly.indices.front()].pos, poly.verts[poly.indices.back()].col);
 
 		} else {
-			for (const auto& v : poly.verts)
+			for (const rawrbox::PolygonVertice& v : poly.verts)
 				this->pushVertice(textureID, v.pos, v.uv, v.col);
 
 			this->_currentDraw.indices.insert(this->_currentDraw.indices.end(), poly.indices.begin(), poly.indices.end());
@@ -237,8 +237,8 @@ namespace rawrbox {
 		this->setupDrawCall(this->_2dPipeline);
 		// ----
 
-		auto textureID = tex.getTextureID();
-		auto a = slice == -1 ? tex.getSlice() : static_cast<float>(slice);
+		uint32_t textureID = tex.getTextureID();
+		float a = slice == -1 ? tex.getSlice() : static_cast<float>(slice);
 
 		this->pushVertice(textureID, {pos.x, pos.y}, {uvStart.x, uvStart.y, a}, col);
 		this->pushVertice(textureID, {pos.x, pos.y + size.y}, {uvStart.x, uvEnd.y, a}, col);
@@ -256,8 +256,8 @@ namespace rawrbox {
 	void Stencil::drawCircle(const rawrbox::Vector2f& pos, const rawrbox::Vector2f& size, const rawrbox::Color& col, size_t roundness, float angleStart, float angleEnd) {
 		if (col.invisible()) return;
 
-		auto radius = size / 2;
-		auto targetPos = pos + radius;
+		rawrbox::Vector2f radius = size / 2;
+		rawrbox::Vector2f targetPos = pos + radius;
 
 		float angStartRad = rawrbox::MathUtils::toRad(angleStart);
 		float angEndRad = rawrbox::MathUtils::toRad(angleEnd);
@@ -265,7 +265,7 @@ namespace rawrbox {
 		float space = rawrbox::pi<float> / roundness * 2;
 
 		for (size_t i = 0; i < roundness;) {
-			auto ang = space * i++ + angStartRad;
+			float ang = space * i++ + angStartRad;
 			if (ang + space > angEndRad) break;
 
 			rawrbox::Vector2 b = targetPos + rawrbox::Vector2::cosSin(ang) * radius;
@@ -306,10 +306,10 @@ namespace rawrbox {
 			float angle = -from.angle(to);
 			float uvEnd = outline.stipple <= 0.F ? 1.F : outline.stipple;
 
-			auto vertA = from + rawrbox::Vector2::cosSin(angle) * outline.thickness;
-			auto vertB = from + rawrbox::Vector2::cosSin(angle) * -outline.thickness;
-			auto vertC = to + rawrbox::Vector2::cosSin(angle) * outline.thickness;
-			auto vertD = to + rawrbox::Vector2::cosSin(angle) * -outline.thickness;
+			rawrbox::Vector2f vertA = from + rawrbox::Vector2::cosSin(angle) * outline.thickness;
+			rawrbox::Vector2f vertB = from + rawrbox::Vector2::cosSin(angle) * -outline.thickness;
+			rawrbox::Vector2f vertC = to + rawrbox::Vector2::cosSin(angle) * outline.thickness;
+			rawrbox::Vector2f vertD = to + rawrbox::Vector2::cosSin(angle) * -outline.thickness;
 
 			this->pushVertice(textureID, vertA, {0, 0, 0, enableStipple}, col);
 			this->pushVertice(textureID, vertB, {0, uvEnd, 0, enableStipple}, col);
@@ -330,11 +330,11 @@ namespace rawrbox {
 		uint32_t textureID = rawrbox::WHITE_TEXTURE->getTextureID();
 
 		// NOLINTBEGIN(cppcoreguidelines-pro-type-const-cast)
-		auto* textCh = const_cast<char*>(text.c_str());
+		char* textCh = const_cast<char*>(text.c_str());
 		// NOLINTEND(cppcoreguidelines-pro-type-const-cast)
 
-		auto fontWidth = static_cast<float>(stb_easy_font_width(textCh));
-		auto fontHeight = static_cast<float>(stb_easy_font_height(textCh));
+		float fontWidth = static_cast<float>(stb_easy_font_width(textCh));
+		float fontHeight = static_cast<float>(stb_easy_font_height(textCh));
 
 		// Setup position ---
 		rawrbox::Vector2f startpos = this->alignPosition(pos, {fontWidth, fontHeight}, alignX, alignY);
@@ -356,7 +356,7 @@ namespace rawrbox {
 
 		int num_quads = stb_easy_font_print(0, 0, textCh, nullptr, vertexBuffer.data(), static_cast<int>(vertexBuffer.size()));
 
-		auto* data = std::bit_cast<float*>(vertexBuffer.data());
+		float* data = std::bit_cast<float*>(vertexBuffer.data());
 		std::vector<uint32_t> indices = {};
 
 		for (int quad = 0, stride = 0; quad < num_quads; ++quad, stride += 16) {
@@ -415,7 +415,7 @@ namespace rawrbox {
 		this->setupDrawCall(this->_2dPipeline);
 		// ----
 
-		const auto textureID = rawrbox::CHECKER_TEXTURE->getTextureID();
+		const uint32_t textureID = rawrbox::CHECKER_TEXTURE->getTextureID();
 		uint64_t LOAD_OFFSET = rawrbox::TimeUtils::time();
 		if ((LOAD_OFFSET % static_cast<uint32_t>(size.x * size.y)) == 0U) LOAD_OFFSET = 0U;
 
@@ -460,7 +460,7 @@ namespace rawrbox {
 
 	void Stencil::pushDrawCall() {
 		if (this->_currentDraw.optimize && !this->_drawCalls.empty()) {
-			auto& oldCall = this->_drawCalls.back();
+			rawrbox::StencilDraw& oldCall = this->_drawCalls.back();
 
 			const bool canMerge = oldCall.clip == this->_currentDraw.clip &&
 					      oldCall.cull == this->_currentDraw.cull &&
@@ -468,7 +468,7 @@ namespace rawrbox {
 					      oldCall.vertices.size() + this->_currentDraw.vertices.size() < this->MAX_VERTS_STREAMING_BUFFER;
 
 			if (canMerge) {
-				for (const auto& ind : this->_currentDraw.indices) {
+				for (const uint32_t ind : this->_currentDraw.indices) {
 					oldCall.indices.push_back(static_cast<uint32_t>(oldCall.vertices.size()) + ind);
 				}
 
@@ -483,25 +483,25 @@ namespace rawrbox {
 	void Stencil::internalDraw() {
 		if (this->_drawCalls.empty()) return;
 
-		auto* context = rawrbox::RENDERER->context();
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
 		constexpr size_t contextID = 0;
 		const rawrbox::Vector2f toNDC = {2.F / static_cast<float>(this->_size.x), -2.F / static_cast<float>(this->_size.y)};
 
-		for (auto& group : this->_drawCalls) {
+		for (rawrbox::StencilDraw& group : this->_drawCalls) {
 			if (group.stencilProgram == nullptr) continue;
 			if (group.vertices.empty() || group.indices.empty()) continue;
 
-			const auto vertSize = static_cast<uint32_t>(group.vertices.size());
-			const auto indSize = static_cast<uint32_t>(group.indices.size());
+			const uint32_t vertSize = static_cast<uint32_t>(group.vertices.size());
+			const uint32_t indSize = static_cast<uint32_t>(group.indices.size());
 
 			// Allocate data -----
-			auto VBOffset = static_cast<uint64_t>(this->_streamingVB->Map(context, device, vertSize * sizeof(rawrbox::PosUVColorVertexData), contextID));
-			const auto IBOffset = static_cast<uint64_t>(this->_streamingIB->Map(context, device, indSize * sizeof(uint32_t), contextID));
+			uint64_t VBOffset = static_cast<uint64_t>(this->_streamingVB->Map(context, device, vertSize * sizeof(rawrbox::PosUVColorVertexData), contextID));
+			const uint64_t IBOffset = static_cast<uint64_t>(this->_streamingIB->Map(context, device, indSize * sizeof(uint32_t), contextID));
 
-			auto* VertexData = std::bit_cast<rawrbox::PosUVColorVertexData*>(std::bit_cast<uint8_t*>(this->_streamingVB->GetMappedCPUAddress(contextID)) + VBOffset);
-			auto* IndexData = std::bit_cast<uint32_t*>(std::bit_cast<uint8_t*>(this->_streamingIB->GetMappedCPUAddress(contextID)) + IBOffset);
+			rawrbox::PosUVColorVertexData* VertexData = std::bit_cast<rawrbox::PosUVColorVertexData*>(std::bit_cast<uint8_t*>(this->_streamingVB->GetMappedCPUAddress(contextID)) + VBOffset);
+			uint32_t* IndexData = std::bit_cast<uint32_t*>(std::bit_cast<uint8_t*>(this->_streamingIB->GetMappedCPUAddress(contextID)) + IBOffset);
 
 			std::ranges::transform(group.vertices, VertexData, [&toNDC](rawrbox::PosUVColorVertexData vertex) {
 				vertex.pos = {(vertex.pos.x * toNDC.x) - 1.F, (vertex.pos.y * toNDC.y) + 1.F};
@@ -514,7 +514,7 @@ namespace rawrbox {
 			//  -------------------
 
 			// Render ------------
-			auto* vertBuffer = this->_streamingVB->GetBuffer();
+			Diligent::IBuffer* vertBuffer = this->_streamingVB->GetBuffer();
 
 			context->SetVertexBuffers(0, 1, &vertBuffer, &VBOffset, Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY, Diligent::SET_VERTEX_BUFFERS_FLAG_RESET);
 			context->SetIndexBuffer(this->_streamingIB->GetBuffer(), IBOffset, Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);

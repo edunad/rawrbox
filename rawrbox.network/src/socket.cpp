@@ -70,7 +70,7 @@ namespace rawrbox {
 		if (this->check())
 			return false;
 
-		this->state = SockState::skDISCONNECTED;
+		this->state = rawrbox::SockState::skDISCONNECTED;
 		this->sock = static_cast<int>(::socket(this->ipv6 ? AF_INET6 : AF_INET, Type, Protocol));
 		this->lastCode = this->sock;
 
@@ -105,18 +105,18 @@ namespace rawrbox {
 		this->lastCode = ::listen(this->sock, this->_MAXCON);
 		if (this->lastCode == SOCKET_ERROR) return false;
 
-		this->state = SockState::skLISTENING;
+		this->state = rawrbox::SockState::skLISTENING;
 		return true;
 	}
 
-	bool Socket::accept(Socket* socket) {
+	bool Socket::accept(rawrbox::Socket* socket) {
 		if (!this->blocking && !this->canRead()) return false;
 		ZoneScopedN("Socket::accept");
 
 #ifdef _MSC_VER
 		int length = this->ipv6 ? sizeof(socket->addr6) : sizeof(socket->addr);
 #else
-		auto length = static_cast<socklen_t>(ipv6 ? sizeof(socket->addr6) : sizeof(socket->addr));
+		socklen_t length = static_cast<socklen_t>(ipv6 ? sizeof(socket->addr6) : sizeof(socket->addr));
 #endif
 		socket->sock = static_cast<int>(::accept(this->sock, this->ipv6 ? std::bit_cast<struct sockaddr*>(&socket->addr6) : std::bit_cast<struct sockaddr*>(&socket->addr), &length));
 
@@ -124,12 +124,12 @@ namespace rawrbox {
 		if (socket->sock == SOCKET_ERROR)
 			return false;
 
-		socket->state = SockState::skCONNECTED;
+		socket->state = rawrbox::SockState::skCONNECTED;
 		return true;
 	}
 
 	void Socket::close() {
-		this->state = SockState::skDISCONNECTED;
+		this->state = rawrbox::SockState::skDISCONNECTED;
 
 #ifdef _MSC_VER
 		::closesocket(this->sock);
@@ -147,10 +147,10 @@ namespace rawrbox {
 		return this->addr.sin_addr.s_addr;
 	}
 
-	SocketError Socket::connect(const std::string& host, uint16_t port) {
+	rawrbox::SocketError Socket::connect(const std::string& host, uint16_t port) {
 		ZoneScopedN("Socket::connect");
 		if (!this->check())
-			return SocketError::invalidSocket;
+			return rawrbox::SocketError::invalidSocket;
 
 		struct addrinfo* result = nullptr;
 		struct addrinfo hints = {};
@@ -159,11 +159,11 @@ namespace rawrbox {
 		hints.ai_family = AF_UNSPEC;
 		hints.ai_socktype = SOCK_STREAM;
 		hints.ai_protocol = IPPROTO_TCP;
-		auto resp = getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &result);
+		int resp = getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &result);
 		if (resp != 0)
-			return SocketError::invalidHostname;
+			return rawrbox::SocketError::invalidHostname;
 
-		if (result == nullptr) return SocketError::invalidHostname;
+		if (result == nullptr) return rawrbox::SocketError::invalidHostname;
 
 		// check if we need to switch between ipv4 and ipv6
 		bool targetIsIpv6 = result->ai_family == AF_INET6;
@@ -197,10 +197,10 @@ namespace rawrbox {
 			connectResult = ::connect(this->sock, std::bit_cast<struct sockaddr*>(&this->addr), sizeof(this->addr));
 		}
 
-		if (connectResult == SOCKET_ERROR) return SocketError::failed;
+		if (connectResult == SOCKET_ERROR) return rawrbox::SocketError::failed;
 
-		this->state = SockState::skCONNECTED;
-		return SocketError::success;
+		this->state = rawrbox::SockState::skCONNECTED;
+		return rawrbox::SocketError::success;
 	}
 
 	bool Socket::canRead() {
@@ -211,7 +211,7 @@ namespace rawrbox {
 	}
 
 	bool Socket::isError() {
-		if (this->state == SockState::skERROR || this->sock == -1)
+		if (this->state == rawrbox::SockState::skERROR || this->sock == -1)
 			return true;
 
 		FD_ZERO(&this->_scks);
@@ -220,7 +220,7 @@ namespace rawrbox {
 		if (select(this->sock + 1, nullptr, nullptr, &this->_scks, &this->_times) >= 0)
 			return false;
 
-		this->state = SockState::skERROR;
+		this->state = rawrbox::SockState::skERROR;
 		return true;
 	}
 
@@ -229,7 +229,7 @@ namespace rawrbox {
 		int client_length = static_cast<int>(sizeof(struct sockaddr_in));
 		return recvfrom(this->sock, std::bit_cast<char*>(buffer), size, 0, std::bit_cast<struct sockaddr*>(from), &client_length);
 #else
-		auto client_length = static_cast<uint32_t>(sizeof(struct sockaddr_in));
+		uint32_t client_length = static_cast<uint32_t>(sizeof(struct sockaddr_in));
 		return recvfrom(this->sock, std::bit_cast<char*>(buffer), size, 0, std::bit_cast<struct sockaddr*>(from), &client_length);
 #endif
 	}

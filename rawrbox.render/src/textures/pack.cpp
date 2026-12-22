@@ -26,10 +26,10 @@ namespace rawrbox {
 	rawrbox::PackNode& TexturePack::addSprite(uint32_t width, uint32_t height, const std::vector<uint8_t>& data) {
 		if (this->_tex == nullptr) RAWRBOX_CRITICAL("Texture not bound");
 
-		const auto nodeOpt = this->_root->InsertNode(width, height);
+		const std::optional<std::reference_wrapper<rawrbox::PackNode>> nodeOpt = this->_root->InsertNode(width, height);
 		if (!nodeOpt.has_value()) RAWRBOX_CRITICAL("Failed to add sprite with size {}, {}", width, height);
 
-		auto& node = nodeOpt.value().get();
+		rawrbox::PackNode& node = nodeOpt.value().get();
 		node.data = data; // Set the data of that node
 
 		if (!data.empty()) {
@@ -40,14 +40,14 @@ namespace rawrbox {
 			UpdateBox.MaxY = node.y + node.height;
 
 			for (size_t y = 0; y < node.height; y++) {
-				const auto stride = node.width * this->_data.channels;
-				const auto* start = data.data() + y * stride;
-				const auto* last = start + stride;
+				const uint32_t stride = node.width * this->_data.channels;
+				const uint8_t* start = data.data() + y * stride;
+				const uint8_t* last = start + stride;
 
-				auto startPointY = UpdateBox.MinY + y;
-				auto startPointX = UpdateBox.MinX;
+				size_t startPointY = UpdateBox.MinY + y;
+				uint32_t startPointX = UpdateBox.MinX;
 
-				auto* dest = this->_data.pixels().data() + (startPointY * this->_data.size.x + startPointX) * this->_data.channels;
+				uint8_t* dest = this->_data.pixels().data() + (startPointY * this->_data.size.x + startPointX) * this->_data.channels;
 				std::copy(start, last, dest);
 			}
 
@@ -96,11 +96,11 @@ namespace rawrbox {
 		if (!this->data.empty()) return std::nullopt;
 
 		if (this->left && this->right) {
-			if (const auto node = this->left->InsertNode(insertedWidth, insertedHeight); node != std::nullopt) {
+			if (const std::optional<std::reference_wrapper<rawrbox::PackNode>> node = this->left->InsertNode(insertedWidth, insertedHeight); node != std::nullopt) {
 				return node;
 			}
 
-			if (const auto node = this->right->InsertNode(insertedWidth, insertedHeight); node != std::nullopt) {
+			if (const std::optional<std::reference_wrapper<rawrbox::PackNode>> node = this->right->InsertNode(insertedWidth, insertedHeight); node != std::nullopt) {
 				return node;
 			}
 
@@ -140,7 +140,7 @@ namespace rawrbox {
 
 	void TexturePack::update() {
 		if (!this->_pendingUpdate) return;
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		Diligent::Box UpdateBox;
 		UpdateBox.MinX = 0;

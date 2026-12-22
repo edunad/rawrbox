@@ -32,15 +32,15 @@ namespace rawrbox {
 		}
 
 		const Luau::Config& folder(const std::filesystem::path& path) const {
-			const auto key = path.generic_string();
+			const std::string key = path.generic_string();
 			if (const auto& fnd = this->cache.find(key); fnd != this->cache.end()) return fnd->second;
 
 			const bool root = path.empty() || path == path.parent_path();
 			Luau::Config config = root ? Luau::Config{} : this->folder(path.parent_path());
 
-			const auto luaurc = fmt::format("{}/.luaurc", key);
+			const std::string luaurc = fmt::format("{}/.luaurc", key);
 			if (!root && rawrbox::VFS::contains(luaurc)) {
-				if (auto error = Luau::parseConfig(rawrbox::LuaChecker::readText(luaurc), config); error.has_value()) this->errors.push_back(fmt::format("{}: {}", luaurc, error.value()));
+				if (std::optional<std::string> error = Luau::parseConfig(rawrbox::LuaChecker::readText(luaurc), config); error.has_value()) this->errors.push_back(fmt::format("{}: {}", luaurc, error.value()));
 			}
 
 			return this->cache.emplace(key, std::move(config)).first->second;
@@ -48,7 +48,7 @@ namespace rawrbox {
 	};
 
 	std::string LuaChecker::readText(const std::filesystem::path& path) {
-		const auto bytes = rawrbox::VFS::read(path);
+		const std::vector<uint8_t> bytes = rawrbox::VFS::read(path);
 		return {bytes.begin(), bytes.end()};
 	}
 
@@ -63,23 +63,23 @@ namespace rawrbox {
 
 		this->_frontend = std::make_unique<Luau::Frontend>(Luau::SolverMode::New, this->_files.get(), this->_config.get(), options);
 
-		auto& globals = this->_frontend->globals;
+		Luau::GlobalTypes& globals = this->_frontend->globals;
 		Luau::registerBuiltinGlobals(*this->_frontend, globals);
 
-		for (const auto& path : definitions) {
-			const auto file = path.generic_string();
+		for (const std::filesystem::path& path : definitions) {
+			const std::string file = path.generic_string();
 			if (!rawrbox::VFS::contains(path)) throw std::runtime_error(fmt::format("Definition file '{}' not found", file));
 
-			const auto loaded = this->_frontend->loadDefinitionFile(globals, globals.globalScope, this->readText(path), fmt::format("@{}", path.filename().generic_string()), false);
+			const Luau::LoadDefinitionFileResult loaded = this->_frontend->loadDefinitionFile(globals, globals.globalScope, this->readText(path), fmt::format("@{}", path.filename().generic_string()), false);
 			if (loaded.success) continue;
 
 			std::vector<std::string> errors = {};
-			for (const auto& error : loaded.parseResult.errors) {
+			for (const Luau::ParseError& error : loaded.parseResult.errors) {
 				errors.push_back(this->problem(file, error.getLocation(), "SyntaxError", error.getMessage()));
 			}
 
 			if (loaded.module != nullptr) {
-				for (const auto& error : loaded.module->errors) {
+				for (const Luau::TypeError& error : loaded.module->errors) {
 					errors.push_back(this->problem(file, error.location, "TypeError", Luau::toString(error)));
 				}
 			}
@@ -93,31 +93,31 @@ namespace rawrbox {
 	LuaChecker::~LuaChecker() = default;
 
 	std::vector<std::string> LuaChecker::check(const std::filesystem::path& file) const {
-		const auto name = file.lexically_normal().generic_string();
+		const std::string name = file.lexically_normal().generic_string();
 		if (!rawrbox::VFS::contains(name)) {
-			auto error = fmt::format("{}: file not found", name);
+			std::string error = fmt::format("{}: file not found", name);
 			this->_logger->error("{}", error);
 			return {error};
 		}
 
 		this->_frontend->markDirty(name);
-		const auto checked = this->_frontend->check(name);
+		const Luau::CheckResult checked = this->_frontend->check(name);
 
-		auto errors = std::exchange(static_cast<FolderConfig*>(this->_config.get())->errors, {});
-		for (const auto& error : checked.errors) {
-			const auto* kind = Luau::get_if<Luau::SyntaxError>(&error.data) != nullptr ? "SyntaxError" : "TypeError";
+		std::vector<std::string> errors = std::exchange(static_cast<FolderConfig*>(this->_config.get())->errors, {});
+		for (const Luau::TypeError& error : checked.errors) {
+			const char* kind = Luau::get_if<Luau::SyntaxError>(&error.data) != nullptr ? "SyntaxError" : "TypeError";
 			errors.push_back(this->problem(name, error.location, kind, Luau::toString(error, {.fileResolver = this->_files.get()})));
 		}
 
-		for (const auto& lint : checked.lintResult.errors) {
+		for (const Luau::LintWarning& lint : checked.lintResult.errors) {
 			errors.push_back(this->problem(name, lint.location, Luau::LintWarning::getName(lint.code), lint.text));
 		}
 
-		for (const auto& lint : checked.lintResult.warnings) {
+		for (const Luau::LintWarning& lint : checked.lintResult.warnings) {
 			this->_logger->warn("{}", this->problem(name, lint.location, Luau::LintWarning::getName(lint.code), lint.text));
 		}
 
-		for (const auto& error : errors) {
+		for (const std::string& error : errors) {
 			this->_logger->error("{}", error);
 		}
 
@@ -127,14 +127,14 @@ namespace rawrbox {
 	std::vector<std::string> LuaChecker::checkFolder(const std::filesystem::path& folder) const {
 		std::vector<std::filesystem::path> files = rawrbox::VFS::list(folder, true);
 		std::erase_if(files, [](const std::filesystem::path& path) {
-			const auto name = path.generic_string();
+			const std::string name = path.generic_string();
 			return !(name.ends_with(".lua") || name.ends_with(".luau")) || name.ends_with(".d.luau");
 		});
 
 		std::ranges::sort(files);
 
 		std::vector<std::string> errors = {};
-		for (const auto& file : files) {
+		for (const std::filesystem::path& file : files) {
 			std::ranges::move(this->check(file), std::back_inserter(errors));
 		}
 

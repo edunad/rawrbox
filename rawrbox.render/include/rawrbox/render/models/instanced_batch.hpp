@@ -11,6 +11,7 @@
 #include <concepts>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <tuple>
 #include <unordered_set>
 #include <vector>
@@ -26,6 +27,7 @@ namespace rawrbox {
 		uint32_t baseVertex = 0U;
 		uint32_t firstIndex = 0U;
 		uint32_t indexCount = 0U;
+		uint32_t dirty = 0U;
 	};
 
 	struct BatchUniforms {
@@ -91,12 +93,12 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] virtual bool isSameGroup(const rawrbox::BatchEntry& a, const rawrbox::BatchEntry& b) const {
-			return getPipelineKey(this->_models[a.part]->getTemplate()) == getPipelineKey(this->_models[b.part]->getTemplate()) && a.shared == b.shared;
+			return this->getPipelineKey(this->_models[a.part]->getTemplate()) == this->getPipelineKey(this->_models[b.part]->getTemplate()) && a.shared == b.shared;
 		}
 
 		[[nodiscard]] virtual bool isBefore(const rawrbox::BatchEntry& a, const rawrbox::BatchEntry& b) const {
-			const auto keyA = getPipelineKey(this->_models[a.part]->getTemplate());
-			const auto keyB = getPipelineKey(this->_models[b.part]->getTemplate());
+			const std::tuple<bool, bool, uint32_t> keyA = this->getPipelineKey(this->_models[a.part]->getTemplate());
+			const std::tuple<bool, bool, uint32_t> keyB = this->getPipelineKey(this->_models[b.part]->getTemplate());
 			if (keyA != keyB) return keyA < keyB;
 
 			const int vertex = std::memcmp(&a.shared.vertex, &b.shared.vertex, sizeof(rawrbox::BindlessVertexBuffer));
@@ -106,7 +108,7 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] virtual bool canBatch(rawrbox::InstancedModel<S>& model) const {
-			const size_t count = model.count();
+			const uint32_t count = model.getDrawCount();
 			if (count == 0U || count >= model.getGPUCullThreshold()) return false;
 
 			const auto& mesh = model.getTemplate();
@@ -118,8 +120,16 @@ namespace rawrbox {
 		}
 
 		// BUFFERS ---
+		[[nodiscard]] virtual bool isDirty() const {
+			for (size_t i = 0; i < this->_models.size(); i++) {
+				if (this->_parts[i].dirty != this->_models[i]->getDirty()) return true;
+			}
+
+			return false;
+		}
+
 		virtual void createMeshBuffers() {
-			auto* device = rawrbox::RENDERER->device();
+			Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
 			std::vector<typename M::vertexBufferType> vertices = {};
@@ -130,13 +140,22 @@ namespace rawrbox {
 
 			for (auto* model : this->_models) {
 				const auto& mesh = model->getTemplate();
-				this->_parts.push_back({static_cast<uint32_t>(vertices.size()), static_cast<uint32_t>(indices.size()), static_cast<uint32_t>(mesh.indices.size())});
+				this->_parts.push_back({.baseVertex = static_cast<uint32_t>(vertices.size()),
+				    .firstIndex = static_cast<uint32_t>(indices.size()),
+				    .indexCount = static_cast<uint32_t>(mesh.indices.size()),
+				    .dirty = model->getDirty()});
 
 				vertices.insert(vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
 				indices.insert(indices.end(), mesh.indices.begin(), mesh.indices.end());
 			}
 
-			if (vertices.empty() || indices.empty()) RAWRBOX_CRITICAL("Invalid mesh! Missing vertices / indices!");
+			if (vertices.empty() || indices.empty()) {
+				if (this->isUploaded()) return;
+				RAWRBOX_CRITICAL("Invalid mesh! Missing vertices / indices!");
+			}
+
+			RAWRBOX_DESTROY(this->_vbh);
+			RAWRBOX_DESTROY(this->_ibh);
 
 			Diligent::BufferDesc VertBuffDesc;
 			VertBuffDesc.Name = "RawrBox::Buffer::Batch::Vertex";
@@ -165,7 +184,7 @@ namespace rawrbox {
 		}
 
 		virtual void createDataBuffer(uint32_t capacity) {
-			auto* device = rawrbox::RENDERER->device();
+			Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
 			RAWRBOX_DESTROY(this->_dataBuffer);
@@ -186,7 +205,7 @@ namespace rawrbox {
 		}
 
 		virtual void createArgsBuffer(uint32_t capacity) {
-			auto* device = rawrbox::RENDERER->device();
+			Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
 			RAWRBOX_DESTROY(this->_argsBuffer);
@@ -210,7 +229,7 @@ namespace rawrbox {
 			rawrbox::BindlessManager::instanceSignature->CreateShaderResourceBinding(&this->_instanceBind, true);
 			if (this->_instanceBind == nullptr) RAWRBOX_CRITICAL("Failed to create instance binding");
 
-			auto* variable = this->_instanceBind->GetVariableByName(Diligent::SHADER_TYPE_VERTEX, "Instances");
+			Diligent::IShaderResourceVariable* variable = this->_instanceBind->GetVariableByName(Diligent::SHADER_TYPE_VERTEX, "Instances");
 			if (variable == nullptr) RAWRBOX_CRITICAL("Failed to find instance variable");
 
 			variable->Set(this->_dataBuffer->GetDefaultView(Diligent::BUFFER_VIEW_SHADER_RESOURCE));
@@ -218,7 +237,7 @@ namespace rawrbox {
 		// -----------
 
 		virtual void bindGroup(const rawrbox::BatchGroup& group) {
-			auto* context = rawrbox::RENDERER->context();
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
 			this->_material->bindPipeline(this->_models[group.part]->getTemplate());
@@ -258,12 +277,12 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] virtual bool isSupported() const {
-			const auto* device = rawrbox::RENDERER->device();
+			const Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 			if (device == nullptr) RAWRBOX_CRITICAL("Device is not set!");
 
-			const auto& draw = device->GetAdapterInfo().DrawCommand;
+			const Diligent::DrawCommandProperties& draw = device->GetAdapterInfo().DrawCommand;
 
-			constexpr auto flags = Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT | Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT_FIRST_INSTANCE | Diligent::DRAW_COMMAND_CAP_FLAG_NATIVE_MULTI_DRAW_INDIRECT;
+			constexpr const Diligent::DRAW_COMMAND_CAP_FLAGS flags = Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT | Diligent::DRAW_COMMAND_CAP_FLAG_DRAW_INDIRECT_FIRST_INSTANCE | Diligent::DRAW_COMMAND_CAP_FLAG_NATIVE_MULTI_DRAW_INDIRECT;
 			return (draw.CapFlags & flags) == flags && this->_models.size() <= draw.MaxDrawIndirectCount;
 		}
 
@@ -288,14 +307,16 @@ namespace rawrbox {
 		virtual void update() {
 			if (!this->isUploaded()) RAWRBOX_CRITICAL("Not uploaded!");
 
-			const auto* occlusion = rawrbox::RENDERER->occlusion();
+			const rawrbox::Occlusion* occlusion = rawrbox::RENDERER->occlusion();
 			if (occlusion != nullptr && occlusion->isRecording()) RAWRBOX_CRITICAL("'InstancedBatch::update' cannot be called while occlusion is recording");
 
 			this->_groups.clear();
 			this->_draws.clear();
 			this->_batched.clear();
 
-			auto* context = rawrbox::RENDERER->context();
+			if (!this->isDirty()) this->createMeshBuffers();
+
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
 			// ENTRIES ---
@@ -334,18 +355,22 @@ namespace rawrbox {
 			this->_draws.reserve(entries.size());
 
 			for (size_t i = 0; i < entries.size(); i++) {
-				auto& entry = entries[i];
+				rawrbox::BatchEntry& entry = entries[i];
 				auto& model = *this->_models[entry.part];
 
-				const auto& part = this->_parts[entry.part];
+				const rawrbox::BatchPart& part = this->_parts[entry.part];
 				const auto& mesh = model.getTemplate();
-				const auto& placed = model.instances();
+				const std::span<const rawrbox::Instance> placed = std::span<const rawrbox::Instance>(model.instances()).first(model.getDrawCount());
 
-				if (i == 0 || !this->isSameGroup(entries[i - 1], entry)) this->_groups.push_back({entry.part, entry.shared, static_cast<uint32_t>(i), 0U});
+				if (i == 0 || !this->isSameGroup(entries[i - 1], entry)) this->_groups.push_back({.part = entry.part,
+				    .uniforms = entry.shared,
+				    .first = static_cast<uint32_t>(i),
+				    .count = 0U});
+
 				++this->_groups.back().count;
 
-				const auto first = static_cast<uint32_t>(instances.size());
-				for (const auto& instance : placed) {
+				const uint32_t first = static_cast<uint32_t>(instances.size());
+				for (const rawrbox::Instance& instance : placed) {
 					M::batchInstance(instances.emplace_back(instance), entry.mesh.vertex, entry.mesh.pixel);
 				}
 
@@ -358,8 +383,8 @@ namespace rawrbox {
 			// -----------
 
 			// RESIZE ----
-			const auto total = static_cast<uint32_t>(instances.size());
-			const auto draws = static_cast<uint32_t>(this->_draws.size());
+			const uint32_t total = static_cast<uint32_t>(instances.size());
+			const uint32_t draws = static_cast<uint32_t>(this->_draws.size());
 			if (total > rawrbox::MAX_INSTANCES) RAWRBOX_CRITICAL("Too many batched instances {}! Max is {}! Increase RB_RENDER_MAX_INSTANCE_BUFFER_SIZE", total, rawrbox::MAX_INSTANCES);
 
 			if (this->_dataBuffer == nullptr || total > this->_capacity) {
@@ -380,7 +405,7 @@ namespace rawrbox {
 		}
 
 		virtual void bindBuffers() {
-			auto* context = rawrbox::RENDERER->context();
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
 			constexpr std::array<uint64_t, 2> offset = {0, 0};
@@ -393,13 +418,13 @@ namespace rawrbox {
 		virtual void draw() {
 			if (this->_groups.empty()) return;
 
-			auto* context = rawrbox::RENDERER->context();
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
 
-			const auto& viewProj = rawrbox::RENDERER->getPassCamera()->getViewProjMtx();
+			const rawrbox::Matrix4x4& viewProj = rawrbox::RENDERER->getPassCamera()->getViewProjMtx();
 			this->bindBuffers();
 
-			for (const auto& group : this->_groups) {
+			for (const rawrbox::BatchGroup& group : this->_groups) {
 				const uint32_t end = group.first + group.count;
 
 				bool bound = false;
@@ -416,7 +441,7 @@ namespace rawrbox {
 						++last;
 					}
 
-					auto flags = Diligent::DRAW_FLAG_VERIFY_ALL;
+					Diligent::DRAW_FLAGS flags = Diligent::DRAW_FLAG_VERIFY_ALL;
 					if (bound) flags |= Diligent::DRAW_FLAG_DYNAMIC_RESOURCE_BUFFERS_INTACT;
 
 					if (!bound) {

@@ -19,9 +19,10 @@
 
 #define RB_MAX_BONES_PER_VERTEX            4
 #define RB_RENDER_MAX_BONES_PER_MODEL      150
-#define RB_RENDER_BUFFER_INCREASE_OFFSET   256 // To prevent the vertex / index buffer from resizing too often, increase this value to offset the scaling based on your model needs
+#define RB_RENDER_BUFFER_INCREASE_OFFSET   256 // To prevent the vertex / index buffer from resizing too often, increase this value
 #define RB_RENDER_MAX_INSTANCE_BUFFER_SIZE (64ULL << 20U)
 #define RB_RENDER_GPU_CULL_MIN_INSTANCES   64U
+#define RB_RENDER_MAX_SHADOW_INDICES       (4ULL << 20U)
 // -------------
 
 // SHADERS ------
@@ -46,8 +47,13 @@
 #define RB_RENDER_MAX_OCCLUSION_MESHES 32768U
 // ----------------
 
-#define RB_RENDER_MAX_THREADS  16U
-#define RB_RENDER_MAX_CONTEXTS (RB_RENDER_MAX_THREADS + 2U)
+// THREADING ------
+#define RB_RENDER_MAX_THREADS    16U
+#define RB_RENDER_MAX_CONTEXTS   (RB_RENDER_MAX_THREADS + 2U)
+#define RB_RENDER_MIN_LATE_DRAWS 16U
+
+#define RB_RENDER_CACHE_LINE 64U
+// ----------------
 
 // PROFILER ------
 #define RB_RENDER_PROFILER_FRAMES  4U

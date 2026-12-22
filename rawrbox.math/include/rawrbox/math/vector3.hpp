@@ -118,7 +118,7 @@ namespace rawrbox {
 		[[nodiscard]] VecType clampMagnitude(NumberType max) const {
 			NumberType mag = this->sqrMagnitude();
 			if (mag > max * max) {
-				auto m = static_cast<NumberType>(std::sqrt(mag));
+				NumberType m = static_cast<NumberType>(std::sqrt(mag));
 
 				NumberType xx = this->x / m;
 				NumberType yy = this->y / m;
@@ -172,7 +172,7 @@ namespace rawrbox {
 		[[nodiscard]] NumberType angle(const VecType& target) const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			auto denominator = static_cast<NumberType>(std::sqrt(this->sqrMagnitude() * target.sqrMagnitude()));
+			NumberType denominator = static_cast<NumberType>(std::sqrt(this->sqrMagnitude() * target.sqrMagnitude()));
 			if (denominator < 1e-15F)
 				return rawrbox::ZERO<NumberType>;
 
@@ -183,8 +183,8 @@ namespace rawrbox {
 		[[nodiscard]] VecType rotateAroundOrigin(const VecType& axis, float theta) const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			auto cos_theta = static_cast<NumberType>(std::cos(static_cast<float>(theta)));
-			auto sin_theta = static_cast<NumberType>(std::sin(static_cast<float>(theta)));
+			NumberType cos_theta = static_cast<NumberType>(std::cos(static_cast<float>(theta)));
+			NumberType sin_theta = static_cast<NumberType>(std::sin(static_cast<float>(theta)));
 
 			return ((*this) * cos_theta) + (this->cross(axis) * sin_theta) + (axis * this->dot(axis)) * (rawrbox::ONE<NumberType> - cos_theta);
 		}

@@ -75,7 +75,7 @@ namespace rawrbox {
 
 	// DRAWING ---
 	void UIButton::draw(rawrbox::Stencil& stencil) {
-		const auto& size = this->getContentSize();
+		const rawrbox::Vector2f& size = this->getContentSize();
 
 		// Background ----
 		stencil.drawBox({}, size, this->_backgroundColor); // Fake outline border
@@ -97,7 +97,7 @@ namespace rawrbox {
 		}
 
 		if (!this->_text.empty() && this->_regular != nullptr) {
-			auto progSize = this->_regular->getStringSize(this->_text);
+			rawrbox::Vector2f progSize = this->_regular->getStringSize(this->_text);
 
 			// No icon, center text
 			if (this->_texture == nullptr) {
@@ -110,17 +110,17 @@ namespace rawrbox {
 
 		// Overlay on top
 		if (!this->_enabled) {
-			stencil.drawBox({}, size, Color::RGBAHex(0x000000AF));
+			stencil.drawBox({}, size, rawrbox::Color::RGBAHex(0x000000AF));
 		} else if (this->hovering()) {
-			stencil.drawBox({}, size, Color::RGBAHex(0x0000001A));
+			stencil.drawBox({}, size, rawrbox::Color::RGBAHex(0x0000001A));
 		}
 	}
 
 	void UIButton::afterDraw(rawrbox::Stencil& stencil) {
 		if (this->_overlay == nullptr) return;
 
-		const auto& size = this->getSize();
-		stencil.drawTexture({}, size, *this->_overlay, Color::RGBAHex(0xFFFFFF0A), {}, {static_cast<float>(size.x) / static_cast<float>(this->_overlay->getSize().x / 2), static_cast<float>(size.y) / static_cast<float>(this->_overlay->getSize().y / 2)});
+		const rawrbox::Vector2f& size = this->getSize();
+		stencil.drawTexture({}, size, *this->_overlay, rawrbox::Color::RGBAHex(0xFFFFFF0A), {}, {static_cast<float>(size.x) / static_cast<float>(this->_overlay->getSize().x / 2), static_cast<float>(size.y) / static_cast<float>(this->_overlay->getSize().y / 2)});
 	}
 	// ---------
 

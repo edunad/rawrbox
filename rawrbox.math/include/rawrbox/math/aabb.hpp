@@ -78,7 +78,7 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] AABB_t<NumberType> mask(const AABB_t<NumberType>& other) const {
-			auto masked = *this;
+			AABBType masked = *this;
 
 			if (masked.right() < other.left()) masked = {other.left(), other.top(), 0, 0};
 			if (masked.bottom() < other.top()) masked = {other.left(), other.top(), 0, 0};

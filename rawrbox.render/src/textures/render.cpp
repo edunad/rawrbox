@@ -52,7 +52,7 @@ namespace rawrbox {
 	// ------ RENDER
 	void TextureRender::startRecord(bool clear, size_t renderTargets) {
 		if (this->_recording) RAWRBOX_CRITICAL("Already recording");
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		// BARRIER ----
 		rawrbox::BarrierUtils::barrier(this->_barrierWrite);
@@ -78,8 +78,8 @@ namespace rawrbox {
 
 	void TextureRender::stopRecord() {
 		if (!this->_recording) RAWRBOX_CRITICAL("Not recording");
-		auto* pRTV = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
-		auto* depth = rawrbox::RENDERER->swapChain()->GetDepthBufferDSV();
+		Diligent::ITextureView* pRTV = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
+		Diligent::ITextureView* depth = rawrbox::RENDERER->swapChain()->GetDepthBufferDSV();
 
 		rawrbox::RENDERER->context()->SetRenderTargets(1, &pRTV, depth, Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY); // Restore
 
@@ -155,7 +155,7 @@ namespace rawrbox {
 	}
 
 	void TextureRender::addView(size_t index, Diligent::TEXTURE_VIEW_TYPE format) {
-		auto* tex = this->getTexture(index);
+		Diligent::ITexture* tex = this->getTexture(index);
 		if (tex == nullptr) RAWRBOX_CRITICAL("Invalid texture index '{}'! Did you call 'addTexture`?", index);
 
 		this->_viewTypes.emplace_back(index, format);
@@ -175,8 +175,8 @@ namespace rawrbox {
 		this->_data.size = size;
 		if (this->_formats.empty()) return; // Not uploaded yet
 
-		const auto formats = std::move(this->_formats);
-		const auto viewTypes = std::move(this->_viewTypes);
+		const std::vector<std::pair<Diligent::TEXTURE_FORMAT, Diligent::BIND_FLAGS>> formats = std::move(this->_formats);
+		const std::vector<std::pair<size_t, Diligent::TEXTURE_VIEW_TYPE>> viewTypes = std::move(this->_viewTypes);
 
 		this->_formats.clear();
 		this->_viewTypes.clear();
@@ -204,7 +204,7 @@ namespace rawrbox {
 	void TextureRender::upload(Diligent::TEXTURE_FORMAT format, uint32_t /*flags*/) {
 		if (format == Diligent::TEXTURE_FORMAT::TEX_FORMAT_UNKNOWN) RAWRBOX_CRITICAL("Invalid format");
 
-		const auto view = this->addTexture(format);
+		const size_t view = this->addTexture(format);
 		this->addView(view, Diligent::TEXTURE_VIEW_RENDER_TARGET);
 		this->addView(view, Diligent::TEXTURE_VIEW_SHADER_RESOURCE);
 

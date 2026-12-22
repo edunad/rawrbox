@@ -30,7 +30,7 @@ TEST_CASE("CONSOLE should behave as expected", "[rawrbox::CONSOLE]") {
 		REQUIRE(console->hasCommand("var_test") == true);
 		REQUIRE(OK == false);
 
-		auto ex = console->executeCommand({"var_test", "true"});
+		std::pair<bool, std::string> ex = console->executeCommand({"var_test", "true"});
 		REQUIRE(ex.first == true);
 		REQUIRE(ex.second.empty());
 		REQUIRE(OK == true);
@@ -76,12 +76,12 @@ TEST_CASE("CONSOLE should behave as expected", "[rawrbox::CONSOLE]") {
 	SECTION("rawrbox::executeCommand") {
 		REQUIRE(console->getLogs().empty() == true);
 
-		auto ex = console->executeCommand({"echo"});
+		std::pair<bool, std::string> ex = console->executeCommand({"echo"});
 
 		REQUIRE(ex.first == false);
 		REQUIRE(ex.second == "Missing argument");
 
-		auto ex2 = console->executeCommand({"echo", "test"});
+		std::pair<bool, std::string> ex2 = console->executeCommand({"echo", "test"});
 		REQUIRE(ex2.first == true);
 		REQUIRE(ex2.second.empty());
 

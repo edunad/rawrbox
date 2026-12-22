@@ -79,24 +79,24 @@ namespace rawrbox {
 	};
 
 	void CALLBACK streamClose(void* user) {
-		std::unique_ptr<BASSFileStream> file(static_cast<BASSFileStream*>(user));
+		std::unique_ptr<rawrbox::BASSFileStream> file(static_cast<rawrbox::BASSFileStream*>(user));
 	}
 
 	QWORD CALLBACK streamLength(void* user) {
-		return static_cast<BASSFileStream*>(user)->stream->size();
+		return static_cast<rawrbox::BASSFileStream*>(user)->stream->size();
 	}
 
 	DWORD CALLBACK streamRead(void* buffer, DWORD length, void* user) {
-		auto* file = static_cast<BASSFileStream*>(user);
+		rawrbox::BASSFileStream* file = static_cast<rawrbox::BASSFileStream*>(user);
 
-		const auto read = file->stream->read(file->position, static_cast<uint8_t*>(buffer), length);
+		const size_t read = file->stream->read(file->position, static_cast<uint8_t*>(buffer), length);
 		file->position += read;
 
 		return static_cast<DWORD>(read);
 	}
 
 	BOOL CALLBACK streamSeek(QWORD offset, void* user) {
-		auto* file = static_cast<BASSFileStream*>(user);
+		rawrbox::BASSFileStream* file = static_cast<rawrbox::BASSFileStream*>(user);
 		if (offset > file->stream->size()) return FALSE;
 
 		file->position = offset;
@@ -112,7 +112,7 @@ namespace rawrbox {
 	// ----------------
 
 	void BASS::initialize() {
-		auto fxVersion = HIWORD(BASS_FX_GetVersion());
+		uint16_t fxVersion = HIWORD(BASS_FX_GetVersion());
 		if (fxVersion != BASSVERSION) RAWRBOX_CRITICAL("BASS Version missmatch! FX [{}] | BASS [{}]", fxVersion, BASSVERSION);
 
 		BASS::_initialized = (BASS_Init(-1, 44100, BASS_DEVICE_3D, nullptr, nullptr) != 0);
@@ -148,10 +148,10 @@ namespace rawrbox {
 		ZoneScopedN("BASS::loadSound");
 		ZoneText(pth.c_str(), pth.size());
 
-		auto stream = rawrbox::VFS::open(path);
+		std::unique_ptr<rawrbox::VFSStream> stream = rawrbox::VFS::open(path);
 		if (stream == nullptr) RAWRBOX_CRITICAL("File '{}' not found!", pth);
 
-		const auto size = stream->size();
+		const uint64_t size = stream->size();
 		if (path.generic_string().rfind(".3D") != std::string::npos) flags |= SoundFlags::SOUND_3D;
 
 		const bool is3D = (flags & SoundFlags::SOUND_3D) > 0;
@@ -160,10 +160,10 @@ namespace rawrbox {
 		bool shouldStream = size > RB_BASS_MAX_LOCAL_SIZE;
 
 		HSAMPLE sample = 0;
-		const auto bassFlags = is3D ? BASS_SAMPLE_3D | BASS_SAMPLE_MONO | BASS_SAMPLE_OVER_DIST | BASS_SAMPLE_MUTEMAX : BASS_SAMPLE_OVER_POS;
+		const int bassFlags = is3D ? BASS_SAMPLE_3D | BASS_SAMPLE_MONO | BASS_SAMPLE_OVER_DIST | BASS_SAMPLE_MUTEMAX : BASS_SAMPLE_OVER_POS;
 
 		if (shouldStream) {
-			auto file = std::make_unique<BASSFileStream>();
+			std::unique_ptr<rawrbox::BASSFileStream> file = std::make_unique<rawrbox::BASSFileStream>();
 			file->stream = std::move(stream);
 
 			sample = BASS_StreamCreateFileUser(STREAMFILE_NOBUFFER, bassFlags, &STREAM_PROCS, file.release());
@@ -204,7 +204,7 @@ namespace rawrbox {
 		bool bpmDetection = (flags & SoundFlags::BPM_DETECTION) > 0;
 		bool noBlock = (flags & SoundFlags::NO_BLOCK) > 0;
 
-		auto bassFlags = BASS_SAMPLE_LOOP;
+		int bassFlags = BASS_SAMPLE_LOOP;
 		if (noBlock) bassFlags |= BASS_STREAM_BLOCK | BASS_STREAM_AUTOFREE;
 		if (is3D) bassFlags |= BASS_SAMPLE_3D | BASS_SAMPLE_MONO | BASS_SAMPLE_OVER_DIST | BASS_SAMPLE_MUTEMAX;
 
@@ -255,7 +255,7 @@ namespace rawrbox {
 	void BASS::setListenerLocation(const rawrbox::Vector3f& location, const rawrbox::Vector3f& front, const rawrbox::Vector3f& up) {
 		if (!BASS::_initialized) return;
 
-		auto velo = location - BASS::_oldLocation;
+		rawrbox::Vector3f velo = location - BASS::_oldLocation;
 		BASS::_oldLocation = location;
 
 		BASS_3DVECTOR Bass_Player = {location.x, location.y, location.z};

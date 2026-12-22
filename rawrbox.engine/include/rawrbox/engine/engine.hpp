@@ -17,7 +17,7 @@ namespace rawrbox {
 	protected:
 		static constexpr float MAX_FRAME_TIME = 0.25F; // Prevent infinite death loop
 
-		std::atomic<rawrbox::ENGINE_THREADS> _shutdown = ENGINE_THREADS::NONE;
+		std::atomic<rawrbox::ENGINE_THREADS> _shutdown = rawrbox::ENGINE_THREADS::NONE;
 		float _deltaTimeAccumulator = 0;
 
 		uint32_t _tps = 66;

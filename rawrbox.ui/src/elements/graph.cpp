@@ -63,7 +63,7 @@ namespace rawrbox {
 
 	// DRAW ----
 	void UIGraph::update() {
-		auto size = this->getSize();
+		rawrbox::Vector2f size = this->getSize();
 
 		float stepWidth = size.x / static_cast<float>(this->_categories.front()->smoothed.size());
 		float stepHight = size.y / this->_highestValue;
@@ -74,14 +74,14 @@ namespace rawrbox {
 		this->_vertCats.clear();
 		this->_totalTimes = {0};
 
-		for (auto& cat : this->_categories) {
+		for (std::unique_ptr<rawrbox::UIGraphCategory>& cat : this->_categories) {
 			// get every category and create a tmp buffer
 
 			std::array<rawrbox::Vector2f, rawrbox::UIGraphCategory::ENTRY_COUNT> verts = {};
 			for (size_t indexEntry = 0; indexEntry < rawrbox::UIGraphCategory::ENTRY_COUNT; indexEntry++) {
 				// add the time to the total
 				this->_totalTimes[indexEntry] += cat->smoothed[indexEntry];
-				auto timeTotal = cat->smoothed[indexEntry];
+				float timeTotal = cat->smoothed[indexEntry];
 
 				// clamp it to make sure it doesn't render funny at peaks
 				if (timeTotal > this->_highestValue) {
@@ -109,7 +109,7 @@ namespace rawrbox {
 		}
 
 		// force new frame, even if they didn't push times
-		for (auto& cat : this->_categories) {
+		for (std::unique_ptr<rawrbox::UIGraphCategory>& cat : this->_categories) {
 			if (this->_smoothSize > 0) {
 				// use double to allow for bigger numbers
 				double total = 0;
@@ -132,7 +132,7 @@ namespace rawrbox {
 	void UIGraph::draw(rawrbox::Stencil& stencil) {
 		if (this->_categories.empty()) return;
 
-		auto size = this->getSize();
+		rawrbox::Vector2f size = this->getSize();
 
 		// BG ---
 		stencil.drawBox({}, size, rawrbox::Colors::Gray() * 0.2F);
@@ -143,7 +143,7 @@ namespace rawrbox {
 			std::vector<rawrbox::UIGraphData> lines = {};
 
 			for (size_t indexCat = 0; indexCat < this->_categories.size(); indexCat++) {
-				auto& cat = this->_categories[indexCat];
+				std::unique_ptr<rawrbox::UIGraphCategory>& cat = this->_categories[indexCat];
 				if (this->_vertCats.empty()) continue;
 
 				rawrbox::UIGraphData l;
@@ -160,10 +160,10 @@ namespace rawrbox {
 				    return a.height > b.height;
 			    });
 
-			for (auto& l : lines) {
+			for (rawrbox::UIGraphData& l : lines) {
 				if (this->_style == rawrbox::UIGraphStyle::BLOCK) {
 					rawrbox::Polygon poly;
-					auto col = l.col * 0.25F;
+					rawrbox::Colorf col = l.col * 0.25F;
 					col.a = 1.F;
 
 					poly.verts = {
@@ -186,8 +186,8 @@ namespace rawrbox {
 		// Draw legends ---
 		if (this->_showLegend) {
 			float y = 5;
-			for (const auto& cat : this->_categories) {
-				Vector2f tpos = {size.x - this->_font->getStringSize(cat->getName()).x - 5 - 4 - 5, y};
+			for (const std::unique_ptr<rawrbox::UIGraphCategory>& cat : this->_categories) {
+				rawrbox::Vector2f tpos = {size.x - this->_font->getStringSize(cat->getName()).x - 5 - 4 - 5, y};
 
 				stencil.drawText(*this->_font, cat->getName(), tpos + this->_textShadow, this->_textShadowColor);
 				stencil.drawText(*this->_font, cat->getName(), tpos, this->_textColor);
@@ -197,11 +197,11 @@ namespace rawrbox {
 			}
 		}
 
-		for (auto& pair : this->texts) {
+		for (std::pair<std::string, float>& pair : this->texts) {
 			const float stepHeight = size.y / this->_highestValue;
 			float y = size.y - (pair.second * stepHeight);
 
-			stencil.drawText(*this->_font, pair.first, this->_textShadow + Vector2f(0, y), this->_textShadowColor);
+			stencil.drawText(*this->_font, pair.first, this->_textShadow + rawrbox::Vector2f(0, y), this->_textShadowColor);
 			stencil.drawText(*this->_font, pair.first, {0, y}, this->_textColor);
 			stencil.drawBox({0, y + this->_font->getLineHeight()}, {size.x, 2});
 		}

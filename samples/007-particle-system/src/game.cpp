@@ -14,9 +14,9 @@
 namespace particle_system {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("PARTICLE TEST");
@@ -30,10 +30,10 @@ namespace particle_system {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->addPlugin<rawrbox::ParticleEnginePlugin>();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
@@ -46,7 +46,7 @@ namespace particle_system {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -5.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -96,7 +96,7 @@ namespace particle_system {
 		if (this->_ready) return;
 
 		// Setup model --
-		const auto mesh = rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F});
+		const rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F});
 
 		this->_model->addMesh(mesh);
 		this->_model->upload();
@@ -107,7 +107,7 @@ namespace particle_system {
 		this->_text->upload();
 		// ------
 
-		auto* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/particles.png")->get();
+		rawrbox::TextureBase* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/particles.png")->get();
 
 		// Setup emitter ---
 		{
@@ -178,7 +178,7 @@ namespace particle_system {
 		rawrbox::Window::update();
 		if (!this->_ready) return;
 
-		const auto f = static_cast<float>(rawrbox::FRAME);
+		const float f = static_cast<float>(rawrbox::FRAME);
 		if (this->_emitter != nullptr) this->_emitter->setPos(rawrbox::Vector3f(std::cos(f) * 2.F, 0, std::sin(f) * 2.F));
 	}
 
@@ -194,7 +194,7 @@ namespace particle_system {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		if (stencil == nullptr) return;
 
 		stencil->drawText(fmt::format("[F1] PAUSED: {}", this->_paused), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);

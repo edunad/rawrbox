@@ -54,12 +54,13 @@ TEST_CASE("Mod should behave as expected", "[rawrbox::Mod]") {
 
 		REQUIRE(rawrbox::readModPriority(R"({"name": "my mod", "priority": 2})") == 2);
 		// ---------
-		std::ofstream("./rawrbox-tests-mod/mod.json", std::ios::binary | std::ios::trunc) << R"({"name": "My Mod", "author": "FailCake", "description": "A test mod", "repo": "https://github.com/edunad/rawrbox"})";
+		std::ofstream("./rawrbox-tests-mod/mod.json", std::ios::binary | std::ios::trunc) << R"({"name": "My Mod", "author": "FailCake", "version": "1.2.0", "description": "A test mod", "repo": "https://github.com/edunad/rawrbox"})";
 
 		const auto full = rawrbox::SCRIPTING::loadMetadata("./rawrbox-tests-mod");
 		REQUIRE(full.has_value());
 		REQUIRE(full->name == "My Mod");
 		REQUIRE(full->author == "FailCake");
+		REQUIRE(full->version == "1.2.0");
 		REQUIRE(full->description == "A test mod");
 		REQUIRE(full->repo == "https://github.com/edunad/rawrbox");
 		REQUIRE(full->priority == 0);
@@ -68,6 +69,7 @@ TEST_CASE("Mod should behave as expected", "[rawrbox::Mod]") {
 
 		const auto minimal = rawrbox::SCRIPTING::loadMetadata("./rawrbox-tests-mod");
 		REQUIRE(minimal.has_value());
+		REQUIRE(minimal->version.empty());
 		REQUIRE_FALSE(minimal->description.has_value());
 		REQUIRE_FALSE(minimal->repo.has_value());
 		// ---------

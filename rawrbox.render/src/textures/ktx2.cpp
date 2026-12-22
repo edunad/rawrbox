@@ -7,7 +7,7 @@
 namespace rawrbox {
 	// NOLINTBEGIN(modernize-pass-by-value)
 	TextureKTX2::TextureKTX2(const std::filesystem::path& filePath, bool useFallback) : _filePath(filePath) {
-		const auto data = rawrbox::FileUtils::getRawData(filePath);
+		const std::vector<uint8_t> data = rawrbox::FileUtils::getRawData(filePath);
 		this->internalLoad(data.data(), data.size(), useFallback);
 	}
 

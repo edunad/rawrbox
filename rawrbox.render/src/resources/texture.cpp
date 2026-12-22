@@ -13,7 +13,7 @@ namespace rawrbox {
 
 	bool ResourceTexture::load(const std::vector<uint8_t>& buffer) {
 		const rawrbox::TEXTURE_TYPE type = this->filePath.generic_string().rfind(".vertex.") != std::string::npos ? rawrbox::TEXTURE_TYPE::VERTEX : rawrbox::TEXTURE_TYPE::PIXEL;
-		const auto imageType = rawrbox::TextureUtils::getImageType(buffer);
+		const rawrbox::ImageType imageType = rawrbox::TextureUtils::getImageType(buffer);
 		const uint32_t spriteSize = this->flags & ~(rawrbox::TextureFlags::DYNAMIC | rawrbox::TextureFlags::NO_MIPMAPS);
 
 		if (imageType == rawrbox::ImageType::IMAGE_GIF) {

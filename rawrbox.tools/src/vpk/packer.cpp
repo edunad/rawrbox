@@ -37,15 +37,15 @@ int gltfpack(const char* input, const char* output, const char* report, Settings
 namespace rawrbox {
 	VPKPacker::VPKPacker(rawrbox::VPKPackSettings settings) : _settings(std::move(settings)) {
 		if (this->_settings.inputs.empty()) RAWRBOX_CRITICAL("Missing input folders");
-		for (const auto& input : this->_settings.inputs) {
+		for (const std::pair<std::string, std::filesystem::path>& input : this->_settings.inputs) {
 			if (!std::filesystem::is_directory(input.second)) RAWRBOX_CRITICAL("Input folder '{}' not found", input.second.generic_string());
 		}
 
 		if (this->_settings.output.empty()) RAWRBOX_CRITICAL("Missing output VPK");
 		if (this->_settings.cache.empty()) RAWRBOX_CRITICAL("Missing cache folder"); // Used for CMAKE development
 
-		for (auto* globs : {&this->_settings.raw, &this->_settings.data, &this->_settings.preload}) {
-			for (auto& glob : *globs) {
+		for (std::vector<std::string>* globs : {&this->_settings.raw, &this->_settings.data, &this->_settings.preload}) {
+			for (std::string& glob : *globs) {
 				glob = rawrbox::StrUtils::toLower(glob);
 			}
 		}
@@ -56,8 +56,8 @@ namespace rawrbox {
 	void VPKPacker::collectFiles() {
 		std::unordered_map<std::string, size_t> indexes = {};
 
-		for (const auto& input : this->_settings.inputs) {
-			for (const auto& entry : std::filesystem::recursive_directory_iterator(input.second)) {
+		for (const std::pair<std::string, std::filesystem::path>& input : this->_settings.inputs) {
+			for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(input.second)) {
 				if (!entry.is_regular_file()) continue;
 
 				rawrbox::VPKPackFile file = {};
@@ -65,7 +65,7 @@ namespace rawrbox {
 				file.source = entry.path();
 				file.data = this->matches(this->_settings.data, file.path);
 
-				const auto extension = std::filesystem::path(file.path).extension();
+				const std::filesystem::path extension = std::filesystem::path(file.path).extension();
 				if (!this->matches(this->_settings.raw, file.path)) {
 					if ((extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".tga") && file.path.find(".vertex.") == std::string::npos) file.type = rawrbox::VPKPackType::TEXTURE;
 					if (extension == ".gltf" || extension == ".glb") file.type = rawrbox::VPKPackType::MODEL;
@@ -88,8 +88,8 @@ namespace rawrbox {
 		}
 
 		// DATA TEXTURES (normal, occlusion, metallic, roughness, etc) ---
-		for (const auto& file : this->_files) {
-			const auto extension = std::filesystem::path(file.path).extension();
+		for (const rawrbox::VPKPackFile& file : this->_files) {
+			const std::filesystem::path extension = std::filesystem::path(file.path).extension();
 			if (extension != ".gltf" && extension != ".glb") continue;
 
 			glz::generic_i64 json = {};
@@ -100,13 +100,13 @@ namespace rawrbox {
 
 			if (!json.contains("images")) continue;
 
-			auto& images = json["images"].get_array();
-			const auto folder = std::filesystem::path(file.path).parent_path();
+			glz::generic_i64::array_t& images = json["images"].get_array();
+			const std::filesystem::path folder = std::filesystem::path(file.path).parent_path();
 
-			for (const auto index : this->getDataImages(json)) {
+			for (const int64_t index : this->getDataImages(json)) {
 				if (index < 0 || static_cast<size_t>(index) >= images.size() || !images[static_cast<size_t>(index)].contains("uri")) continue;
 
-				const auto& uri = images[static_cast<size_t>(index)]["uri"].get<std::string>();
+				const std::string& uri = images[static_cast<size_t>(index)]["uri"].get<std::string>();
 				if (uri.starts_with("data:")) continue;
 
 				const auto& found = indexes.find(rawrbox::VFS::normalize(folder / this->decodeURI(uri)));
@@ -117,13 +117,13 @@ namespace rawrbox {
 	}
 
 	void VPKPacker::process(rawrbox::VPKPackFile& file) {
-		const auto key = this->getCacheKey(file);
-		const auto folder = this->_settings.cache / key;
+		const std::string key = this->getCacheKey(file);
+		const std::filesystem::path folder = this->_settings.cache / key;
 
 		if (std::filesystem::exists(folder)) {
 			file.cached = true;
 		} else {
-			const auto temp = this->_settings.cache / fmt::format("{}.{}.tmp", key, rawrbox::MD5::toString(rawrbox::MD5::calculate(std::bit_cast<const uint8_t*>(file.path.data()), file.path.size())));
+			const std::filesystem::path temp = this->_settings.cache / fmt::format("{}.{}.tmp", key, rawrbox::MD5::toString(rawrbox::MD5::calculate(std::bit_cast<const uint8_t*>(file.path.data()), file.path.size())));
 			std::filesystem::remove_all(temp);
 			std::filesystem::create_directories(temp);
 
@@ -155,15 +155,15 @@ namespace rawrbox {
 			}
 		}
 
-		const auto parent = std::filesystem::path(file.path).parent_path();
-		for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+		const std::filesystem::path parent = std::filesystem::path(file.path).parent_path();
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder)) {
 			file.outputs.emplace_back(rawrbox::VFS::normalize(parent / entry.path().filename()), entry.path());
 		}
 	}
 
 	void VPKPacker::processLUA(const rawrbox::VPKPackFile& file, const std::filesystem::path& folder) {
 #ifdef RAWRBOX_SCRIPTING
-		const auto source = rawrbox::VFS::read(file.source);
+		const std::vector<uint8_t> source = rawrbox::VFS::read(file.source);
 
 		std::string bytecode = {};
 		try {
@@ -182,12 +182,12 @@ namespace rawrbox {
 		basisu::image image = {};
 		if (!this->decodeImage(rawrbox::VFS::read(file.source), image)) RAWRBOX_CRITICAL("Failed to decode texture '{}'", file.path);
 
-		const auto ktx2 = this->encodeTexture(file.path, image, file.data);
+		const std::vector<uint8_t> ktx2 = this->encodeTexture(file.path, image, file.data);
 		if (!rawrbox::FileUtils::saveData(folder / std::filesystem::path(file.path).filename(), ktx2)) RAWRBOX_CRITICAL("Failed to write texture '{}'", file.path);
 	}
 
 	void VPKPacker::processModel(const rawrbox::VPKPackFile& file, const std::filesystem::path& folder) {
-		const auto output = folder / std::filesystem::path(file.path).filename();
+		const std::filesystem::path output = folder / std::filesystem::path(file.path).filename();
 
 		Settings settings = defaults();
 		settings.keep_nodes = true;
@@ -212,7 +212,7 @@ namespace rawrbox {
 	}
 
 	void VPKPacker::processEmbeddedTextures(const rawrbox::VPKPackFile& file, const std::filesystem::path& glb) {
-		auto data = rawrbox::VFS::read(glb);
+		std::vector<uint8_t> data = rawrbox::VFS::read(glb);
 
 		// https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#binary-gltf-layout
 		const auto readU32 = [&data](size_t offset) -> uint32_t {
@@ -240,8 +240,8 @@ namespace rawrbox {
 		if (!json.contains("images") || !json.contains("bufferViews") || !json.contains("buffers") || json["buffers"].get_array().empty() || json["buffers"][0].contains("uri")) return;
 
 		const auto slice = [&bin, &file](const glz::generic_i64& range) -> std::span<const uint8_t> {
-			const auto offset = range.contains("byteOffset") ? static_cast<uint64_t>(range["byteOffset"].as<int64_t>()) : 0;
-			const auto length = static_cast<uint64_t>(range["byteLength"].as<int64_t>());
+			const uint64_t offset = range.contains("byteOffset") ? static_cast<uint64_t>(range["byteOffset"].as<int64_t>()) : 0;
+			const uint64_t length = static_cast<uint64_t>(range["byteLength"].as<int64_t>());
 			if (offset + length > bin.size())
 				RAWRBOX_CRITICAL("Invalid GLB '{}', buffer view outside of the binary chunk", file.path);
 
@@ -250,17 +250,17 @@ namespace rawrbox {
 		// --------------
 
 		// ENCODE TEXTURES ---
-		const auto dataImages = this->getDataImages(json);
+		const std::unordered_set<int64_t> dataImages = this->getDataImages(json);
 
-		auto& views = json["bufferViews"].get_array();
-		auto& images = json["images"].get_array();
+		glz::generic_i64::array_t& views = json["bufferViews"].get_array();
+		glz::generic_i64::array_t& images = json["images"].get_array();
 
 		std::unordered_map<size_t, std::vector<uint8_t>> encoded = {};
 		for (size_t i = 0; i < images.size(); i++) {
-			auto& image = images[i];
+			glz::generic_i64& image = images[i];
 			if (!image.contains("bufferView")) continue;
 
-			const auto viewIndex = static_cast<size_t>(image["bufferView"].as<int64_t>());
+			const size_t viewIndex = static_cast<size_t>(image["bufferView"].as<int64_t>());
 
 			basisu::image decoded = {};
 			if (!this->decodeImage(slice(views.at(viewIndex)), decoded)) continue;
@@ -277,14 +277,14 @@ namespace rawrbox {
 		const auto append = [&newBin](std::span<const uint8_t> bytes) -> int64_t {
 			newBin.resize((newBin.size() + 3) & ~static_cast<size_t>(3), 0);
 
-			const auto offset = static_cast<int64_t>(newBin.size());
+			const int64_t offset = static_cast<int64_t>(newBin.size());
 			newBin.insert(newBin.end(), bytes.begin(), bytes.end());
 
 			return offset;
 		};
 
 		for (size_t i = 0; i < views.size(); i++) {
-			auto& view = views[i];
+			glz::generic_i64& view = views[i];
 
 			if (view.contains("buffer") && view["buffer"].as<int64_t>() == 0) {
 				const auto& replacement = encoded.find(i);
@@ -297,10 +297,10 @@ namespace rawrbox {
 			}
 
 			if (!view.contains("extensions")) continue;
-			for (const auto* extension : {"EXT_meshopt_compression", "KHR_meshopt_compression"}) {
+			for (const char* extension : {"EXT_meshopt_compression", "KHR_meshopt_compression"}) {
 				if (!view["extensions"].contains(extension)) continue;
 
-				auto& compression = view["extensions"][extension];
+				glz::generic_i64& compression = view["extensions"][extension];
 				if (compression["buffer"].as<int64_t>() != 0) continue;
 
 				compression["byteOffset"] = append(slice(compression));
@@ -312,10 +312,10 @@ namespace rawrbox {
 		// --------------
 
 		// WRITE ---
-		auto jsonText = glz::write_json(json);
+		std::expected<std::string, glz::error_ctx> jsonText = glz::write_json(json);
 		if (!jsonText) RAWRBOX_CRITICAL("Failed to write GLB '{}' json", file.path);
 
-		auto& text = jsonText.value();
+		std::string& text = jsonText.value();
 		text.resize((text.size() + 3) & ~static_cast<size_t>(3), ' ');
 
 		std::vector<uint8_t> out(28 + text.size() + newBin.size());
@@ -385,12 +385,12 @@ namespace rawrbox {
 		basisu::basis_compressor compressor = {};
 		if (!compressor.init(params) || compressor.process() != basisu::basis_compressor::cECSuccess) RAWRBOX_CRITICAL("Failed to encode texture '{}'", name);
 
-		const auto& ktx2 = compressor.get_output_ktx2_file();
+		const basisu::uint8_vec& ktx2 = compressor.get_output_ktx2_file();
 		return {ktx2.begin(), ktx2.end()};
 	}
 
 	bool VPKPacker::readModelJson(const std::filesystem::path& source, glz::generic_i64& json) const {
-		const auto data = rawrbox::VFS::read(source);
+		const std::vector<uint8_t> data = rawrbox::VFS::read(source);
 		std::string_view text(std::bit_cast<const char*>(data.data()), data.size());
 
 		// GLB, only the json chunk ---
@@ -426,13 +426,13 @@ namespace rawrbox {
 	std::vector<std::filesystem::path> VPKPacker::getExternalFiles(glz::generic_i64& json, const std::filesystem::path& folder, bool images) const {
 		std::vector<std::filesystem::path> files = {};
 
-		for (const auto* category : {"buffers", "images"}) {
+		for (const char* category : {"buffers", "images"}) {
 			if (!json.contains(category) || (!images && std::string_view(category) == "images")) continue;
 
-			for (auto& entry : json[category].get_array()) {
+			for (glz::generic_i64& entry : json[category].get_array()) {
 				if (!entry.contains("uri")) continue;
 
-				const auto& uri = entry["uri"].get<std::string>();
+				const std::string& uri = entry["uri"].get<std::string>();
 				if (!uri.starts_with("data:")) files.push_back(folder / this->decodeURI(uri));
 			}
 		}
@@ -444,8 +444,8 @@ namespace rawrbox {
 		std::unordered_set<int64_t> images = {};
 		if (!json.contains("materials") || !json.contains("textures")) return images;
 
-		auto& textures = json["textures"].get_array();
-		for (auto& material : json["materials"].get_array()) {
+		glz::generic_i64::array_t& textures = json["textures"].get_array();
+		for (glz::generic_i64& material : json["materials"].get_array()) {
 			std::vector<glz::generic_i64*> references = {};
 			if (material.contains("normalTexture"))
 				references.push_back(&material["normalTexture"]);
@@ -456,12 +456,12 @@ namespace rawrbox {
 			if (material.contains("pbrMetallicRoughness") && material["pbrMetallicRoughness"].contains("metallicRoughnessTexture"))
 				references.push_back(&material["pbrMetallicRoughness"]["metallicRoughnessTexture"]);
 
-			for (auto* reference : references) {
-				auto& texture = textures.at(static_cast<size_t>(reference->at("index").as<int64_t>()));
+			for (glz::generic_i64* reference : references) {
+				glz::generic_i64& texture = textures.at(static_cast<size_t>(reference->at("index").as<int64_t>()));
 				if (texture.contains("source")) images.insert(texture["source"].as<int64_t>());
 
 				if (!texture.contains("extensions")) continue;
-				for (const auto* extension : {"EXT_texture_webp", "KHR_texture_basisu"}) {
+				for (const char* extension : {"EXT_texture_webp", "KHR_texture_basisu"}) {
 					if (texture["extensions"].contains(extension))
 						images.insert(texture["extensions"][extension]["source"].as<int64_t>());
 				}
@@ -474,7 +474,7 @@ namespace rawrbox {
 	std::string VPKPacker::getCacheKey(const rawrbox::VPKPackFile& file) const {
 		rawrbox::MD5 md5 = {};
 
-		auto options = fmt::format("v5|{}|{}|{}|{}|{}|{}", BASISU_LIB_VERSION, MESHOPTIMIZER_VERSION, std::filesystem::path(file.path).filename().generic_string(), static_cast<int>(file.type), this->_settings.compress, file.data);
+		std::string options = fmt::format("v5|{}|{}|{}|{}|{}|{}", BASISU_LIB_VERSION, MESHOPTIMIZER_VERSION, std::filesystem::path(file.path).filename().generic_string(), static_cast<int>(file.type), this->_settings.compress, file.data);
 
 #ifdef RAWRBOX_SCRIPTING
 		if (file.type == rawrbox::VPKPackType::SCRIPT) {
@@ -487,14 +487,14 @@ namespace rawrbox {
 #endif
 		md5.update(std::bit_cast<const uint8_t*>(options.data()), options.size());
 
-		const auto data = rawrbox::VFS::read(file.source);
+		const std::vector<uint8_t> data = rawrbox::VFS::read(file.source);
 		md5.update(data.data(), data.size());
 
 		// External files ---
 		glz::generic_i64 json = {};
 		if (file.type == rawrbox::VPKPackType::MODEL && this->readModelJson(file.source, json)) {
-			for (const auto& external : this->getExternalFiles(json, file.source.parent_path(), std::filesystem::path(file.path).extension() == ".glb")) {
-				const auto externalData = rawrbox::VFS::read(external);
+			for (const std::filesystem::path& external : this->getExternalFiles(json, file.source.parent_path(), std::filesystem::path(file.path).extension() == ".glb")) {
+				const std::vector<uint8_t> externalData = rawrbox::VFS::read(external);
 				md5.update(externalData.data(), externalData.size());
 			}
 		}
@@ -516,12 +516,12 @@ namespace rawrbox {
 			BS::thread_pool<> pool(std::max(1U, std::thread::hardware_concurrency()));
 			std::vector<std::future<void>> jobs = {};
 
-			for (auto& file : this->_files) {
+			for (rawrbox::VPKPackFile& file : this->_files) {
 				if (file.type == rawrbox::VPKPackType::COPY) continue;
 				jobs.push_back(pool.submit_task([this, &file]() { this->process(file); }));
 			}
 
-			for (auto& job : jobs) {
+			for (std::future<void>& job : jobs) {
 				job.get();
 			}
 		}
@@ -529,14 +529,14 @@ namespace rawrbox {
 
 		// CLEANUP CACHE ---
 		std::set<std::filesystem::path> used = {};
-		for (const auto& file : this->_files) {
-			for (const auto& output : file.outputs) {
+		for (const rawrbox::VPKPackFile& file : this->_files) {
+			for (const std::pair<std::string, std::filesystem::path>& output : file.outputs) {
 				used.insert(output.second.parent_path());
 			}
 		}
 
-		for (const auto& entry : std::filesystem::directory_iterator(this->_settings.cache)) {
-			const auto name = entry.path().filename().string();
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(this->_settings.cache)) {
+			const std::string name = entry.path().filename().string();
 			if (name.size() < 32 || !std::all_of(name.begin(), name.begin() + 32, [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; })) continue;
 			if (!used.contains(entry.path())) std::filesystem::remove_all(entry.path());
 		}
@@ -544,12 +544,12 @@ namespace rawrbox {
 
 		// ENTRIES ---
 		std::map<std::string, std::filesystem::path> entries = {};
-		for (const auto& file : this->_files) {
+		for (const rawrbox::VPKPackFile& file : this->_files) {
 			if (file.type == rawrbox::VPKPackType::COPY) entries.emplace(file.path, file.source);
 		}
 
-		for (const auto& file : this->_files) {
-			for (const auto& output : file.outputs) {
+		for (const rawrbox::VPKPackFile& file : this->_files) {
+			for (const std::pair<std::string, std::filesystem::path>& output : file.outputs) {
 				entries.insert_or_assign(output.first, output.second);
 			}
 		}
@@ -557,8 +557,8 @@ namespace rawrbox {
 
 		// WRITE ---
 		rawrbox::VPKWriter writer;
-		for (const auto& entry : entries) {
-			const auto extension = std::filesystem::path(entry.first).extension();
+		for (const std::pair<const std::string, std::filesystem::path>& entry : entries) {
+			const std::filesystem::path extension = std::filesystem::path(entry.first).extension();
 			const bool streamed = extension == ".ogg" || extension == ".mp3" || extension == ".wav" || extension == ".flac" || extension == ".webm"; // Can't be compressed
 
 			writer.add(entry.first, entry.second, this->matches(this->_settings.preload, entry.first), !streamed);
@@ -567,11 +567,11 @@ namespace rawrbox {
 		writer.write(this->_settings.output);
 		// -----------
 
-		const auto processed = std::ranges::count_if(this->_files, [](const auto& file) {
+		const int64_t processed = std::ranges::count_if(this->_files, [](const auto& file) {
 			return file.type != rawrbox::VPKPackType::COPY;
 		});
 
-		const auto cached = std::ranges::count_if(this->_files, [](const auto& file) {
+		const int64_t cached = std::ranges::count_if(this->_files, [](const auto& file) {
 			return file.cached;
 		});
 

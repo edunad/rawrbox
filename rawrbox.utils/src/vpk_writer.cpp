@@ -24,7 +24,7 @@ namespace rawrbox {
 	}
 
 	void VPKWriter::add(const std::string& path, const std::filesystem::path& source, bool preload, bool compress) {
-		auto vpkPath = rawrbox::VFS::normalize(path);
+		std::string vpkPath = rawrbox::VFS::normalize(path);
 		if (vpkPath.empty() || vpkPath == ".." || vpkPath.starts_with("/") || vpkPath.starts_with("../") || std::filesystem::path(vpkPath).has_root_name()) RAWRBOX_CRITICAL("Invalid VPK path '{}', it must be relative", path);
 		if (vpkPath.ends_with('.')) RAWRBOX_CRITICAL("Invalid VPK path '{}', it cannot end with a '.'", path);
 		if (!this->_files.try_emplace(vpkPath, rawrbox::VPKWriterFile{source, preload, compress}).second) RAWRBOX_CRITICAL("Duplicated VPK path '{}'", vpkPath);
@@ -33,7 +33,7 @@ namespace rawrbox {
 	void VPKWriter::write(const std::filesystem::path& path) {
 		if (!path.stem().generic_string().ends_with("_dir")) RAWRBOX_CRITICAL("Invalid VPK '{}', expected a '_dir.vpk' file", path.generic_string());
 
-		const auto folder = path.parent_path();
+		const std::filesystem::path folder = path.parent_path();
 		if (!folder.empty()) std::filesystem::create_directories(folder);
 
 		std::map<std::string, std::map<std::string, std::vector<rawrbox::VPKWriterTreeFile>>> tree = {};
@@ -42,20 +42,20 @@ namespace rawrbox {
 		for (const auto& [vpkPath, vpkFile] : this->_files) {
 			const std::filesystem::path filePath = vpkPath;
 
-			auto extension = filePath.extension().generic_string();
+			std::string extension = filePath.extension().generic_string();
 			extension = extension.empty() ? " " : extension.substr(1);
 
-			auto fileFolder = filePath.parent_path().generic_string();
+			std::string fileFolder = filePath.parent_path().generic_string();
 			if (fileFolder.empty()) fileFolder = " ";
 
-			auto name = filePath.stem().generic_string();
+			std::string name = filePath.stem().generic_string();
 			if (name.empty()) name = " ";
 
 			tree[extension][fileFolder].push_back({name, &vpkFile});
 		}
 
-		for (auto& folders : tree | std::views::values) {
-			for (auto& files : folders | std::views::values) {
+		for (std::map<std::string, std::vector<rawrbox::VPKWriterTreeFile>>& folders : tree | std::views::values) {
+			for (std::vector<rawrbox::VPKWriterTreeFile>& files : folders | std::views::values) {
 				std::ranges::sort(files, {}, &rawrbox::VPKWriterTreeFile::name);
 			}
 		}
@@ -72,10 +72,10 @@ namespace rawrbox {
 		size_t compressed = 0;
 		size_t duplicated = 0;
 
-		for (auto& extension : tree) {
-			for (auto& fileFolder : extension.second) {
-				for (auto& file : fileFolder.second) {
-					const auto& vpkFile = *file.file;
+		for (std::pair<const std::string, std::map<std::string, std::vector<rawrbox::VPKWriterTreeFile>>>& extension : tree) {
+			for (std::pair<const std::string, std::vector<rawrbox::VPKWriterTreeFile>>& fileFolder : extension.second) {
+				for (rawrbox::VPKWriterTreeFile& file : fileFolder.second) {
+					const rawrbox::VPKWriterFile& vpkFile = *file.file;
 
 					std::ifstream stream(vpkFile.source, std::ios::binary | std::ios::ate);
 					if (!stream.is_open()) RAWRBOX_CRITICAL("Failed to open '{}'", vpkFile.source.generic_string());
@@ -86,14 +86,14 @@ namespace rawrbox {
 
 					if (data.size() > std::numeric_limits<uint32_t>::max()) RAWRBOX_CRITICAL("File '{}' is too big for a VPK", vpkFile.source.generic_string());
 
-					auto& entry = file.entry;
+					rawrbox::VPKDirectoryEntry& entry = file.entry;
 					entry.crc = CRC::Calculate(data.data(), data.size(), CRC::CRC_32());
 
 					// COMPRESS ---
 					if (vpkFile.compress && !data.empty()) {
 						std::vector<uint8_t> packed(ZSTD_compressBound(data.size()));
 
-						const auto size = ZSTD_compress(packed.data(), packed.size(), data.data(), data.size(), 9);
+						const size_t size = ZSTD_compress(packed.data(), packed.size(), data.data(), data.size(), 9);
 						if (ZSTD_isError(size) != 0U) RAWRBOX_CRITICAL("Failed to compress '{}' ──> {}", vpkFile.source.generic_string(), ZSTD_getErrorName(size));
 
 						if (size <= data.size() - (data.size() / 10)) {
@@ -108,7 +108,7 @@ namespace rawrbox {
 
 					// DUPLICATED ---
 					const bool inlined = vpkFile.preload && data.size() <= std::numeric_limits<uint16_t>::max();
-					const auto key = fmt::format("{}|{}", vpkFile.preload, rawrbox::MD5::toString(rawrbox::MD5::calculate(data.data(), data.size())));
+					const std::string key = fmt::format("{}|{}", vpkFile.preload, rawrbox::MD5::toString(rawrbox::MD5::calculate(data.data(), data.size())));
 
 					const auto& found = written.find(key);
 					if (!inlined && found != written.end()) {
@@ -159,13 +159,13 @@ namespace rawrbox {
 
 		// BUILD TREE ---
 		std::vector<uint8_t> treeData = {};
-		for (const auto& extension : tree) {
+		for (const std::pair<const std::string, std::map<std::string, std::vector<rawrbox::VPKWriterTreeFile>>>& extension : tree) {
 			treeData.insert(treeData.end(), extension.first.c_str(), extension.first.c_str() + extension.first.size() + 1);
 
-			for (const auto& fileFolder : extension.second) {
+			for (const std::pair<const std::string, std::vector<rawrbox::VPKWriterTreeFile>>& fileFolder : extension.second) {
 				treeData.insert(treeData.end(), fileFolder.first.c_str(), fileFolder.first.c_str() + fileFolder.first.size() + 1);
 
-				for (const auto& file : fileFolder.second) {
+				for (const rawrbox::VPKWriterTreeFile& file : fileFolder.second) {
 					treeData.insert(treeData.end(), file.name.c_str(), file.name.c_str() + file.name.size() + 1);
 					treeData.insert(treeData.end(), std::bit_cast<const uint8_t*>(&file.entry), std::bit_cast<const uint8_t*>(&file.entry) + sizeof(rawrbox::VPKDirectoryEntry));
 					treeData.insert(treeData.end(), file.preload.begin(), file.preload.end());
@@ -209,7 +209,7 @@ namespace rawrbox {
 
 		// STALE ARCHIVES ---
 		for (uint16_t i = totalArchives; i < 0x7FFF; i++) {
-			const auto stale = rawrbox::VPK::getArchivePath(path, i);
+			const std::filesystem::path stale = rawrbox::VPK::getArchivePath(path, i);
 			if (!std::filesystem::exists(stale)) break;
 
 			std::filesystem::remove(stale);

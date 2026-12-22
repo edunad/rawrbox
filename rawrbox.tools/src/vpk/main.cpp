@@ -37,7 +37,7 @@ namespace rawrbox {
 
 		std::vector<std::string> positional = {};
 		for (size_t i = 0; i < args.size(); i++) {
-			const auto& arg = args[i];
+			const std::string& arg = args[i];
 			const auto value = [&args, &arg, &i]() -> std::string {
 				if (i + 1 >= args.size()) RAWRBOX_CRITICAL("Missing value for '{}'", arg);
 				return args[++i];
@@ -46,8 +46,8 @@ namespace rawrbox {
 			if (globs.contains(arg)) {
 				globs.at(arg)->push_back(value());
 			} else if (arg == "--input") {
-				const auto input = value();
-				const auto split = input.find('=');
+				const std::string input = value();
+				const size_t split = input.find('=');
 
 				if (split == std::string::npos) {
 					settings.inputs.emplace_back("", input);
@@ -73,9 +73,9 @@ namespace rawrbox {
 		settings.output = positional[0];
 
 		if (settings.cache.empty()) {
-			const auto output = std::filesystem::weakly_canonical(settings.output).generic_string();
+			const std::string output = std::filesystem::weakly_canonical(settings.output).generic_string();
 
-			auto temp = std::filesystem::temp_directory_path().generic_string();
+			std::string temp = std::filesystem::temp_directory_path().generic_string();
 			if (temp.ends_with('/')) temp.pop_back();
 
 			settings.cache = fmt::format("{}/rawrbox_vpk/{}", temp, rawrbox::MD5::toString(rawrbox::MD5::calculate(std::bit_cast<const uint8_t*>(output.data()), output.size())));
@@ -91,8 +91,8 @@ namespace rawrbox {
 		const rawrbox::VPK vpk = rawrbox::VPK{path};
 
 		const std::map<std::string, rawrbox::VPKEntry> entries(vpk.getEntries().begin(), vpk.getEntries().end());
-		for (const auto& entry : entries) {
-			const auto location = entry.second.archive == 0x7FFF ? std::string("dir") : fmt::format("{:03}", entry.second.archive);
+		for (const std::pair<const std::string, rawrbox::VPKEntry>& entry : entries) {
+			const std::string location = entry.second.archive == 0x7FFF ? std::string("dir") : fmt::format("{:03}", entry.second.archive);
 			fmt::print("{:<64} {:>12} bytes  {:>4}  crc {:08x}{}{}\n", entry.first, static_cast<uint64_t>(entry.second.preloadSize) + entry.second.size, location, entry.second.crc, entry.second.preloadSize > 0 ? "  (preload)" : "", entry.second.compressed ? "  (zstd)" : "");
 		}
 
@@ -104,8 +104,8 @@ namespace rawrbox {
 		rawrbox::VPK vpk = rawrbox::VPK{path};
 
 		size_t failed = 0;
-		for (const auto& entry : vpk.getEntries()) {
-			const auto data = vpk.read(entry.second);
+		for (const std::pair<const std::string, rawrbox::VPKEntry>& entry : vpk.getEntries()) {
+			const std::vector<uint8_t> data = vpk.read(entry.second);
 			if (CRC::Calculate(data.data(), data.size(), CRC::CRC_32()) == entry.second.crc) continue;
 
 			fmt::print("CRC mismatch: {}\n", entry.first);
@@ -120,17 +120,17 @@ namespace rawrbox {
 		rawrbox::VPK vpk = rawrbox::VPK{path};
 
 		size_t extracted = 0;
-		for (const auto& entry : vpk.getEntries()) {
-			const auto relative = std::filesystem::path(entry.first).lexically_normal();
+		for (const std::pair<const std::string, rawrbox::VPKEntry>& entry : vpk.getEntries()) {
+			const std::filesystem::path relative = std::filesystem::path(entry.first).lexically_normal();
 			if (relative.has_root_path() || (!relative.empty() && *relative.begin() == "..")) {
 				fmt::print("Skipping unsafe path '{}'\n", entry.first);
 				continue;
 			}
 
-			const auto file = fmt::format("{}/{}", output.generic_string(), relative.generic_string());
+			const std::string file = fmt::format("{}/{}", output.generic_string(), relative.generic_string());
 			std::filesystem::create_directories(std::filesystem::path(file).parent_path());
 
-			const auto data = vpk.read(entry.second);
+			const std::vector<uint8_t> data = vpk.read(entry.second);
 			std::ofstream stream(file, std::ios::binary | std::ios::trunc);
 			stream.write(std::bit_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
 			++extracted;

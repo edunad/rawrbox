@@ -7,7 +7,7 @@
 
 namespace rawrbox {
 	std::filesystem::path PathUtils::stripRootPath(const std::filesystem::path& path) {
-		auto r = path.relative_path();
+		std::filesystem::path r = path.relative_path();
 
 		if (r.empty()) return {};
 		return r.lexically_relative(*r.begin());
@@ -27,7 +27,7 @@ namespace rawrbox {
 
 	// Thanks i hate it
 	bool PathUtils::matchGlob(std::string_view pattern, std::string_view path) {
-		constexpr auto NONE = std::string_view::npos;
+		constexpr const size_t NONE = std::string_view::npos;
 
 		size_t p = 0;
 		size_t s = 0;
@@ -43,7 +43,7 @@ namespace rawrbox {
 		while (p < pattern.size() || s < path.size()) {
 			if (p < pattern.size()) {
 				if (pattern[p] == '*') {
-					const auto end = std::min(pattern.find_first_not_of('*', p), pattern.size());
+					const size_t end = std::min(pattern.find_first_not_of('*', p), pattern.size());
 					const bool segment = (p == 0 || pattern[p - 1] == '/') && (end == pattern.size() || pattern[end] == '/');
 
 					if (end - p >= 2 && segment) {
@@ -98,7 +98,7 @@ namespace rawrbox {
 
 		std::function<void(const std::filesystem::path& path)> globSearch;
 		globSearch = [&globSearch, &dirs, ignoreFiles](const std::filesystem::path& path) -> void {
-			for (const auto& entry : std::filesystem::directory_iterator(path)) {
+			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(path)) {
 				if (!ignoreFiles) dirs.push_back(entry.path().generic_string());
 
 				if (std::filesystem::is_directory(entry)) {
