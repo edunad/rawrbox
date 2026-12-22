@@ -15,19 +15,19 @@ namespace rawrbox {
 
 		// Setup headers -------
 		std::map<std::string, std::string> headerMap = {};
-		for (auto pair : luabridge::pairs(headers)) {
-			auto key = pair.first.unsafe_cast<std::string>();
+		for (std::pair<luabridge::LuaRef, luabridge::LuaRef> pair : luabridge::pairs(headers)) {
+			std::string key = pair.first.unsafe_cast<std::string>();
 			luabridge::LuaRef value = pair.second;
 			if (value.type() != LUA_TSTRING) continue;
 
-			auto keyCheck = rawrbox::StrUtils::toUpper(key);
+			std::string keyCheck = rawrbox::StrUtils::toUpper(key);
 			if (keyCheck == "METHOD" || keyCheck == "USER-AGENT") continue; // Remove these
 
 			headerMap[key] = value.unsafe_cast<std::string>();
 		}
 		// ----------
 
-		const auto id = ++HTTPGlobal::_id;
+		const uint64_t id = ++HTTPGlobal::_id;
 		HTTPGlobal::_callbacks.emplace(id, rawrbox::LuaUtils::toMainThread(callback));
 
 		rawrbox::HTTP::request(
@@ -36,20 +36,20 @@ namespace rawrbox {
 				    auto node = HTTPGlobal::_callbacks.extract(id);
 				    if (node.empty()) return; // Mod unloaded
 
-				    const auto& callback = node.mapped();
-				    auto* L = callback.state();
+				    const luabridge::LuaRef& callback = node.mapped();
+				    lua_State* L = callback.state();
 
 				    if (code == 0 || (code == 200 && resp.starts_with("Operation timed out after"))) {
-					    auto result = rawrbox::LuaUtils::call(callback, false, resp); // curl error
+					    rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback, false, resp); // curl error
 					    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 
 					    return;
 				    }
 
-				    auto tbl = luabridge::newTable(L);
-				    auto headerTbl = luabridge::newTable(L);
+				    luabridge::LuaRef tbl = luabridge::newTable(L);
+				    luabridge::LuaRef headerTbl = luabridge::newTable(L);
 
-				    for (const auto& pair : headerResp) {
+				    for (const std::pair<const std::string, std::string>& pair : headerResp) {
 					    headerTbl[pair.first] = pair.second;
 				    }
 
@@ -57,7 +57,7 @@ namespace rawrbox {
 				    tbl["data"] = resp;
 				    tbl["headers"] = headerTbl;
 
-				    auto result = rawrbox::LuaUtils::call(callback, true, tbl);
+				    rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback, true, tbl);
 				    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 			    });
 		    },

@@ -6,39 +6,39 @@ namespace rawrbox {
 		luabridge::getGlobalNamespace(L)
 		    .beginClass<rawrbox::LightBase>("Light")
 
-		    .addFunction("setColor", &LightBase::setColor)
-		    .addFunction("getColor", &LightBase::getColor)
+		    .addFunction("setColor", &rawrbox::LightBase::setColor)
+		    .addFunction("getColor", &rawrbox::LightBase::getColor)
 
-		    .addFunction("getData", &LightBase::getData)
+		    .addFunction("getData", &rawrbox::LightBase::getData)
 
-		    .addFunction("getRadius", &LightBase::getRadius)
-		    .addFunction("setRadius", &LightBase::setRadius)
+		    .addFunction("getRadius", &rawrbox::LightBase::getRadius)
+		    .addFunction("setRadius", &rawrbox::LightBase::setRadius)
 
-		    .addFunction("getIntensity", &LightBase::getIntensity)
-		    .addFunction("setIntensity", &LightBase::setIntensity)
+		    .addFunction("getIntensity", &rawrbox::LightBase::getIntensity)
+		    .addFunction("setIntensity", &rawrbox::LightBase::setIntensity)
 
-		    .addFunction("id", &LightBase::id)
+		    .addFunction("id", &rawrbox::LightBase::id)
 
-		    .addFunction("isActive", &LightBase::isActive)
-		    .addFunction("setActive", &LightBase::setActive)
+		    .addFunction("isActive", &rawrbox::LightBase::isActive)
+		    .addFunction("setActive", &rawrbox::LightBase::setActive)
 
-		    .addFunction("getPos", &LightBase::getPos)
-		    .addFunction("setPos", &LightBase::setPos)
+		    .addFunction("getPos", &rawrbox::LightBase::getPos)
+		    .addFunction("setPos", &rawrbox::LightBase::setPos)
 
-		    .addFunction("getOffsetPos", &LightBase::getOffsetPos)
-		    .addFunction("setOffsetPos", &LightBase::setOffsetPos)
+		    .addFunction("getOffsetPos", &rawrbox::LightBase::getOffsetPos)
+		    .addFunction("setOffsetPos", &rawrbox::LightBase::setOffsetPos)
 
-		    .addFunction("getWorldPos", &LightBase::getWorldPos)
-		    .addFunction("getType", &LightBase::getType)
+		    .addFunction("getWorldPos", &rawrbox::LightBase::getWorldPos)
+		    .addFunction("getType", &rawrbox::LightBase::getType)
 
-		    .addFunction("getDirection", &LightBase::getDirection)
-		    .addFunction("setDirection", &LightBase::setDirection)
+		    .addFunction("getDirection", &rawrbox::LightBase::getDirection)
+		    .addFunction("setDirection", &rawrbox::LightBase::setDirection)
 
-		    .addFunction("castShadows", &LightBase::castShadows)
-		    .addFunction("setCastShadows", &LightBase::setCastShadows)
-		
-		    .addFunction("getShadowLodBias", &LightBase::getShadowLodBias)
-		    .addFunction("setShadowLodBias", &LightBase::setShadowLodBias)
+		    .addFunction("castShadows", &rawrbox::LightBase::castShadows)
+		    .addFunction("setCastShadows", &rawrbox::LightBase::setCastShadows)
+
+		    .addFunction("getShadowLodBias", &rawrbox::LightBase::getShadowLodBias)
+		    .addFunction("setShadowLodBias", &rawrbox::LightBase::setShadowLodBias)
 		    .endClass();
 	}
 } // namespace rawrbox

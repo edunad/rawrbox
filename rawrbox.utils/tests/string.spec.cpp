@@ -44,9 +44,9 @@ TEST_CASE("StrUtils should behave as expected", "[rawrbox::StrUtils]") {
 	}
 
 	SECTION("rawrbox::StrUtils::split") {
-		auto spl = rawrbox::StrUtils::split("a||bC||C", "||");
-		auto spl2 = rawrbox::StrUtils::split("a|bC|C", '|');
-		auto spl3 = rawrbox::StrUtils::split("abc", "|");
+		std::vector<std::string> spl = rawrbox::StrUtils::split("a||bC||C", "||");
+		std::vector<std::string> spl2 = rawrbox::StrUtils::split("a|bC|C", '|');
+		std::vector<std::string> spl3 = rawrbox::StrUtils::split("abc", "|");
 
 		REQUIRE(spl[0] == "a");
 		REQUIRE(spl[1] == "bC");

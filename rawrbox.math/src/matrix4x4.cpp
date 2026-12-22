@@ -89,7 +89,7 @@ namespace rawrbox {
 		return *this;
 	}
 
-	rawrbox::Matrix4x4& Matrix4x4::transpose(const Matrix4x4& other) {
+	rawrbox::Matrix4x4& Matrix4x4::transpose(const rawrbox::Matrix4x4& other) {
 		this->transpose(other.data());
 		return *this;
 	}
@@ -179,13 +179,13 @@ namespace rawrbox {
 	}
 
 	std::array<rawrbox::Vector4f, 6> Matrix4x4::getFrustumPlanes() const {
-		const auto x = rawrbox::Vector4f{this->mtx[0], this->mtx[4], this->mtx[8], this->mtx[12]};
-		const auto y = rawrbox::Vector4f{this->mtx[1], this->mtx[4 + 1], this->mtx[8 + 1], this->mtx[12 + 1]};
-		const auto z = rawrbox::Vector4f{this->mtx[2], this->mtx[4 + 2], this->mtx[8 + 2], this->mtx[12 + 2]};
-		const auto w = rawrbox::Vector4f{this->mtx[3], this->mtx[4 + 3], this->mtx[8 + 3], this->mtx[12 + 3]};
+		const rawrbox::Vector4f x = {this->mtx[0], this->mtx[4], this->mtx[8], this->mtx[12]};
+		const rawrbox::Vector4f y = {this->mtx[1], this->mtx[4 + 1], this->mtx[8 + 1], this->mtx[12 + 1]};
+		const rawrbox::Vector4f z = {this->mtx[2], this->mtx[4 + 2], this->mtx[8 + 2], this->mtx[12 + 2]};
+		const rawrbox::Vector4f w = {this->mtx[3], this->mtx[4 + 3], this->mtx[8 + 3], this->mtx[12 + 3]};
 
-		std::array<rawrbox::Vector4f, 6> planes = {w + x, w - x, w + y, w - y, w + z, w - z};
-		for (auto& plane : planes) {
+		std::array<rawrbox::Vector4f, 6> planes = {w + x, w - x, w + y, w - y, z, w - z};
+		for (rawrbox::Vector4f& plane : planes) {
 			const float length = std::sqrt((plane.x * plane.x) + (plane.y * plane.y) + (plane.z * plane.z));
 			if (length > 0.F) plane = plane / length;
 		}

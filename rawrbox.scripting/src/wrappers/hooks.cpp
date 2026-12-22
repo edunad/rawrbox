@@ -26,7 +26,7 @@ namespace rawrbox {
 		const int args = lua_gettop(L) - 1;
 		const HookList hooks = fnd->second;
 
-		for (const auto& hook : *hooks) {
+		for (const rawrbox::Hook& hook : *hooks) {
 			ZoneTransientN(hookZone, hook.name.c_str(), true);
 
 			lua_State* target = hook.func.state();
@@ -36,7 +36,7 @@ namespace rawrbox {
 
 			bool copied = true;
 			for (int i = 0; i < args; i++) {
-				const auto arg = rawrbox::LuaUtils::copy(L, i + 2, target);
+				const std::expected<void, std::string> arg = rawrbox::LuaUtils::copy(L, i + 2, target);
 				if (arg) continue;
 
 				Hooks::_logger->error("Hook '{}' handler '{}' skipped\n  └── Argument #{}: {}", id, hook.name, i + 1, arg.error());
@@ -62,7 +62,7 @@ namespace rawrbox {
 
 			if (target == L) return 1;
 
-			const auto result = rawrbox::LuaUtils::copy(target, -1, L);
+			const std::expected<void, std::string> result = rawrbox::LuaUtils::copy(target, -1, L);
 
 			lua_settop(target, top);
 			if (result) return 1;
@@ -95,7 +95,7 @@ namespace rawrbox {
 		const auto& nameMap = Hooks::_hooks.find(id);
 		if (nameMap == Hooks::_hooks.end()) return;
 
-		const auto& list = *nameMap->second;
+		const std::vector<rawrbox::Hook>& list = *nameMap->second;
 		const auto& hook = std::ranges::find(list, name, &rawrbox::Hook::name);
 		if (hook == list.end()) return;
 
@@ -138,7 +138,7 @@ namespace rawrbox {
 
 	void Hooks::removeIf(const std::function<bool(const rawrbox::Hook&)>& drop) {
 		for (auto it = Hooks::_hooks.begin(); it != Hooks::_hooks.end();) {
-			const auto& list = *it->second;
+			const std::vector<rawrbox::Hook>& list = *it->second;
 			const auto& first = std::ranges::find_if(list, drop);
 
 			if (first == list.end()) {

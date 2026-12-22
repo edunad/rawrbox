@@ -81,14 +81,14 @@ namespace rawrbox {
 		if (this->_pending) RAWRBOX_CRITICAL("A copy is already pending, wait until isPending() is false");
 		if (this->_mapped) RAWRBOX_CRITICAL("Cannot copy while the blit texture is mapped");
 
-		const auto& source = base->GetDesc();
+		const Diligent::TextureDesc& source = base->GetDesc();
 		const uint32_t width = box != nullptr ? box->Width() : source.Width;
 		const uint32_t height = box != nullptr ? box->Height() : source.Height;
 
 		if (box != nullptr && (!box->IsValid() || box->MaxX > source.Width || box->MaxY > source.Height)) RAWRBOX_CRITICAL("Copy region [{}, {}] -> [{}, {}] is outside the {}x{} source", box->MinX, box->MinY, box->MaxX, box->MaxY, source.Width, source.Height);
 		if (width > this->_data.size.x || height > this->_data.size.y) RAWRBOX_CRITICAL("Cannot copy {}x{} pixels into a {}x{} blit texture! Resize it first!", width, height, this->_data.size.x, this->_data.size.y);
 
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		// Copy texture over to staging ---
 		Diligent::CopyTextureAttribs copy;
@@ -98,7 +98,7 @@ namespace rawrbox {
 		copy.DstTextureTransitionMode = Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY;
 		copy.SrcTextureTransitionMode = Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY;
 
-		const auto state = base->GetState();
+		const Diligent::RESOURCE_STATE state = base->GetState();
 
 		rawrbox::BarrierUtils::barrier({{base, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_COPY_SOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});
 		context->CopyTexture(copy); // This is an async operation, wait for it on the queue
@@ -114,7 +114,7 @@ namespace rawrbox {
 
 	void TextureBLIT::blit(Diligent::Box* box, const std::function<void(const uint8_t*, const uint64_t)>& callback) {
 		if (callback == nullptr) RAWRBOX_CRITICAL("Invalid callback");
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		Diligent::MappedTextureSubresource MappedSubres;
 		context->MapTextureSubresource(this->_tex, 0, 0, Diligent::MAP_READ, Diligent::MAP_FLAG_DO_NOT_WAIT | Diligent::MAP_FLAG_DISCARD, box, MappedSubres);
@@ -133,7 +133,7 @@ namespace rawrbox {
 	}
 
 	void TextureBLIT::read(const rawrbox::TextureBase& source, ReadCallback callback, std::optional<Diligent::Box> box) {
-		auto* texture = source.getTexture();
+		Diligent::ITexture* texture = source.getTexture();
 		if (texture == nullptr) RAWRBOX_CRITICAL("Source texture '{}' not uploaded", source.getName());
 
 		this->read(*texture, std::move(callback), box);
@@ -142,8 +142,8 @@ namespace rawrbox {
 	void TextureBLIT::read(Diligent::ITexture& source, ReadCallback callback, std::optional<Diligent::Box> box) {
 		if (callback == nullptr) RAWRBOX_CRITICAL("Invalid callback");
 
-		const auto& desc = source.GetDesc();
-		const auto format = Diligent::GetTextureFormatAttribs(desc.Format);
+		const Diligent::TextureDesc& desc = source.GetDesc();
+		const Diligent::TextureFormatAttribs format = Diligent::GetTextureFormatAttribs(desc.Format);
 		if (format.ComponentType == Diligent::COMPONENT_TYPE_COMPRESSED || format.GetElementSize() != 4U)
 			RAWRBOX_CRITICAL("Cannot read '{}' back, only 4 byte formats are supported", desc.Name == nullptr ? "?" : desc.Name);
 
@@ -161,16 +161,16 @@ namespace rawrbox {
 	void TextureBLIT::update() {
 		if (!this->_pending || this->_copies->GetFirstCompleted() == nullptr) return;
 
-		const auto callbacks = std::exchange(this->_callbacks, {});
+		const std::vector<std::function<void()>> callbacks = std::exchange(this->_callbacks, {});
 		this->_pending = false;
 
-		for (auto& callback : callbacks) {
+		for (const std::function<void()>& callback : callbacks) {
 			callback();
 		}
 
 		if (this->_pending || this->_reads.empty()) return;
 
-		auto next = std::move(this->_reads.front());
+		rawrbox::TextureBLIT::ReadRequest next = std::move(this->_reads.front());
 		this->_reads.pop_front();
 
 		this->startRead(*next.source, next.box, std::move(next.callback));

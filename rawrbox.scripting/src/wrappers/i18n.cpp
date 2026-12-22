@@ -41,7 +41,7 @@ namespace rawrbox {
 	}
 
 	std::string I18NWrapper::resolve(const std::string& text, lua_State* L) {
-		const auto* mod = rawrbox::SCRIPTING::getMod(L);
+		const rawrbox::Mod* mod = rawrbox::SCRIPTING::getMod(L);
 		return rawrbox::I18N::resolve(text, mod == nullptr ? std::string_view() : std::string_view(mod->getID()));
 	}
 

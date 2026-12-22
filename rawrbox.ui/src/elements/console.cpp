@@ -18,7 +18,7 @@ namespace rawrbox {
 		this->_md->fontBold = rawrbox::DEBUG_FONT_BOLD;
 
 		// SETUP UI ---
-		const auto& size = this->getSize();
+		const rawrbox::Vector2f& size = this->getSize();
 		this->_input = this->createChild<rawrbox::UIInput>();
 		this->_input->setFont(rawrbox::DEBUG_FONT_REGULAR);
 		this->_input->setSize({size.x, 18});
@@ -60,12 +60,12 @@ namespace rawrbox {
 		};
 
 		this->_input->onTextUpdate += [this]() {
-			const auto& text = this->_input->getText();
+			const std::string& text = this->_input->getText();
 			this->_commandHelp.clear();
 
 			if (!text.empty()) {
-				auto commands = this->_console->getCommandStr();
-				for (auto& cmd : commands) {
+				std::vector<std::string> commands = this->_console->getCommandStr();
+				for (std::string& cmd : commands) {
 					if (cmd.find(text) == std::string::npos) continue;
 					if (this->_commandHelp.size() > 6) break;
 
@@ -78,7 +78,7 @@ namespace rawrbox {
 		};
 
 		this->_input->onEnter += [this]() {
-			const auto& text = this->_input->getText();
+			const std::string& text = this->_input->getText();
 
 			if (!text.empty()) {
 				// Print the executed command
@@ -148,34 +148,34 @@ namespace rawrbox {
 	void UIConsole::updateEntries() {
 		if (this->_console == nullptr) return;
 
-		auto logs = this->_console->getLogs();
+		std::vector<rawrbox::ConsoleLog> logs = this->_console->getLogs();
 		this->_entries.clear();
 
-		for (auto& log : logs) {
-			ConsoleEntry entry;
+		for (rawrbox::ConsoleLog& log : logs) {
+			rawrbox::ConsoleEntry entry;
 
 			entry.msg = log.log;
 			entry.timestamp = log.timestamp;
 			entry.type = log.type;
-			entry.colorTag = Color::RGBAHex(0x000000A4);
-			entry.color = Color::RGBHex(0x8465ec);
+			entry.colorTag = rawrbox::Color::RGBAHex(0x000000A4);
+			entry.color = rawrbox::Color::RGBHex(0x8465ec);
 			entry.height = rawrbox::DEBUG_FONT_REGULAR->getStringSize(log.log).y;
 
 			switch (log.type) {
 				case rawrbox::PrintType::EXECUTE:
-					entry.color = Color::RGBHex(0xffd5c8);
+					entry.color = rawrbox::Color::RGBHex(0xffd5c8);
 					break;
 				case rawrbox::PrintType::WARNING:
 					entry.tag = "WARNING";
-					entry.color = Color::RGBHex(0xffb879);
+					entry.color = rawrbox::Color::RGBHex(0xffb879);
 					break;
 				case rawrbox::PrintType::ERR:
 					entry.tag = "ERROR";
-					entry.color = Color::RGBHex(0xcc425e);
+					entry.color = rawrbox::Color::RGBHex(0xcc425e);
 					break;
 				case rawrbox::PrintType::ECHO:
 					entry.tag = "ECHO";
-					entry.color = Color::RGBHex(0xB33771);
+					entry.color = rawrbox::Color::RGBHex(0xB33771);
 					break;
 				default:
 					entry.tag = "LOG";
@@ -194,14 +194,14 @@ namespace rawrbox {
 		}
 	}
 
-	void UIConsole::drawPrimitives(rawrbox::Stencil& stencil, const std::vector<ConsoleEntry>& entries) {
-		auto size = this->getSize();
+	void UIConsole::drawPrimitives(rawrbox::Stencil& stencil, const std::vector<rawrbox::ConsoleEntry>& entries) {
+		rawrbox::Vector2f size = this->getSize();
 		float yPos = 0;
 
 		// Draw top background
-		stencil.drawBox({}, {size.x, size.y - this->_input->getSize().y}, Color::RGBHex(0x0c0c0c));
+		stencil.drawBox({}, {size.x, size.y - this->_input->getSize().y}, rawrbox::Color::RGBHex(0x0c0c0c));
 
-		for (const auto& log : entries) {
+		for (const rawrbox::ConsoleEntry& log : entries) {
 			float sizeY = log.height + this->_textPadding * 2;
 
 			// skip out of view ones
@@ -224,11 +224,11 @@ namespace rawrbox {
 		if (this->_autoScroll) this->_mouseScrollY = this->_maxYOffset;
 	}
 
-	void UIConsole::drawText(rawrbox::Stencil& stencil, const std::vector<ConsoleEntry>& entries) {
-		auto size = this->getSize();
+	void UIConsole::drawText(rawrbox::Stencil& stencil, const std::vector<rawrbox::ConsoleEntry>& entries) {
+		rawrbox::Vector2f size = this->getSize();
 		float yPos = 0;
 
-		for (const auto& log : entries) {
+		for (const rawrbox::ConsoleEntry& log : entries) {
 			float sizeY = log.height + this->_textPadding * 2;
 
 			// skip out of view ones
@@ -253,13 +253,13 @@ namespace rawrbox {
 			this->_md->render(stencil, {offsetX + this->_textPadding, this->_mouseScrollY + yPos + this->_textPadding});
 
 			// Draw timestamp (+ padding)
-			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, log.timestamp, {size.x - 5, this->_mouseScrollY + yPos + this->_textPadding}, Color::RGBAHex(0xFFFFFF64), rawrbox::Alignment::Right);
+			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, log.timestamp, {size.x - 5, this->_mouseScrollY + yPos + this->_textPadding}, rawrbox::Color::RGBAHex(0xFFFFFF64), rawrbox::Alignment::Right);
 
 			yPos += sizeY + 1; // + offset
 		}
 	}
 
-	void UIConsole::draw(Stencil& stencil) {
+	void UIConsole::draw(rawrbox::Stencil& stencil) {
 		// if we had new entries, recalculate things
 		if (this->_isDirty) {
 			this->_isDirty = false;
@@ -274,9 +274,9 @@ namespace rawrbox {
 	void UIConsole::afterDraw(rawrbox::Stencil& stencil) {
 		if (this->_overlay == nullptr) return;
 
-		const auto& size = this->getSize();
-		auto overlaySize = this->_overlay->getSize().cast<float>() / 2.F;
+		const rawrbox::Vector2f& size = this->getSize();
+		rawrbox::Vector2f overlaySize = this->_overlay->getSize().cast<float>() / 2.F;
 
-		stencil.drawTexture({}, size, *this->_overlay, Color::RGBAHex(0xffffff01), {}, {size.x / overlaySize.x, size.y / overlaySize.y});
+		stencil.drawTexture({}, size, *this->_overlay, rawrbox::Color::RGBAHex(0xffffff01), {}, {size.x / overlaySize.x, size.y / overlaySize.y});
 	}
 } // namespace rawrbox

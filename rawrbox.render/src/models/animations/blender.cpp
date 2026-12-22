@@ -94,7 +94,7 @@ namespace rawrbox {
 	// ------
 
 	const ozz::vector<ozz::math::Float4x4>& AnimationBlender::blend() {
-		const auto& skeleton = this->_skeleton->getSkeleton();
+		const ozz::animation::Skeleton& skeleton = this->_skeleton->getSkeleton();
 
 		ozz::animation::LocalToModelJob modelJob;
 		modelJob.skeleton = &skeleton;
@@ -116,7 +116,7 @@ namespace rawrbox {
 
 		if (!modelJob.Run()) RAWRBOX_CRITICAL("Failed to convert animations on '{}'", this->_skeleton->name);
 
-		for (auto& ik : this->_ik) {
+		for (std::pair<const int, std::unique_ptr<rawrbox::AnimationIKBase>>& ik : this->_ik) {
 			if (!ik.second->solve(*this))
 				RAWRBOX_CRITICAL("Failed to solve IK on '{}', joint '{}'", this->_skeleton->name, ik.first);
 		}

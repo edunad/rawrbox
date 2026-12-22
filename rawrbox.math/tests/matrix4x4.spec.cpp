@@ -78,21 +78,21 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 	}
 
 	SECTION("rawrbox::Matrix4x4::getFrustumPlanes") {
-		const auto planes = rawrbox::Matrix4x4().getFrustumPlanes();
+		const std::array<rawrbox::Vector4f, 6> planes = rawrbox::Matrix4x4().getFrustumPlanes();
 
 		REQUIRE(planes[0] == rawrbox::Vector4f(1.F, 0.F, 0.F, 1.F));
 		REQUIRE(planes[1] == rawrbox::Vector4f(-1.F, 0.F, 0.F, 1.F));
 		REQUIRE(planes[2] == rawrbox::Vector4f(0.F, 1.F, 0.F, 1.F));
 		REQUIRE(planes[3] == rawrbox::Vector4f(0.F, -1.F, 0.F, 1.F));
-		REQUIRE(planes[4] == rawrbox::Vector4f(0.F, 0.F, 1.F, 1.F));
+		REQUIRE(planes[4] == rawrbox::Vector4f(0.F, 0.F, 1.F, 0.F));
 		REQUIRE(planes[5] == rawrbox::Vector4f(0.F, 0.F, -1.F, 1.F));
 
-		const auto proj = rawrbox::Matrix4x4::mtxProj(90.F, 1.F, 0.1F, 100.F).getFrustumPlanes();
+		const std::array<rawrbox::Vector4f, 6> proj = rawrbox::Matrix4x4::mtxProj(90.F, 1.F, 0.1F, 100.F).getFrustumPlanes();
 		const float front = rawrbox::Matrix4x4::MTX_RIGHT_HANDED ? -1.F : 1.F;
 		const rawrbox::Vector3f ahead = {0.F, 0.F, front * 10.F};
 		const rawrbox::Vector3f behind = {0.F, 0.F, -front * 10.F};
 
-		for (const auto& plane : proj) {
+		for (const rawrbox::Vector4f& plane : proj) {
 			REQUIRE_THAT((plane.x * plane.x) + (plane.y * plane.y) + (plane.z * plane.z), Catch::Matchers::WithinAbs(1.F, 0.0001F));
 			REQUIRE((plane.x * ahead.x) + (plane.y * ahead.y) + (plane.z * ahead.z) + plane.w >= 0.F);
 		}
@@ -207,7 +207,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 
 	SECTION("rawrbox::Matrix4x4::toLeftHand") {
 		const rawrbox::Matrix4x4 base(std::array<float, 16>{1.F, 2.F, 3.F, 4.F, 5.F, 6.F, 7.F, 8.F, 9.F, 10.F, 11.F, 12.F, 13.F, 14.F, 15.F, 16.F});
-		auto q = rawrbox::Matrix4x4::mtxLeftHand(base, true);
+		rawrbox::Matrix4x4 q = rawrbox::Matrix4x4::mtxLeftHand(base, true);
 
 		for (size_t i = 0; i < q.size(); i++) {
 			const bool flipped = i == 2 || i == 6 || i == 8 || i == 9 || i == 11 || i == 14;
@@ -219,7 +219,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 			REQUIRE(q[i] == base[i]);
 		}
 
-		const auto side = rawrbox::Matrix4x4::mtxLeftHand(base);
+		const rawrbox::Matrix4x4 side = rawrbox::Matrix4x4::mtxLeftHand(base);
 		for (size_t i = 0; i < side.size(); i++) {
 			const bool flipped = i == 2 || i == 6 || i == 10 || i == 14;
 			REQUIRE(side[i] == (flipped ? -base[i] : base[i]));
@@ -231,13 +231,13 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 		q.scale({2, 4, 8});
 		q.translate({5, 6, 7});
 
-		const auto normal = rawrbox::Matrix4x4::mtxNormal(q);
+		const rawrbox::Matrix4x4 normal = rawrbox::Matrix4x4::mtxNormal(q);
 
 		REQUIRE_THAT(normal[0], Catch::Matchers::WithinAbs(0.5F, 0.0001F));
 		REQUIRE_THAT(normal[5], Catch::Matchers::WithinAbs(0.25F, 0.0001F));
 		REQUIRE_THAT(normal[10], Catch::Matchers::WithinAbs(0.125F, 0.0001F));
 
-		const auto dir = normal.mulDir({1, 1, 1});
+		const rawrbox::Vector3f dir = normal.mulDir({1, 1, 1});
 		REQUIRE_THAT(dir.x, Catch::Matchers::WithinAbs(0.5F, 0.0001F));
 		REQUIRE_THAT(dir.y, Catch::Matchers::WithinAbs(0.25F, 0.0001F));
 		REQUIRE_THAT(dir.z, Catch::Matchers::WithinAbs(0.125F, 0.0001F));
@@ -344,7 +344,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 
 	SECTION("rawrbox::Matrix4x4::lookAt") {
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = false;
-		auto viewLH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {10, 10, 10}, {0, 1, 0});
+		rawrbox::Matrix4x4 viewLH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {10, 10, 10}, {0, 1, 0});
 
 		REQUIRE_THAT(viewLH[0], Catch::Matchers::WithinAbs(0.707106769F, 0.0001F));
 		REQUIRE_THAT(viewLH[1], Catch::Matchers::WithinAbs(-0.408248246F, 0.0001F));
@@ -364,7 +364,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 		REQUIRE_THAT(viewLH[15], Catch::Matchers::WithinAbs(1.0F, 0.0001F));
 
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = true;
-		auto viewRH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {10, 10, 10}, {0, 1, 0});
+		rawrbox::Matrix4x4 viewRH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {10, 10, 10}, {0, 1, 0});
 
 		REQUIRE_THAT(viewRH[0], Catch::Matchers::WithinAbs(-0.707106769F, 0.0001F));
 		REQUIRE_THAT(viewRH[1], Catch::Matchers::WithinAbs(-0.408248246F, 0.0001F));
@@ -390,7 +390,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 		float aspect = W / H;
 
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = false;
-		auto projLH = rawrbox::Matrix4x4::mtxProj(60.F, aspect, 0.01F, 100.F);
+		rawrbox::Matrix4x4 projLH = rawrbox::Matrix4x4::mtxProj(60.F, aspect, 0.01F, 100.F);
 
 		REQUIRE_THAT(projLH[0], Catch::Matchers::WithinAbs(1.29903805F, 0.0001F));
 		REQUIRE_THAT(projLH[1], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
@@ -410,7 +410,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 		REQUIRE_THAT(projLH[15], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
 
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = true;
-		auto projRH = rawrbox::Matrix4x4::mtxProj(60.F, aspect, 0.01F, 100.F);
+		rawrbox::Matrix4x4 projRH = rawrbox::Matrix4x4::mtxProj(60.F, aspect, 0.01F, 100.F);
 
 		REQUIRE_THAT(projRH[0], Catch::Matchers::WithinAbs(1.29903805F, 0.0001F));
 		REQUIRE_THAT(projRH[1], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
@@ -435,7 +435,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 		float H = 768;
 
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = false;
-		auto orthoLH = rawrbox::Matrix4x4::mtxOrtho(0, 0, W, H, 0.01F, 100.F);
+		rawrbox::Matrix4x4 orthoLH = rawrbox::Matrix4x4::mtxOrtho(0, 0, W, H, 0.01F, 100.F);
 
 		REQUIRE_THAT(orthoLH[1], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
 		REQUIRE_THAT(orthoLH[2], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
@@ -453,7 +453,7 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 		REQUIRE_THAT(orthoLH[15], Catch::Matchers::WithinAbs(1.0F, 0.0001F));
 
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = true;
-		auto orthoRH = rawrbox::Matrix4x4::mtxOrtho(0, 0, W, H, 0.01F, 100.F);
+		rawrbox::Matrix4x4 orthoRH = rawrbox::Matrix4x4::mtxOrtho(0, 0, W, H, 0.01F, 100.F);
 
 		REQUIRE_THAT(orthoRH[1], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
 		REQUIRE_THAT(orthoRH[2], Catch::Matchers::WithinAbs(0.0F, 0.0001F));
@@ -473,52 +473,52 @@ TEST_CASE("Matrix4x4 should behave as expected", "[rawrbox::Matrix4x4]") {
 
 	SECTION("rawrbox::Matrix4x4::mtxProject") {
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = false;
-		auto viewLH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {0, 0, 1}, {0, 1, 0});
-		auto projLH = rawrbox::Matrix4x4::mtxProj(90.F, 800.F / 600.F, 1.F, 100.F);
+		rawrbox::Matrix4x4 viewLH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {0, 0, 1}, {0, 1, 0});
+		rawrbox::Matrix4x4 projLH = rawrbox::Matrix4x4::mtxProj(90.F, 800.F / 600.F, 1.F, 100.F);
 
-		auto centerLH = rawrbox::Matrix4x4::mtxProject({0, 0, 10}, viewLH, projLH, {0, 0, 800, 600});
+		rawrbox::Vector3f centerLH = rawrbox::Matrix4x4::mtxProject({0, 0, 10}, viewLH, projLH, {0, 0, 800, 600});
 		REQUIRE_THAT(centerLH.x, Catch::Matchers::WithinAbs(400.F, 0.001F));
 		REQUIRE_THAT(centerLH.y, Catch::Matchers::WithinAbs(300.F, 0.001F));
 		REQUIRE_THAT(centerLH.z, Catch::Matchers::WithinAbs(0.9090909F, 0.0001F));
 
-		auto rightLH = rawrbox::Matrix4x4::mtxProject({1, 0, 10}, viewLH, projLH, {0, 0, 800, 600});
+		rawrbox::Vector3f rightLH = rawrbox::Matrix4x4::mtxProject({1, 0, 10}, viewLH, projLH, {0, 0, 800, 600});
 		REQUIRE_THAT(rightLH.x, Catch::Matchers::WithinAbs(430.F, 0.001F));
 		REQUIRE_THAT(rightLH.y, Catch::Matchers::WithinAbs(300.F, 0.001F));
 
-		auto upLH = rawrbox::Matrix4x4::mtxProject({0, 1, 10}, viewLH, projLH, {0, 0, 800, 600});
+		rawrbox::Vector3f upLH = rawrbox::Matrix4x4::mtxProject({0, 1, 10}, viewLH, projLH, {0, 0, 800, 600});
 		REQUIRE_THAT(upLH.x, Catch::Matchers::WithinAbs(400.F, 0.001F));
 		REQUIRE_THAT(upLH.y, Catch::Matchers::WithinAbs(270.F, 0.001F));
 
-		auto nearLH = rawrbox::Matrix4x4::mtxProject({0, 0, 1}, viewLH, projLH, {0, 0, 800, 600});
+		rawrbox::Vector3f nearLH = rawrbox::Matrix4x4::mtxProject({0, 0, 1}, viewLH, projLH, {0, 0, 800, 600});
 		REQUIRE_THAT(nearLH.z, Catch::Matchers::WithinAbs(0.F, 0.0001F));
 
-		auto farLH = rawrbox::Matrix4x4::mtxProject({0, 0, 100}, viewLH, projLH, {0, 0, 800, 600});
+		rawrbox::Vector3f farLH = rawrbox::Matrix4x4::mtxProject({0, 0, 100}, viewLH, projLH, {0, 0, 800, 600});
 		REQUIRE_THAT(farLH.z, Catch::Matchers::WithinAbs(1.F, 0.0001F));
 
 		rawrbox::Matrix4x4::MTX_RIGHT_HANDED = true;
-		auto viewRH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {0, 0, -1}, {0, 1, 0});
-		auto projRH = rawrbox::Matrix4x4::mtxProj(90.F, 800.F / 600.F, 1.F, 100.F);
+		rawrbox::Matrix4x4 viewRH = rawrbox::Matrix4x4::mtxLookAt({0, 0, 0}, {0, 0, -1}, {0, 1, 0});
+		rawrbox::Matrix4x4 projRH = rawrbox::Matrix4x4::mtxProj(90.F, 800.F / 600.F, 1.F, 100.F);
 
-		auto centerRH = rawrbox::Matrix4x4::mtxProject({0, 0, -10}, viewRH, projRH, {0, 0, 800, 600});
+		rawrbox::Vector3f centerRH = rawrbox::Matrix4x4::mtxProject({0, 0, -10}, viewRH, projRH, {0, 0, 800, 600});
 		REQUIRE_THAT(centerRH.x, Catch::Matchers::WithinAbs(400.F, 0.001F));
 		REQUIRE_THAT(centerRH.y, Catch::Matchers::WithinAbs(300.F, 0.001F));
 		REQUIRE_THAT(centerRH.z, Catch::Matchers::WithinAbs(0.9090909F, 0.0001F));
 
-		auto rightRH = rawrbox::Matrix4x4::mtxProject({1, 0, -10}, viewRH, projRH, {0, 0, 800, 600});
+		rawrbox::Vector3f rightRH = rawrbox::Matrix4x4::mtxProject({1, 0, -10}, viewRH, projRH, {0, 0, 800, 600});
 		REQUIRE_THAT(rightRH.x, Catch::Matchers::WithinAbs(430.F, 0.001F));
 		REQUIRE_THAT(rightRH.y, Catch::Matchers::WithinAbs(300.F, 0.001F));
 
-		auto upRH = rawrbox::Matrix4x4::mtxProject({0, 1, -10}, viewRH, projRH, {0, 0, 800, 600});
+		rawrbox::Vector3f upRH = rawrbox::Matrix4x4::mtxProject({0, 1, -10}, viewRH, projRH, {0, 0, 800, 600});
 		REQUIRE_THAT(upRH.x, Catch::Matchers::WithinAbs(400.F, 0.001F));
 		REQUIRE_THAT(upRH.y, Catch::Matchers::WithinAbs(270.F, 0.001F));
 
-		auto nearRH = rawrbox::Matrix4x4::mtxProject({0, 0, -1}, viewRH, projRH, {0, 0, 800, 600});
+		rawrbox::Vector3f nearRH = rawrbox::Matrix4x4::mtxProject({0, 0, -1}, viewRH, projRH, {0, 0, 800, 600});
 		REQUIRE_THAT(nearRH.z, Catch::Matchers::WithinAbs(0.F, 0.0001F));
 
-		auto farRH = rawrbox::Matrix4x4::mtxProject({0, 0, -100}, viewRH, projRH, {0, 0, 800, 600});
+		rawrbox::Vector3f farRH = rawrbox::Matrix4x4::mtxProject({0, 0, -100}, viewRH, projRH, {0, 0, 800, 600});
 		REQUIRE_THAT(farRH.z, Catch::Matchers::WithinAbs(1.F, 0.0001F));
 
-		auto offsetRH = rawrbox::Matrix4x4::mtxProject({1, 0, -10}, viewRH, projRH, {20, 30, 800, 600});
+		rawrbox::Vector3f offsetRH = rawrbox::Matrix4x4::mtxProject({1, 0, -10}, viewRH, projRH, {20, 30, 800, 600});
 		REQUIRE_THAT(offsetRH.x, Catch::Matchers::WithinAbs(450.F, 0.001F));
 		REQUIRE_THAT(offsetRH.y, Catch::Matchers::WithinAbs(330.F, 0.001F));
 

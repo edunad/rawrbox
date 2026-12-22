@@ -19,7 +19,7 @@ namespace rawrbox {
 		desc.Name = "RawrBox::PROFILER::TIMESTAMP";
 
 		this->_queries.resize(RB_RENDER_PROFILER_FRAMES * RB_RENDER_PROFILER_QUERIES);
-		for (auto& query : this->_queries) {
+		for (Diligent::RefCntAutoPtr<Diligent::IQuery>& query : this->_queries) {
 			device.CreateQuery(desc, &query);
 			if (query == nullptr)
 				RAWRBOX_CRITICAL("Failed to create profiler timestamp query");
@@ -36,9 +36,9 @@ namespace rawrbox {
 			RAWRBOX_CRITICAL("Failed to read profiler calibration timestamp");
 		// -------------
 
-		const auto& adapter = device.GetAdapterInfo();
+		const Diligent::GraphicsAdapterInfo& adapter = device.GetAdapterInfo();
 		const std::string_view adapterName(adapter.Description, std::ranges::find(adapter.Description, '\0'));
-		const auto type = device.GetDeviceInfo().Type == Diligent::RENDER_DEVICE_TYPE_VULKAN ? tracy::GpuContextType::Vulkan : tracy::GpuContextType::Direct3D12;
+		const tracy::GpuContextType type = device.GetDeviceInfo().Type == Diligent::RENDER_DEVICE_TYPE_VULKAN ? tracy::GpuContextType::Vulkan : tracy::GpuContextType::Direct3D12;
 
 		this->_id = static_cast<uint8_t>(tracy::GetGpuCtxCounter().fetch_add(1, std::memory_order_relaxed));
 
@@ -49,14 +49,14 @@ namespace rawrbox {
 	bool GPUProfiler::begin(std::string_view name, uint32_t line, std::string_view file, std::string_view function) {
 		if (this->_pending[this->_frame]) return false;
 
-		auto& used = this->_used[this->_frame];
+		uint32_t& used = this->_used[this->_frame];
 		if (used + this->_reserved + 2 > RB_RENDER_PROFILER_QUERIES) return false;
 
 		const uint32_t query = this->_frame * RB_RENDER_PROFILER_QUERIES + used++;
 		this->_reserved++;
 		this->_context->EndQuery(this->_queries[query]);
 
-		const auto srcloc = ___tracy_alloc_srcloc_name(line, file.data(), file.size(), function.data(), function.size(), name.data(), name.size(), 0);
+		const uint64_t srcloc = ___tracy_alloc_srcloc_name(line, file.data(), file.size(), function.data(), function.size(), name.data(), name.size(), 0);
 		___tracy_emit_gpu_zone_begin_alloc_serial({srcloc, static_cast<uint16_t>(query), this->_id});
 
 		return true;
@@ -109,7 +109,7 @@ namespace rawrbox {
 	}
 
 	uint32_t GPUProfiler::getDraws() const {
-		const auto& counters = this->_context->GetStats().CommandCounters;
+		const Diligent::DeviceContextCommandCounters& counters = this->_context->GetStats().CommandCounters;
 		return counters.Draw + counters.DrawIndexed + counters.DrawIndirect + counters.DrawIndexedIndirect + counters.DrawMesh + counters.DrawMeshIndirect + counters.MultiDraw + counters.MultiDrawIndexed;
 	}
 	// ----------------
@@ -120,7 +120,7 @@ namespace rawrbox {
 		return rawrbox::RENDERER->profiler();
 	}
 
-	RenderZone::RenderZone(std::string_view name, uint32_t line, std::string_view file, std::string_view function) : _zone(line, file.data(), file.size(), function.data(), function.size(), name.data(), name.size(), 0U), _profiler(activeProfiler()) {
+	RenderZone::RenderZone(std::string_view name, uint32_t line, std::string_view file, std::string_view function) : _zone(line, file.data(), file.size(), function.data(), function.size(), name.data(), name.size(), 0U), _profiler(RenderZone::activeProfiler()) {
 		if (this->_profiler == nullptr) return;
 
 		this->_draws = this->_profiler->getDraws();
@@ -131,12 +131,12 @@ namespace rawrbox {
 		if (this->_profiler == nullptr) return;
 		if (this->_gpu) this->_profiler->end();
 
-		const auto text = fmt::format("{} draws", this->_profiler->getDraws() - this->_draws);
+		const std::string text = fmt::format("{} draws", this->_profiler->getDraws() - this->_draws);
 		this->_zone.Text(text.c_str(), text.size());
 	}
 
 	void RenderZone::plot(const char* name) {
-		auto* profiler = activeProfiler();
+		rawrbox::GPUProfiler* profiler = RenderZone::activeProfiler();
 		if (profiler != nullptr) profiler->plot(name);
 	}
 	// ----------------

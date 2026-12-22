@@ -33,7 +33,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 
 	SECTION("rawrbox::Vector3::cast") {
 		rawrbox::Vector3i col = rawrbox::Vector3i{1, 5, 8};
-		auto clCast = col.cast<float>();
+		rawrbox::Vector3f clCast = col.cast<float>();
 
 		REQUIRE(clCast.x == 1.F);
 		REQUIRE(clCast.y == 5.F);
@@ -78,7 +78,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector3::cross") {
-		auto dot = rawrbox::Vector3f(1.F, 0, 3.F).cross({10.F, 10.F, 8.F});
+		rawrbox::Vector3f dot = rawrbox::Vector3f(1.F, 0, 3.F).cross({10.F, 10.F, 8.F});
 
 		REQUIRE(dot.x == -30.0F);
 		REQUIRE(dot.y == 22.0F);
@@ -86,7 +86,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector3::normalized") {
-		auto norm = rawrbox::Vector3f(5.F, 3.F, 8.F).normalized();
+		rawrbox::Vector3f norm = rawrbox::Vector3f(5.F, 3.F, 8.F).normalized();
 
 		REQUIRE_THAT(norm.x, Catch::Matchers::WithinAbs(0.50508F, 0.0001F));
 		REQUIRE_THAT(norm.y, Catch::Matchers::WithinAbs(0.30305F, 0.0001F));
@@ -94,29 +94,29 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector3::normalized zero length") {
-		auto norm = rawrbox::Vector3f::zero().normalized();
+		rawrbox::Vector3f norm = rawrbox::Vector3f::zero().normalized();
 
 		REQUIRE_FALSE(norm.isNAN());
 		REQUIRE(norm == rawrbox::Vector3f::zero());
 	}
 
 	SECTION("rawrbox::Vector3::length") {
-		auto l = rawrbox::Vector3f(5.F, 3.F, 8.F).length();
+		float l = rawrbox::Vector3f(5.F, 3.F, 8.F).length();
 		REQUIRE_THAT(l, Catch::Matchers::WithinAbs(9.8995F, 0.0001F));
 	}
 
 	SECTION("rawrbox::Vector3::angle") {
-		auto l = rawrbox::Vector3f(1.F, 1.F, 1.F).angle({1.F, 1.F, 10.F}); // Uhhhhhhh
+		float l = rawrbox::Vector3f(1.F, 1.F, 1.F).angle({1.F, 1.F, 10.F}); // Uhhhhhhh
 		REQUIRE_THAT(l, Catch::Matchers::WithinAbs(46.68614F, 0.0001F));
 	}
 
 	SECTION("rawrbox::Vector3::distance") {
-		auto l = rawrbox::Vector3i(0, 0, 0).distance({5, 5, 5});
+		int l = rawrbox::Vector3i(0, 0, 0).distance({5, 5, 5});
 		REQUIRE(l == 8);
 	}
 
 	SECTION("rawrbox::Vector3::abs") {
-		auto dot = rawrbox::Vector3i(-23, -4, 9).abs();
+		rawrbox::Vector3i dot = rawrbox::Vector3i(-23, -4, 9).abs();
 
 		REQUIRE(dot.x == 23);
 		REQUIRE(dot.y == 4);
@@ -124,7 +124,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector3::floor") {
-		auto dot = rawrbox::Vector3f(-0.52F, -1.F, 0.F).floor();
+		rawrbox::Vector3f dot = rawrbox::Vector3f(-0.52F, -1.F, 0.F).floor();
 
 		REQUIRE(dot.x == -1.F);
 		REQUIRE(dot.y == -1.F);
@@ -132,7 +132,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector3::round") {
-		auto dot = rawrbox::Vector3f(-0.51F, -1.F, 0.F).round();
+		rawrbox::Vector3f dot = rawrbox::Vector3f(-0.51F, -1.F, 0.F).round();
 
 		REQUIRE(dot.x == -1.F);
 		REQUIRE(dot.y == -1.F);
@@ -140,7 +140,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector3::ceil") {
-		auto dot = rawrbox::Vector3f(-0.51F, -1.F, 0.F).ceil();
+		rawrbox::Vector3f dot = rawrbox::Vector3f(-0.51F, -1.F, 0.F).ceil();
 
 		REQUIRE(dot.x == -0.F);
 		REQUIRE(dot.y == -1.F);
@@ -148,7 +148,7 @@ TEST_CASE("Vector3 should behave as expected", "[rawrbox::Vector3]") {
 	}
 
 	SECTION("rawrbox::Vector2::clamp") {
-		auto dot = rawrbox::Vector3f(200.F, -100.F, 60.F).clamp(0.F, 100.F);
+		rawrbox::Vector3f dot = rawrbox::Vector3f(200.F, -100.F, 60.F).clamp(0.F, 100.F);
 
 		REQUIRE(dot.x == 100.F);
 		REQUIRE(dot.y == 0.F);

@@ -18,6 +18,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace Diligent {
@@ -37,6 +38,12 @@ namespace rawrbox {
 		virtual ~OcclusionDraw() = default;
 
 		virtual void drawLate() = 0;
+		virtual void drawTransparent() {}
+	};
+
+	struct OcclusionLateDraw {
+		rawrbox::OcclusionDraw* draw = nullptr;
+		bool transparent = false;
 	};
 
 	struct CullConstants {
@@ -120,6 +127,7 @@ namespace rawrbox {
 
 		// MESHES ---
 		static Diligent::VariableSizeAllocationsManager _slots;
+		static std::mutex _slotLock;
 
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _meshes;
 		Diligent::RefCntAutoPtr<Diligent::IBuffer> _visibility;
@@ -130,8 +138,9 @@ namespace rawrbox {
 		std::vector<std::vector<rawrbox::OcclusionMesh>> _meshQueue = {};
 		std::vector<std::vector<rawrbox::OcclusionInstances>> _instanceQueue = {};
 		std::vector<std::vector<rawrbox::OcclusionDraw*>> _lateDraw = {};
+		std::vector<std::vector<rawrbox::OcclusionDraw*>> _transparentDraw = {};
 
-		std::vector<rawrbox::OcclusionDraw*> _late = {};
+		std::vector<rawrbox::OcclusionLateDraw> _late = {};
 		std::vector<Diligent::StateTransitionDesc> _barriers = {};
 		// -----------
 
@@ -169,6 +178,7 @@ namespace rawrbox {
 		virtual void end(const rawrbox::CameraBase& camera);
 
 		virtual void queue(rawrbox::OcclusionDraw& draw);
+		virtual void queueTransparent(rawrbox::OcclusionDraw& draw);
 		virtual void queue(const rawrbox::OcclusionMesh& mesh);
 		virtual void queue(const rawrbox::OcclusionInstances& batch);
 

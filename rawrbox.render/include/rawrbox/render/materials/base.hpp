@@ -44,8 +44,8 @@ namespace rawrbox {
 		template <typename T = rawrbox::VertexData>
 			requires(std::derived_from<T, rawrbox::VertexBase>)
 		rawrbox::BindlessVertexBuffer bindBaseUniforms(const rawrbox::Mesh<T>& mesh, const rawrbox::Matrix4x4& world) {
-			auto* texture = mesh.getTexture();
-			auto* displacement = mesh.getDisplacementTexture();
+			const rawrbox::TextureBase* texture = mesh.getTexture();
+			const rawrbox::TextureBase* displacement = mesh.getDisplacementTexture();
 
 			return {
 			    {mesh.color.pack(), mesh.getSlice() + (texture == nullptr ? 0U : texture->getSlice()), mesh.meshID, mesh.data.billboard},
@@ -91,7 +91,7 @@ namespace rawrbox {
 			requires(std::derived_from<T, rawrbox::VertexBase>)
 		void bindPipeline(const rawrbox::Mesh<T>& mesh) {
 			if (this->base == nullptr) RAWRBOX_CRITICAL("Material not initialized!");
-			auto* context = rawrbox::RENDERER->context();
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 			if (mesh.getWireframe()) {
 				if (this->wireframe == nullptr) RAWRBOX_CRITICAL("Wireframe not supported on material");

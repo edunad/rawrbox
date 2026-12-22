@@ -36,7 +36,7 @@ namespace rawrbox {
 		}
 
 		int Length(long long* total, long long* available) override {
-			const auto size = static_cast<long long>(this->_stream->size());
+			const int64_t size = static_cast<long long>(this->_stream->size());
 
 			if (total != nullptr) *total = size;
 			if (available != nullptr) *available = size;
@@ -220,7 +220,7 @@ namespace rawrbox {
 		this->_decoder.reset();
 
 		// Done decoding, destroy the block ------
-		for (auto& entry : this->_entries) {
+		for (rawrbox::WEBMFrameEntry& entry : this->_entries) {
 			entry.block = nullptr;
 		}
 
@@ -233,7 +233,7 @@ namespace rawrbox {
 	}
 
 	void WEBM::readBlockAdd(const mkvparser::Cluster* cluster, std::unordered_map<long long, rawrbox::WEBMBlockAdditional>& additions) const {
-		auto* reader = this->_reader.get();
+		rawrbox::WEBM::VFSReader* reader = this->_reader.get();
 
 		long long pos = cluster->m_element_start;
 		const long long stop = pos + cluster->GetElementSize();
@@ -252,7 +252,7 @@ namespace rawrbox {
 	}
 
 	void WEBM::readBlockGroup(long long pos, long long stop, std::unordered_map<long long, rawrbox::WEBMBlockAdditional>& additions) const {
-		auto* reader = this->_reader.get();
+		rawrbox::WEBM::VFSReader* reader = this->_reader.get();
 
 		long long blockStart = -1;
 		rawrbox::WEBMBlockAdditional additional = {};
@@ -294,7 +294,7 @@ namespace rawrbox {
 	}
 
 	void WEBM::readBlockExtra(long long pos, long long stop, rawrbox::WEBMBlockAdditional& additional) const {
-		auto* reader = this->_reader.get();
+		rawrbox::WEBM::VFSReader* reader = this->_reader.get();
 
 		long long addId = 1;
 		rawrbox::WEBMBlockAdditional data = {};
@@ -392,8 +392,8 @@ namespace rawrbox {
 	}
 
 	void WEBM::readFrame(size_t index) {
-		const auto& entry = this->_entries[index];
-		const auto& blockFrame = entry.block->GetFrame(entry.frame);
+		const rawrbox::WEBMFrameEntry& entry = this->_entries[index];
+		const mkvparser::Block::Frame& blockFrame = entry.block->GetFrame(entry.frame);
 
 		this->_frame.buffer.resize(static_cast<size_t>(blockFrame.len));
 		if (blockFrame.Read(this->_reader.get(), this->_frame.buffer.data()) != 0) RAWRBOX_CRITICAL("Failed to read frame {}", index);
@@ -481,8 +481,8 @@ namespace rawrbox {
 
 		if (!this->_paused && !this->_ended) {
 			// Catch up ---
-			const double delta = std::max(static_cast<double>(this->_avgDelta), DECODE_BUDGET_MIN_TIME);
-			const size_t budget = static_cast<size_t>(std::ceil(delta * this->_info.frameRate * static_cast<double>(this->_speed))) + DECODE_BUDGET_EXTRA_FRAMES;
+			const double delta = std::max(static_cast<double>(this->_avgDelta), this->DECODE_BUDGET_MIN_TIME);
+			const size_t budget = static_cast<size_t>(std::ceil(delta * this->_info.frameRate * static_cast<double>(this->_speed))) + this->DECODE_BUDGET_EXTRA_FRAMES;
 
 			this->_avgDelta += (deltaTime - this->_avgDelta) * 0.1F;
 			this->_time += static_cast<uint64_t>(static_cast<double>(deltaTime) * 1000000000.0 * static_cast<double>(this->_speed));

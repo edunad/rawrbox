@@ -48,7 +48,7 @@ namespace rawrbox {
 
 		[[nodiscard]] bool isNAN() const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
-		{ return std::isnan<NumberType>(this->x) && std::isnan<NumberType>(this->y) && std::isnan<NumberType>(this->z); }
+		{ return std::isnan(this->x) && std::isnan(this->y) && std::isnan(this->z); }
 
 		static VecType mad(const VecType& a, const VecType& b, const VecType& c) { return (a * b) + c; }
 		static VecType mad(const VecType& a, const NumberType b, const VecType& c) { return (a * b) + c; }
@@ -118,7 +118,7 @@ namespace rawrbox {
 		[[nodiscard]] VecType clampMagnitude(NumberType max) const {
 			NumberType mag = this->sqrMagnitude();
 			if (mag > max * max) {
-				auto m = static_cast<NumberType>(std::sqrt(mag));
+				NumberType m = static_cast<NumberType>(std::sqrt(mag));
 
 				NumberType xx = this->x / m;
 				NumberType yy = this->y / m;
@@ -172,7 +172,7 @@ namespace rawrbox {
 		[[nodiscard]] NumberType angle(const VecType& target) const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			auto denominator = static_cast<NumberType>(std::sqrt(this->sqrMagnitude() * target.sqrMagnitude()));
+			NumberType denominator = static_cast<NumberType>(std::sqrt(this->sqrMagnitude() * target.sqrMagnitude()));
 			if (denominator < 1e-15F)
 				return rawrbox::ZERO<NumberType>;
 
@@ -183,8 +183,8 @@ namespace rawrbox {
 		[[nodiscard]] VecType rotateAroundOrigin(const VecType& axis, float theta) const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			auto cos_theta = static_cast<NumberType>(std::cos(static_cast<float>(theta)));
-			auto sin_theta = static_cast<NumberType>(std::sin(static_cast<float>(theta)));
+			NumberType cos_theta = static_cast<NumberType>(std::cos(static_cast<float>(theta)));
+			NumberType sin_theta = static_cast<NumberType>(std::sin(static_cast<float>(theta)));
 
 			return ((*this) * cos_theta) + (this->cross(axis) * sin_theta) + (axis * this->dot(axis)) * (rawrbox::ONE<NumberType> - cos_theta);
 		}

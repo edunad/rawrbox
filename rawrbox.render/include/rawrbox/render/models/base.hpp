@@ -11,7 +11,9 @@
 
 #include <Buffer.h>
 
+#include <bit>
 #include <optional>
+#include <span>
 
 namespace rawrbox {
 
@@ -40,6 +42,7 @@ namespace rawrbox {
 		FRUSTUM = 0,
 		EARLY,
 		LATE,
+		BLENDED,
 
 		COUNT
 	};
@@ -70,6 +73,7 @@ namespace rawrbox {
 		rawrbox::DirtyRanges _dirtyIB = {};
 
 		bool _requiresUpdate = false;
+		uint32_t _dirty = 0;
 		// ----
 
 		// SHADOWS ---
@@ -85,19 +89,19 @@ namespace rawrbox {
 
 		// BLEND SHAPES ---
 		virtual void calculateBlendShapes() {
-			const auto vertSize = static_cast<uint32_t>(this->_mesh->vertices.size());
-			const auto indcSize = static_cast<uint32_t>(this->_mesh->indices.size());
+			const uint32_t vertSize = static_cast<uint32_t>(this->_mesh->vertices.size());
+			const uint32_t indcSize = static_cast<uint32_t>(this->_mesh->indices.size());
 
-			auto empty = vertSize == 0 || indcSize == 0;
+			bool empty = vertSize == 0 || indcSize == 0;
 			if (empty) RAWRBOX_CRITICAL("Invalid mesh! Missing vertices / indices!");
 
 			// Store original positions for blend states
 			this->_original_data.clear();
 			this->_original_data.reserve(vertSize);
 
-			if constexpr (supportsPositions<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsPositions<typename M::vertexBufferType>) {
 				for (auto& v : this->_mesh->vertices) {
-					if constexpr (supportsNormals<typename M::vertexBufferType>) {
+					if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 						this->_original_data.push_back({v.position, v.normal});
 					} else {
 						this->_original_data.push_back({v.position, {}});
@@ -131,7 +135,7 @@ namespace rawrbox {
 				float step = std::clamp(shape.second->weight, 0.F, 1.F);
 
 				// Apply vertices ----
-				if constexpr (supportsPositions<typename M::vertexBufferType>) {
+				if constexpr (rawrbox::supportsPositions<typename M::vertexBufferType>) {
 					for (size_t i = 0; i < blendPos.size(); i++) {
 						verts[i].position = this->_original_data[i].pos.lerp(blendPos[i], step);
 					}
@@ -139,10 +143,10 @@ namespace rawrbox {
 				// -------------------
 
 				// Apply normal ----
-				if constexpr (supportsNormals<typename M::vertexBufferType>) {
+				if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 					for (size_t i = 0; i < blendNormals.size(); i++) {
-						const auto original = rawrbox::PackUtils::fromOCTNormal(this->_original_data[i].normal);
-						const auto blended = rawrbox::Vector3f(original[0], original[1], original[2]).lerp(blendNormals[i].xyz(), step);
+						const std::array<float, 3> original = rawrbox::PackUtils::fromOCTNormal(this->_original_data[i].normal);
+						const rawrbox::Vector3f blended = rawrbox::Vector3f(original[0], original[1], original[2]).lerp(blendNormals[i].xyz(), step);
 
 						verts[i].normal = rawrbox::PackUtils::packOCTNormal(blended.x, blended.y, blended.z);
 					}
@@ -158,11 +162,11 @@ namespace rawrbox {
 			if (!this->isUploaded() || !this->isDynamic() || !this->_requiresUpdate) return;
 			ZoneScopedN("ModelBase::internalUpdate");
 
-			auto* context = rawrbox::RENDERER->context();
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Context is not set!");
 
-			const auto vertSize = static_cast<uint64_t>(this->_mesh->vertices.size());
-			const auto indcSize = static_cast<uint64_t>(this->_mesh->indices.size());
+			const uint64_t vertSize = static_cast<uint64_t>(this->_mesh->vertices.size());
+			const uint64_t indcSize = static_cast<uint64_t>(this->_mesh->indices.size());
 
 			const bool empty = vertSize == 0 || indcSize == 0;
 			if (empty) {
@@ -219,7 +223,7 @@ namespace rawrbox {
 					return;
 				}
 
-				for (const auto& range : dirty.merge(fullSize)) {
+				for (const rawrbox::DirtyRanges::Range& range : dirty.merge(fullSize)) {
 					context->UpdateBuffer(buffer, range.offset, range.size, data + range.offset, Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
 				}
 
@@ -245,7 +249,7 @@ namespace rawrbox {
 		}
 
 		virtual void bindBuffers() {
-			auto* context = rawrbox::RENDERER->context();
+			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 			// Pending updates --
 			this->internalUpdate();
@@ -259,16 +263,16 @@ namespace rawrbox {
 			// ----
 		}
 
-		[[nodiscard]] static rawrbox::BBOX getVertexBounds(const rawrbox::Mesh<typename M::vertexBufferType>& mesh) {
-			if constexpr (!supportsPositions<typename M::vertexBufferType>) {
-				return rawrbox::BBOX::infinite(); // No CPU positions: give the model cull bounds (setCullBounds) to cull it
+		[[nodiscard]] static rawrbox::BBOX getVertexBounds(std::span<const typename M::vertexBufferType> vertices) {
+			if constexpr (!rawrbox::supportsPositions<typename M::vertexBufferType>) {
+				return rawrbox::BBOX::infinite();
 			} else {
-				if (mesh.vertices.empty() || mesh.skeleton != nullptr) return rawrbox::BBOX::infinite();
+				if (vertices.empty()) return rawrbox::BBOX::infinite();
 
-				const auto& first = mesh.vertices.front().position;
+				const rawrbox::Vector3f& first = vertices.front().position;
 				rawrbox::BBOX bounds = {first, first, {}};
 
-				for (const auto& vertex : mesh.vertices) {
+				for (const typename M::vertexBufferType& vertex : vertices) {
 					bounds.expand(vertex.position);
 				}
 
@@ -276,10 +280,15 @@ namespace rawrbox {
 			}
 		}
 
-		virtual void createIndexBuffer() {
-			auto* device = rawrbox::RENDERER->device();
+		[[nodiscard]] static rawrbox::BBOX getVertexBounds(const rawrbox::Mesh<typename M::vertexBufferType>& mesh) {
+			if (mesh.skeleton != nullptr) return rawrbox::BBOX::infinite();
+			return rawrbox::ModelBase<M>::getVertexBounds(std::span<const typename M::vertexBufferType>(mesh.vertices));
+		}
 
-			const auto indcSize = static_cast<uint64_t>(std::max<size_t>(this->_mesh->indices.capacity(), this->isDynamic() ? 1U : 0U)); // RESIZABLE requires at least one vertice
+		virtual void createIndexBuffer() {
+			Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
+
+			const uint64_t indcSize = static_cast<uint64_t>(std::max<size_t>(this->_mesh->indices.capacity(), this->isDynamic() ? 1U : 0U)); // RESIZABLE requires at least one vertice
 			if (indcSize == 0) RAWRBOX_CRITICAL("Indices data cannot be empty!");
 
 			Diligent::BufferDesc IndcBuffDesc;
@@ -306,9 +315,9 @@ namespace rawrbox {
 		// -----------
 
 		virtual void createVertexBuffer() {
-			auto* device = rawrbox::RENDERER->device();
+			Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
-			const auto vertSize = static_cast<uint64_t>(std::max<size_t>(this->_mesh->vertices.capacity(), this->isDynamic() ? 1U : 0U)); // RESIZABLE requires at least one vertice
+			const uint64_t vertSize = static_cast<uint64_t>(std::max<size_t>(this->_mesh->vertices.capacity(), this->isDynamic() ? 1U : 0U)); // RESIZABLE requires at least one vertice
 			if (vertSize == 0) RAWRBOX_CRITICAL("Vertices data cannot be empty!");
 
 			Diligent::BufferDesc VertBuffDesc;
@@ -348,7 +357,7 @@ namespace rawrbox {
 		bool createBlendShape(const std::string& id, const std::vector<rawrbox::Vector3f>& newVertexPos, const std::vector<rawrbox::Vector4f>& newNormPos, float weight = 0.F) {
 			if (this->_mesh == nullptr) RAWRBOX_CRITICAL("Mesh not initialized!");
 
-			auto blend = std::make_unique<rawrbox::BlendShapes<M>>();
+			std::unique_ptr<rawrbox::BlendShapes<M>> blend = std::make_unique<rawrbox::BlendShapes<M>>();
 			blend->pos = newVertexPos;
 			blend->normals = newNormPos;
 			blend->weight = weight;
@@ -380,8 +389,8 @@ namespace rawrbox {
 			bool found = false;
 
 			for (auto& s : this->_blend_shapes) {
-				auto split = rawrbox::StrUtils::split(s.first, '-');
-				auto shapeId = split[split.size() - 1];
+				std::vector<std::string> split = rawrbox::StrUtils::split(s.first, '-');
+				std::string shapeId = split[split.size() - 1];
 				if (shapeId == id) {
 					s.second->weight = weight;
 					found = true;
@@ -397,11 +406,12 @@ namespace rawrbox {
 		// Partial update ---
 		virtual void updateVertexRange(size_t firstVertex, size_t count) {
 			if (!this->isDynamic() || !this->isUploaded()) RAWRBOX_CRITICAL("Model is not dynamic or not uploaded");
-			const auto stride = sizeof(typename M::vertexBufferType);
+			const size_t stride = sizeof(typename M::vertexBufferType);
 
 			this->_dirtyVB.push(firstVertex * stride, count * stride);
 			this->_requiresUpdate = true;
 			this->_vertexBoundsDirty = true;
+			++this->_dirty;
 		}
 
 		virtual void updateIndexRange(size_t firstIndex, size_t count) {
@@ -409,11 +419,13 @@ namespace rawrbox {
 
 			this->_dirtyIB.push(firstIndex * sizeof(uint32_t), count * sizeof(uint32_t));
 			this->_requiresUpdate = true;
+			++this->_dirty;
 		}
 
 		virtual void updateBuffers() {
 			this->_requiresUpdate = this->isDynamic() && this->isUploaded();
 			this->_vertexBoundsDirty = true;
+			++this->_dirty;
 
 			this->_dirtyVB.markFull();
 			this->_dirtyIB.markFull();
@@ -457,6 +469,8 @@ namespace rawrbox {
 		[[nodiscard]] virtual bool isUploaded() const {
 			return (this->_vbh != nullptr && this->_ibh != nullptr);
 		}
+
+		[[nodiscard]] virtual uint32_t getDirty() const { return this->_dirty; }
 
 		virtual rawrbox::Mesh<typename M::vertexBufferType>* mesh() {
 			return this->_mesh.get();
@@ -515,6 +529,23 @@ namespace rawrbox {
 
 		[[nodiscard]] bool canCastShadows(const rawrbox::Mesh<typename M::vertexBufferType>& mesh) const {
 			return this->canCastShadows() && mesh.castShadows() && !mesh.isTransparent() && !mesh.getWireframe() && !mesh.getLineMode();
+		}
+
+		void hashShadowMesh(rawrbox::ShadowHash& hash, const rawrbox::Mesh<typename M::vertexBufferType>& mesh) const {
+			const rawrbox::TextureBase* texture = mesh.getTexture();
+
+			hash.add(mesh.matrix);
+			hash.add(this->canCastShadows(mesh) ? 1U : 0U);
+			hash.add((static_cast<uint64_t>(std::bit_cast<uint32_t>(mesh.textures.alphaCutoff)) << 32U) | (texture == nullptr ? 0U : texture->getTextureID()));
+			hash.add((static_cast<uint64_t>(mesh.totalIndex) << 32U) | mesh.getSlice());
+		}
+
+		[[nodiscard]] uint64_t getShadowHash() const override {
+			rawrbox::ShadowHash hash = {};
+			hash.add(this->_dirty);
+			this->hashShadowMesh(hash, *this->_mesh);
+
+			return hash.value;
 		}
 
 		void bindShadowMesh(const rawrbox::Mesh<typename M::vertexBufferType>& mesh, const rawrbox::Matrix4x4& matrix) {

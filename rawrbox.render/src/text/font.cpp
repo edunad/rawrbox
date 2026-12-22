@@ -74,8 +74,8 @@ namespace rawrbox {
 		int32_t y1 = 0;
 		stbtt_GetCodepointBitmapBox(this->_font.get(), codePoint, scale, scale, &x0, &y0, &x1, &y1);
 
-		const auto ww = static_cast<int16_t>(x1 - x0);
-		const auto hh = static_cast<int16_t>(y1 - y0);
+		const int16_t ww = static_cast<int16_t>(x1 - x0);
+		const int16_t hh = static_cast<int16_t>(y1 - y0);
 
 		std::unique_ptr<rawrbox::Glyph> glyph = std::make_unique<rawrbox::Glyph>();
 		glyph->codePoint = codePoint;
@@ -91,11 +91,11 @@ namespace rawrbox {
 		buffer.resize(ww * hh * sizeof(uint8_t));
 		stbtt_MakeCodepointBitmap(this->_font.get(), buffer.data(), ww, hh, dstPitch, scale, scale, codePoint);
 
-		auto pack = rawrbox::TextEngine::requestPack(ww, hh, Diligent::TEXTURE_FORMAT::TEX_FORMAT_RGBA8_UNORM); // FONT_TYPE_ALPHA
+		std::pair<uint16_t, rawrbox::TexturePack*> pack = rawrbox::TextEngine::requestPack(ww, hh, Diligent::TEXTURE_FORMAT::TEX_FORMAT_RGBA8_UNORM); // FONT_TYPE_ALPHA
 		if (pack.second == nullptr) RAWRBOX_CRITICAL("Failed to generate / get atlas texture");
 
-		auto& packNode = pack.second->addSprite(ww, hh, rawrbox::ColorUtils::setChannels(1, 4, ww, hh, buffer));
-		auto size = pack.second->getSize();
+		rawrbox::PackNode& packNode = pack.second->addSprite(ww, hh, rawrbox::ColorUtils::setChannels(1, 4, ww, hh, buffer));
+		rawrbox::Vector2u size = pack.second->getSize();
 
 		glyph->packID = pack.first;
 		glyph->textureTopLeft = {packNode.x / static_cast<float>(size.x), packNode.y / static_cast<float>(size.y)};
@@ -188,7 +188,7 @@ namespace rawrbox {
 		while (beginIter != endIter) {
 			uint32_t point = utf8::next(beginIter, endIter); // get codepoint
 
-			auto* const glyph = this->getGlyph(point);
+			rawrbox::Glyph* const glyph = this->getGlyph(point);
 			if (glyph == nullptr) continue;
 
 			if (point == '\n') {
@@ -216,7 +216,7 @@ namespace rawrbox {
 	void Font::render(const std::string& text, const rawrbox::Vector2f& pos, bool yIsUp, const std::function<void(rawrbox::Glyph*, float, float, float, float)>& renderGlyph) const {
 		if (renderGlyph == nullptr) RAWRBOX_CRITICAL("Failed to render glyph! Missing 'renderGlyph' param");
 
-		auto info = this->getFontInfo();
+		rawrbox::FontInfo info = this->getFontInfo();
 		const float lineHeight = this->getLineHeight();
 
 		rawrbox::Vector2f cursor = {pos.x, pos.y + lineHeight + info.descender};
@@ -239,7 +239,7 @@ namespace rawrbox {
 				continue;
 			}
 
-			auto* const glyph = this->getGlyph(point);
+			rawrbox::Glyph* const glyph = this->getGlyph(point);
 			float kerning = this->getKerning(prevCodePoint, point);
 			cursor.x += kerning;
 

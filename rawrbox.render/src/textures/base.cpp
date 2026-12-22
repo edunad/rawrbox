@@ -19,7 +19,7 @@ namespace rawrbox {
 		if (this->encoded()) return this->channels == 4U;
 		if (this->channels != 4U || this->frames.empty()) return false;
 
-		for (const auto& frame : this->frames) {
+		for (const rawrbox::ImageFrame& frame : this->frames) {
 			for (size_t o = 0; o + 3 < frame.pixels.size(); o += this->channels) {
 				if (frame.pixels[o + 3] != 255U) return true;
 			}
@@ -46,7 +46,7 @@ namespace rawrbox {
 	void TextureBase::loadFallback() {
 		this->_failedToLoad = true;
 
-		const auto missing = this->_type == TEXTURE_TYPE::VERTEX ? rawrbox::MISSING_VERTEX_TEXTURE : rawrbox::MISSING_TEXTURE;
+		const std::shared_ptr<rawrbox::TextureMissing> missing = this->_type == rawrbox::TEXTURE_TYPE::VERTEX ? rawrbox::MISSING_VERTEX_TEXTURE : rawrbox::MISSING_TEXTURE;
 
 		this->_data.frames = missing->getData().frames;
 		this->_handle = missing->getHandle();
@@ -74,7 +74,7 @@ namespace rawrbox {
 		desc.Name = this->_name.c_str();
 
 		std::vector<std::vector<uint8_t>> generated = {};
-		auto subresData = this->getSubresources(desc, generated);
+		std::vector<Diligent::TextureSubResData> subresData = this->getSubresources(desc, generated);
 
 		Diligent::TextureData data;
 		data.pSubResources = subresData.data();
@@ -131,7 +131,7 @@ namespace rawrbox {
 		if (this->_data.channels == 3U) {
 			this->_data.channels = 4U;
 
-			auto& pixels = this->_data.pixels();
+			std::vector<uint8_t>& pixels = this->_data.pixels();
 			if (!pixels.empty()) {
 				pixels = rawrbox::ColorUtils::setChannels(3U, 4U, this->_data.size.x, this->_data.size.y, pixels);
 			}
@@ -244,7 +244,7 @@ namespace rawrbox {
 		// NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
 		std::vector<std::vector<uint8_t>> generated = {};
-		auto subresData = this->getSubresources(desc, generated);
+		std::vector<Diligent::TextureSubResData> subresData = this->getSubresources(desc, generated);
 
 		Diligent::TextureData data;
 		data.pSubResources = subresData.data();
@@ -276,7 +276,7 @@ namespace rawrbox {
 
 		std::vector<Diligent::TextureSubResData> subres(static_cast<size_t>(slices) * desc.MipLevels);
 		for (uint32_t slice = 0; slice < slices; slice++) {
-			const auto& frame = this->_data.frames[slice];
+			const rawrbox::ImageFrame& frame = this->_data.frames[slice];
 			const std::vector<uint8_t>* level = &frame.pixels;
 			rawrbox::Vector2u size = this->_data.size;
 
@@ -286,7 +286,7 @@ namespace rawrbox {
 					size = {std::max(size.x / 2U, 1U), std::max(size.y / 2U, 1U)};
 				}
 
-				auto& res = subres[static_cast<size_t>(slice) * desc.MipLevels + mip];
+				Diligent::TextureSubResData& res = subres[static_cast<size_t>(slice) * desc.MipLevels + mip];
 				res.pData = level->data();
 				res.Stride = Diligent::GetMipLevelProperties(desc, mip).RowSize;
 			}
@@ -305,7 +305,7 @@ namespace rawrbox {
 		const bool hasSize = this->_data.size.x != 0U && this->_data.size.y != 0U;
 
 		// Neighbour pixel resize
-		for (auto& frame : this->_data.frames) {
+		for (rawrbox::ImageFrame& frame : this->_data.frames) {
 			if (!hasSize || frame.pixels.empty()) {
 				frame.pixels.assign(pixelCount, 0U);
 			} else {

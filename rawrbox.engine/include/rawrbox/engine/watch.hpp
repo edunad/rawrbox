@@ -13,7 +13,7 @@ namespace rawrbox {
 
 		inline double record_elapsed_seconds() {
 			const auto timestamp2 = std::chrono::high_resolution_clock::now();
-			const auto elapsed = this->elapsed_seconds_since(timestamp2);
+			const double elapsed = this->elapsed_seconds_since(timestamp2);
 
 			this->timestamp = timestamp2;
 			return elapsed;

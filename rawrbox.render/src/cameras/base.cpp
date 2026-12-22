@@ -25,7 +25,7 @@ namespace rawrbox {
 		this->_renderTarget->upload(Diligent::TEX_FORMAT_RGBA8_UNORM);
 
 		// ADD GPU PICKING TEXTURE
-		const auto idIndex = this->_renderTarget->addTexture(Diligent::TEX_FORMAT_RGBA8_UNORM);
+		const size_t idIndex = this->_renderTarget->addTexture(Diligent::TEX_FORMAT_RGBA8_UNORM);
 		this->_renderTarget->addView(idIndex, Diligent::TEXTURE_VIEW_RENDER_TARGET);
 		// --------
 	}
@@ -33,7 +33,7 @@ namespace rawrbox {
 	void CameraBase::upload() {
 		if (rawrbox::RENDERER == nullptr) RAWRBOX_CRITICAL("Renderer not initialized!");
 
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 		if (device == nullptr) RAWRBOX_CRITICAL("Device not initialized!");
 
 		// SHARED
@@ -202,7 +202,7 @@ namespace rawrbox {
 
 	uint32_t CameraBase::getLayers() const { return this->_layers; }
 	void CameraBase::setLayers(uint32_t layers) { this->_layers = layers; }
-	bool CameraBase::shouldRenderLayer(uint32_t layer) const { return (this->_layers & layer) > 1; }
+	bool CameraBase::shouldRenderLayer(uint32_t layer) const { return (this->_layers & layer) != 0U; }
 	// -----------
 
 	// RENDER TARGET ----

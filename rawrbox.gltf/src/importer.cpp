@@ -26,15 +26,15 @@ namespace rawrbox {
 	// PRIVATE -----
 	void GLTFImporter::internalLoad(fastgltf::GltfDataBuffer& data) {
 		ZoneScopedN("GLTFImporter::load");
-		const auto path = this->filePath.generic_string();
+		const std::string path = this->filePath.generic_string();
 		ZoneText(path.c_str(), path.size());
 
-		auto extensions =
+		fastgltf::Extensions extensions =
 		    fastgltf::Extensions::KHR_mesh_quantization |
 		    fastgltf::Extensions::EXT_meshopt_compression |
 		    fastgltf::Extensions::KHR_meshopt_compression;
 
-		const auto gltfOptions = fastgltf::Options::DecomposeNodeMatrices;
+		const fastgltf::Options gltfOptions = fastgltf::Options::DecomposeNodeMatrices;
 
 		if ((this->loadFlags & rawrbox::GLTFLoadFlags::IMPORT_TEXTURES) > 0) {
 			extensions |= fastgltf::Extensions::KHR_materials_unlit |
@@ -46,7 +46,7 @@ namespace rawrbox {
 			extensions |= fastgltf::Extensions::KHR_lights_punctual;
 		}
 
-		GLTFExtras extras = {};
+		rawrbox::GLTFExtras extras = {};
 		extras.importer = this;
 
 		fastgltf::Parser parser(extensions);
@@ -56,21 +56,21 @@ namespace rawrbox {
 		parser.setExtrasParseCallback([](simdjson::dom::object* extras, std::size_t objectIndex, fastgltf::Category objectType, void* userPointer) {
 			if (extras == nullptr || userPointer == nullptr) return;
 
-			auto* context = static_cast<GLTFExtras*>(userPointer);
-			auto* importer = context->importer;
+			rawrbox::GLTFExtras* context = static_cast<rawrbox::GLTFExtras*>(userPointer);
+			rawrbox::GLTFImporter* importer = context->importer;
 
 			if (objectType == fastgltf::Category::Animations) {
-				auto additive = extras->at_key("additive").get_bool();
+				simdjson::simdjson_result<bool> additive = extras->at_key("additive").get_bool();
 				if (additive.error() == simdjson::error_code::SUCCESS && additive.value()) context->additiveAnimations.insert(objectIndex);
 			}
 
 			if (objectType == fastgltf::Category::Meshes) {
 				if ((importer->loadFlags & rawrbox::GLTFLoadFlags::IMPORT_BLEND_SHAPES) > 0) {
-					auto arr = extras->at_key("targetNames").get_array();
+					simdjson::simdjson_result<simdjson::dom::array> arr = extras->at_key("targetNames").get_array();
 					if (arr.error() != simdjson::error_code::SUCCESS) return;
 
-					for (auto target : arr) {
-						auto targetName = std::string(target.get_string().value());
+					for (simdjson::dom::element target : arr) {
+						std::string targetName(target.get_string().value());
 						if (targetName.empty()) targetName = fmt::format("blendshape_{}", importer->targetNames.size());
 
 						importer->targetNames[objectIndex].push_back(targetName);
@@ -80,7 +80,7 @@ namespace rawrbox {
 		});
 		// ------------------
 
-		auto asset = parser.loadGltf(data, this->filePath.parent_path(), gltfOptions);
+		fastgltf::Expected<fastgltf::Asset> asset = parser.loadGltf(data, this->filePath.parent_path(), gltfOptions);
 		if (asset.error() != fastgltf::Error::None) {
 			this->_logger->warn("{}", fastgltf::getErrorMessage(asset.error()));
 			return;
@@ -93,7 +93,7 @@ namespace rawrbox {
 
 		this->postLoadMeshopt(scene);
 		this->postLoadFixSceneNames(scene);
-		for (const auto& index : extras.additiveAnimations) {
+		for (const size_t index : extras.additiveAnimations) {
 			if (index < scene.animations.size())
 				this->additiveAnimations.insert(std::string(scene.animations[index].name));
 		}
@@ -127,18 +127,18 @@ namespace rawrbox {
 		const bool importTextures = (this->loadFlags & rawrbox::GLTFLoadFlags::IMPORT_TEXTURES) > 0;
 
 		std::vector<fastgltf::DataSource*> sources = {};
-		for (auto& buffer : scene.buffers) {
+		for (fastgltf::Buffer& buffer : scene.buffers) {
 			sources.push_back(&buffer.data);
 		}
 
 		if (importTextures) {
-			for (auto& image : scene.images) {
+			for (fastgltf::Image& image : scene.images) {
 				sources.push_back(&image.data);
 			}
 		}
 
-		for (auto* source : sources) {
-			const auto* uri = std::get_if<fastgltf::sources::URI>(source);
+		for (fastgltf::DataSource* source : sources) {
+			const fastgltf::sources::URI* uri = std::get_if<fastgltf::sources::URI>(source);
 			if (uri == nullptr) continue;
 
 			if (!uri->uri->isLocalPath()) {
@@ -146,13 +146,13 @@ namespace rawrbox {
 				return false;
 			}
 
-			const auto path = this->filePath.parent_path() / uri->uri->fspath();
+			const std::filesystem::path path = this->filePath.parent_path() / uri->uri->fspath();
 			if (!rawrbox::VFS::contains(path)) {
 				this->_logger->warn("Failed to load '{}' ──> Missing external file '{}'\n  └── Loading fallback model!", this->filePath.generic_string(), path.generic_string());
 				return false;
 			}
 
-			const auto data = rawrbox::VFS::read(path);
+			const std::vector<uint8_t> data = rawrbox::VFS::read(path);
 			if (data.size() < uri->fileByteOffset) {
 				this->_logger->warn("Failed to load '{}' ──> Invalid external file '{}'\n  └── Loading fallback model!", this->filePath.generic_string(), path.generic_string());
 				return false;
@@ -171,12 +171,12 @@ namespace rawrbox {
 
 	void GLTFImporter::postLoadMeshopt(fastgltf::Asset& scene) {
 		ZoneScopedN("GLTFImporter::postLoadMeshopt");
-		for (auto& view : scene.bufferViews) {
+		for (fastgltf::BufferView& view : scene.bufferViews) {
 			if (!view.meshoptCompression.has_value()) continue;
 
-			const auto& compressed = *view.meshoptCompression;
-			const auto source = this->subspan(this->getSourceData(scene, scene.buffers.at(compressed.bufferIndex).data).bytes, compressed.byteOffset, compressed.byteLength);
-			const auto* input = std::bit_cast<const unsigned char*>(source.data());
+			const fastgltf::CompressedBufferView& compressed = *view.meshoptCompression;
+			const std::span<const std::byte> source = this->subspan(this->getSourceData(scene, scene.buffers.at(compressed.bufferIndex).data).bytes, compressed.byteOffset, compressed.byteLength);
+			const uint8_t* input = std::bit_cast<const uint8_t*>(source.data());
 
 			std::vector<std::byte> decoded(compressed.count * compressed.byteStride);
 
@@ -236,7 +236,7 @@ namespace rawrbox {
 
 		// Fix scenes ---
 		for (size_t i = 0; i < scene.scenes.size(); i++) {
-			auto& scenes = scene.scenes[i];
+			fastgltf::Scene& scenes = scene.scenes[i];
 			if (scenes.name.empty()) scenes.name = fmt::format("scene_{}", i);
 		}
 		// --------------
@@ -244,7 +244,7 @@ namespace rawrbox {
 		// Fix nodes ---
 		std::unordered_set<std::string> nodeNames = {};
 		for (size_t i = 0; i < scene.nodes.size(); i++) {
-			auto& node = scene.nodes[i];
+			fastgltf::Node& node = scene.nodes[i];
 
 			std::string name = node.name.empty() ? fmt::format("node_{}", i) : std::string(node.name);
 			if (nodeNames.contains(name)) {
@@ -260,7 +260,7 @@ namespace rawrbox {
 		if (importTextures) {
 			// Fix images ---
 			for (size_t i = 0; i < scene.images.size(); i++) {
-				auto& image = scene.images[i];
+				fastgltf::Image& image = scene.images[i];
 				if (image.name.empty()) image.name = fmt::format("image_{}", i);
 			}
 			// --------------
@@ -270,7 +270,7 @@ namespace rawrbox {
 			// Fix animations ---
 			std::unordered_set<std::string> animNames = {};
 			for (size_t i = 0; i < scene.animations.size(); i++) {
-				auto& anim = scene.animations[i];
+				fastgltf::Animation& anim = scene.animations[i];
 
 				std::string name = anim.name.empty() ? fmt::format("animation_{}", i) : std::string(anim.name);
 				if (animNames.contains(name)) {
@@ -290,7 +290,7 @@ namespace rawrbox {
 
 			// Fix skins ---
 			for (size_t i = 0; i < scene.skins.size(); i++) {
-				auto& skin = scene.skins[i];
+				fastgltf::Skin& skin = scene.skins[i];
 				if (skin.name.empty()) skin.name = fmt::format("skin_{}", i);
 			}
 			// ---------------
@@ -299,7 +299,7 @@ namespace rawrbox {
 		if (importLights) {
 			// Fix lights ---
 			for (size_t i = 0; i < scene.lights.size(); i++) {
-				auto& light = scene.lights[i];
+				fastgltf::Light& light = scene.lights[i];
 				if (light.name.empty()) light.name = fmt::format("light_{}", i);
 			}
 			// --------------
@@ -310,7 +310,7 @@ namespace rawrbox {
 		this->_nodeParents.assign(scene.nodes.size(), std::nullopt);
 
 		for (size_t i = 0; i < scene.nodes.size(); i++) {
-			for (const auto& child : scene.nodes[i].children) {
+			for (const size_t child : scene.nodes[i].children) {
 				if (child >= scene.nodes.size()) {
 					this->_logger->warn("Node '{}' has an invalid child '{}'", i, child);
 					return false;
@@ -341,7 +341,7 @@ namespace rawrbox {
 		this->_nodeWorld.resize(scene.nodes.size());
 		for (size_t i = 0; i < scene.nodes.size(); i++) {
 			rawrbox::Matrix4x4 world = this->getLocalMatrix(scene.nodes[i]);
-			for (auto parent = this->_nodeParents[i]; parent.has_value(); parent = this->_nodeParents[parent.value()]) {
+			for (std::optional<size_t> parent = this->_nodeParents[i]; parent.has_value(); parent = this->_nodeParents[parent.value()]) {
 				world = this->getLocalMatrix(scene.nodes[parent.value()]) * world;
 			}
 
@@ -367,7 +367,7 @@ namespace rawrbox {
 		// DATA TEXTURES ---
 		std::unordered_set<size_t> dataTextures = {};
 
-		for (const auto& material : scene.materials) {
+		for (const fastgltf::Material& material : scene.materials) {
 			if (material.normalTexture.has_value()) dataTextures.insert(material.normalTexture->textureIndex);
 			if (material.occlusionTexture.has_value()) dataTextures.insert(material.occlusionTexture->textureIndex);
 			if (material.pbrData.metallicRoughnessTexture.has_value()) dataTextures.insert(material.pbrData.metallicRoughnessTexture->textureIndex);
@@ -375,7 +375,7 @@ namespace rawrbox {
 		// -----
 
 		for (size_t i = 0; i < scene.textures.size(); i++) {
-			const auto& gltfTexture = scene.textures[i];
+			const fastgltf::Texture& gltfTexture = scene.textures[i];
 
 			std::optional<std::pair<size_t, rawrbox::GLTFImageType>> imgIndex = std::nullopt;
 
@@ -398,8 +398,8 @@ namespace rawrbox {
 				continue;
 			}
 
-			auto& index = imgIndex.value();
-			auto& image = this->textures[index.first];
+			std::pair<size_t, rawrbox::GLTFImageType>& index = imgIndex.value();
+			std::unique_ptr<rawrbox::TextureBase>& image = this->textures[index.first];
 			if (image != nullptr) {
 				this->_texturesMap[i] = image.get();
 				continue; // Already loaded
@@ -413,10 +413,10 @@ namespace rawrbox {
 			}
 			// ------------------
 
-			const auto* bah = std::bit_cast<const uint8_t*>(imageData.bytes.data());
+			const uint8_t* bah = std::bit_cast<const uint8_t*>(imageData.bytes.data());
 			std::unique_ptr<rawrbox::TextureBase> texture = nullptr;
 
-			const auto imageType = rawrbox::TextureUtils::getImageType({bah, imageData.bytes.size()});
+			const rawrbox::ImageType imageType = rawrbox::TextureUtils::getImageType({bah, imageData.bytes.size()});
 			if (imageType == rawrbox::ImageType::IMAGE_KTX2) index.second = rawrbox::GLTFImageType::KTX2;
 			if (imageType == rawrbox::ImageType::IMAGE_WEBP) index.second = rawrbox::GLTFImageType::WEBP;
 
@@ -424,14 +424,14 @@ namespace rawrbox {
 				case rawrbox::GLTFImageType::WEBP:
 					texture = std::make_unique<rawrbox::TextureWEBP>(name, bah, static_cast<int>(imageData.bytes.size()));
 					break;
-				case GLTFImageType::DDS:
+				case rawrbox::GLTFImageType::DDS:
 					this->_logger->warn("Unsupported texture '{} -> {}'", i, name);
 					continue;
-				case GLTFImageType::KTX2:
+				case rawrbox::GLTFImageType::KTX2:
 					texture = std::make_unique<rawrbox::TextureKTX2>(name, bah, imageData.bytes.size());
 					break;
 				default:
-				case GLTFImageType::OTHER:
+				case rawrbox::GLTFImageType::OTHER:
 					texture = std::make_unique<rawrbox::TextureImage>(bah, static_cast<int>(imageData.bytes.size()));
 					break;
 			}
@@ -457,8 +457,8 @@ namespace rawrbox {
 		const bool importTextures = (this->loadFlags & rawrbox::GLTFLoadFlags::IMPORT_TEXTURES) > 0;
 		this->materials.reserve(scene.materials.size());
 
-		for (const auto& material : scene.materials) {
-			auto mat = std::make_unique<rawrbox::GLTFMaterial>(material.name.c_str());
+		for (const fastgltf::Material& material : scene.materials) {
+			std::unique_ptr<rawrbox::GLTFMaterial> mat = std::make_unique<rawrbox::GLTFMaterial>(material.name.c_str());
 			mat->doubleSided = material.doubleSided;
 
 			// TRANSPARENCY ----
@@ -480,7 +480,7 @@ namespace rawrbox {
 			// BASE ---
 			float alpha = material.pbrData.baseColorFactor.w();
 			if (importTextures && material.pbrData.baseColorTexture.has_value()) {
-				const auto& texture = this->_texturesMap[material.pbrData.baseColorTexture->textureIndex];
+				rawrbox::TextureBase* texture = this->_texturesMap[material.pbrData.baseColorTexture->textureIndex];
 				mat->diffuse = texture == nullptr ? rawrbox::MISSING_TEXTURE.get() : texture;
 			} else {
 				mat->diffuse = rawrbox::WHITE_TEXTURE.get();
@@ -491,7 +491,7 @@ namespace rawrbox {
 
 			// METALIC ---
 			if (importTextures && material.pbrData.metallicRoughnessTexture.has_value()) {
-				const auto& texture = this->_texturesMap[material.pbrData.metallicRoughnessTexture->textureIndex];
+				rawrbox::TextureBase* texture = this->_texturesMap[material.pbrData.metallicRoughnessTexture->textureIndex];
 				mat->metalRough = texture == nullptr ? rawrbox::NORMAL_TEXTURE.get() : texture;
 			}
 
@@ -501,14 +501,14 @@ namespace rawrbox {
 
 			// NORMAL ---
 			if (importTextures && material.normalTexture.has_value()) {
-				const auto& texture = this->_texturesMap[material.normalTexture->textureIndex];
+				rawrbox::TextureBase* texture = this->_texturesMap[material.normalTexture->textureIndex];
 				mat->normal = texture == nullptr ? rawrbox::NORMAL_TEXTURE.get() : texture;
 			}
 			// --------------------
 
 			// EMISSION ---
 			if (importTextures && material.emissiveTexture) {
-				const auto& texture = this->_texturesMap[material.emissiveTexture->textureIndex];
+				rawrbox::TextureBase* texture = this->_texturesMap[material.emissiveTexture->textureIndex];
 				mat->emissive = texture == nullptr ? rawrbox::BLACK_TEXTURE.get() : texture;
 			}
 
@@ -519,7 +519,7 @@ namespace rawrbox {
 			// SPECULAR ---
 			if (material.specular.has_value()) {
 				if (importTextures && material.specular->specularTexture) {
-					const auto& texture = this->_texturesMap[material.specular->specularTexture->textureIndex];
+					rawrbox::TextureBase* texture = this->_texturesMap[material.specular->specularTexture->textureIndex];
 					mat->specular = texture == nullptr ? rawrbox::MISSING_TEXTURE.get() : texture;
 				}
 
@@ -533,9 +533,9 @@ namespace rawrbox {
 	}
 
 	Diligent::SamplerDesc GLTFImporter::convertSampler(const fastgltf::Sampler& sample) {
-		auto mag = sample.magFilter.value_or(fastgltf::Filter::Nearest);
-		auto min = sample.minFilter.value_or(fastgltf::Filter::Nearest);
-		auto bit = sample.minFilter.value_or(fastgltf::Filter::Nearest);
+		fastgltf::Filter mag = sample.magFilter.value_or(fastgltf::Filter::Nearest);
+		fastgltf::Filter min = sample.minFilter.value_or(fastgltf::Filter::Nearest);
+		fastgltf::Filter bit = sample.minFilter.value_or(fastgltf::Filter::Nearest);
 
 		return {min == fastgltf::Filter::Nearest ? Diligent::FILTER_TYPE_POINT : Diligent::FILTER_TYPE_LINEAR,
 		    mag == fastgltf::Filter::Nearest ? Diligent::FILTER_TYPE_POINT : Diligent::FILTER_TYPE_LINEAR,
@@ -554,7 +554,7 @@ namespace rawrbox {
 		this->_skinSkeletons.assign(scene.skins.size(), nullptr);
 
 		for (size_t i = 0; i < scene.skins.size(); i++) {
-			const auto& skin = scene.skins[i];
+			const fastgltf::Skin& skin = scene.skins[i];
 			const std::string skinName = std::string(skin.name);
 
 			if (skin.joints.empty()) {
@@ -573,7 +573,7 @@ namespace rawrbox {
 				continue;
 			}
 
-			const auto& inverseAccessor = scene.accessors[skin.inverseBindMatrices.value()];
+			const fastgltf::Accessor& inverseAccessor = scene.accessors[skin.inverseBindMatrices.value()];
 			if (inverseAccessor.count < skin.joints.size()) {
 				this->_logger->warn("Skin '{}' joints {} do not match {} inverse bind matrices, skipping...", skinName, skin.joints.size(), inverseAccessor.count);
 				continue;
@@ -592,7 +592,7 @@ namespace rawrbox {
 				rawrbox::Skeleton* other = this->_skinSkeletons[o];
 				if (other == nullptr) continue;
 
-				const auto& otherSkin = scene.skins[o];
+				const fastgltf::Skin& otherSkin = scene.skins[o];
 				if (otherSkin.joints.size() != skin.joints.size() || !std::equal(otherSkin.joints.begin(), otherSkin.joints.end(), skin.joints.begin())) continue;
 
 				bool sameBind = true;
@@ -618,7 +618,7 @@ namespace rawrbox {
 			bool validJoints = true;
 			std::unordered_set<size_t> nodes = {};
 
-			for (const auto& joint : skin.joints) {
+			for (const size_t joint : skin.joints) {
 				if (joint >= scene.nodes.size()) {
 					this->_logger->warn("Skin '{}' has invalid joint node {}, skipping...", skinName, joint);
 					validJoints = false;
@@ -644,7 +644,7 @@ namespace rawrbox {
 			ozz::animation::offline::RawSkeleton rawSkeleton = {};
 			std::vector<size_t> jointNodes = {};
 
-			for (const auto& root : roots) {
+			for (const size_t root : roots) {
 				rawSkeleton.roots.push_back(this->buildJoint(scene, root, nodes, jointNodes));
 			}
 
@@ -655,7 +655,7 @@ namespace rawrbox {
 				}
 			}
 
-			auto ozzSkeleton = builder(rawSkeleton);
+			ozz::unique_ptr<ozz::animation::Skeleton> ozzSkeleton = builder(rawSkeleton);
 			if (ozzSkeleton == nullptr) {
 				this->_logger->warn("Failed to build skeleton '{}'", skinName);
 				continue;
@@ -668,7 +668,7 @@ namespace rawrbox {
 			}
 
 			bool validOrder = true;
-			const auto jointNames = ozzSkeleton->joint_names();
+			const ozz::span<const char* const> jointNames = ozzSkeleton->joint_names();
 			for (size_t j = 0; j < jointNodes.size(); j++) {
 				if (scene.nodes[jointNodes[j]].name == std::string_view(jointNames[j])) continue;
 
@@ -698,10 +698,10 @@ namespace rawrbox {
 			if (!validRemap) continue;
 			// -----------------------------------------------------------------------
 
-			auto skeleton = std::make_unique<rawrbox::Skeleton>(skinName, std::move(ozzSkeleton), std::move(inverseBindMatrices), std::move(jointRemap));
+			std::unique_ptr<rawrbox::Skeleton> skeleton = std::make_unique<rawrbox::Skeleton>(skinName, std::move(ozzSkeleton), std::move(inverseBindMatrices), std::move(jointRemap));
 			rawrbox::Skeleton* ptr = skeleton.get();
 
-			for (const auto& node : jointNodes) {
+			for (const size_t node : jointNodes) {
 				this->_nodeSkeletons[node].push_back(ptr);
 			}
 
@@ -713,7 +713,7 @@ namespace rawrbox {
 
 		// APPLY SKINS ON MESHES ----
 		for (size_t i = 0; i < scene.nodes.size(); i++) {
-			const auto& node = scene.nodes[i];
+			const fastgltf::Node& node = scene.nodes[i];
 			if (!node.skinIndex.has_value()) continue;
 
 			const auto& fnd = this->_nodeMeshes.find(i);
@@ -732,7 +732,7 @@ namespace rawrbox {
 	}
 
 	ozz::animation::offline::RawSkeleton::Joint GLTFImporter::buildJoint(const fastgltf::Asset& scene, size_t nodeIndex, const std::unordered_set<size_t>& nodes, std::vector<size_t>& jointNodes) {
-		const auto& node = scene.nodes[nodeIndex];
+		const fastgltf::Node& node = scene.nodes[nodeIndex];
 
 		ozz::animation::offline::RawSkeleton::Joint joint = {};
 		joint.name = node.name.c_str();
@@ -740,7 +740,7 @@ namespace rawrbox {
 
 		jointNodes.push_back(nodeIndex);
 
-		for (const auto& child : node.children) {
+		for (const size_t child : node.children) {
 			if (!nodes.contains(child)) continue;
 			joint.children.push_back(this->buildJoint(scene, child, nodes, jointNodes));
 		}
@@ -759,7 +759,7 @@ namespace rawrbox {
 	}
 
 	ozz::math::Transform GLTFImporter::getRestPose(const fastgltf::Node& node) const {
-		const auto& trs = std::get<fastgltf::TRS>(node.transform);
+		const fastgltf::TRS& trs = std::get<fastgltf::TRS>(node.transform);
 
 		ozz::math::Transform transform = ozz::math::Transform::identity();
 		transform.translation = ozz::math::Float3(trs.translation.x(), trs.translation.y(), trs.translation.z());
@@ -779,7 +779,7 @@ namespace rawrbox {
 
 		this->_parsedAnimations.reserve(scene.animations.size());
 		for (size_t i = 0; i < scene.animations.size(); i++) {
-			const auto& anim = scene.animations[i];
+			const fastgltf::Animation& anim = scene.animations[i];
 			if (anim.channels.empty()) {
 				this->_logger->warn("Animation '{}' has no channels, skipping...", anim.name);
 				continue;
@@ -797,7 +797,7 @@ namespace rawrbox {
 			const auto validChannel = [this, &scene, &anim](const fastgltf::AnimationChannel& channel) {
 				if (channel.samplerIndex >= anim.samplers.size()) return false;
 
-				const auto& sampler = anim.samplers[channel.samplerIndex];
+				const fastgltf::AnimationSampler& sampler = anim.samplers[channel.samplerIndex];
 				if (!this->isValid(scene, sampler.inputAccessor, fastgltf::AccessorType::Scalar)) return false;
 
 				switch (channel.path) {
@@ -813,17 +813,17 @@ namespace rawrbox {
 			// ------------
 
 			// DURATION ---
-			for (const auto& channel : anim.channels) {
+			for (const fastgltf::AnimationChannel& channel : anim.channels) {
 				if (!validChannel(channel)) continue;
 
-				const auto& timeAccessor = scene.accessors[anim.samplers[channel.samplerIndex].inputAccessor];
+				const fastgltf::Accessor& timeAccessor = scene.accessors[anim.samplers[channel.samplerIndex].inputAccessor];
 				fastgltf::iterateAccessor<float>(scene, timeAccessor, [&gltfAnim](float time) { gltfAnim.duration = std::max(gltfAnim.duration, time); });
 			}
 
 			gltfAnim.duration = std::max(gltfAnim.duration, 0.001F);
 			// ----------------------------------------
 
-			for (const auto& channel : anim.channels) {
+			for (const fastgltf::AnimationChannel& channel : anim.channels) {
 				if (!channel.nodeIndex.has_value()) continue;
 
 				const size_t nodeIndex = channel.nodeIndex.value();
@@ -842,11 +842,11 @@ namespace rawrbox {
 					continue;
 				}
 
-				const auto& sampler = anim.samplers[channel.samplerIndex];
-				const auto& timeAccessor = scene.accessors[sampler.inputAccessor];
-				const auto& dataAccessor = scene.accessors[sampler.outputAccessor];
+				const fastgltf::AnimationSampler& sampler = anim.samplers[channel.samplerIndex];
+				const fastgltf::Accessor& timeAccessor = scene.accessors[sampler.inputAccessor];
+				const fastgltf::Accessor& dataAccessor = scene.accessors[sampler.outputAccessor];
 
-				auto& track = gltfAnim.tracks[nodeIndex];
+				ozz::animation::offline::RawAnimation::JointTrack& track = gltfAnim.tracks[nodeIndex];
 				switch (channel.path) {
 					case fastgltf::AnimationPath::Translation:
 						this->extractKeys<ozz::math::Float3>(scene, timeAccessor, dataAccessor, sampler.interpolation, RB_GLTF_ANIM_HOLD_OFFSET, track.translations, gltfAnim.name);
@@ -877,13 +877,13 @@ namespace rawrbox {
 		const bool printAnims = (this->loadFlags & rawrbox::GLTFLoadFlags::Debug::PRINT_ANIMATIONS) > 0;
 
 		this->_logger->debug("Building {} animations...", this->_parsedAnimations.size());
-		for (const auto& anim : this->_parsedAnimations) {
-			auto animation = std::make_unique<rawrbox::Animation>(anim.name);
+		for (const rawrbox::GLTFAnimation& anim : this->_parsedAnimations) {
+			std::unique_ptr<rawrbox::Animation> animation = std::make_unique<rawrbox::Animation>(anim.name);
 
 			// TARGETS ----
 			std::vector<size_t> targetNodes = {};
 			targetNodes.reserve(anim.tracks.size());
-			for (const auto& track : anim.tracks) {
+			for (const std::pair<const size_t, ozz::animation::offline::RawAnimation::JointTrack>& track : anim.tracks) {
 				targetNodes.push_back(track.first);
 			}
 
@@ -905,13 +905,13 @@ namespace rawrbox {
 
 			std::ranges::sort(vertexTargets, {}, [](const auto& target) { return target.second->index; });
 
-			for (const auto& node : targetNodes) {
+			for (const size_t node : targetNodes) {
 				bool found = false;
 
 				if (const auto& fndSkeletons = this->_nodeSkeletons.find(node); fndSkeletons != this->_nodeSkeletons.end()) {
 					found = true;
 
-					for (auto* skeleton : fndSkeletons->second) {
+					for (rawrbox::Skeleton* skeleton : fndSkeletons->second) {
 						if (std::ranges::find(targetSkeletons, skeleton) != targetSkeletons.end()) continue;
 						targetSkeletons.push_back(skeleton);
 					}
@@ -928,18 +928,18 @@ namespace rawrbox {
 			// -----------------------------------------------------------------------
 
 			// SKELETON PARTS ----
-			for (auto* skeleton : targetSkeletons) {
+			for (rawrbox::Skeleton* skeleton : targetSkeletons) {
 				const auto& fndJoints = this->_skeletonJoints.find(skeleton);
 				if (fndJoints == this->_skeletonJoints.end()) continue;
 
-				const auto& jointNodes = fndJoints->second;
+				const std::vector<size_t>& jointNodes = fndJoints->second;
 
 				ozz::animation::offline::RawAnimation rawAnim = {};
 				rawAnim.name = anim.name.c_str();
 				rawAnim.duration = anim.duration;
 				rawAnim.tracks.reserve(jointNodes.size());
 
-				for (const auto& node : jointNodes) {
+				for (const size_t node : jointNodes) {
 					const auto& fnd = anim.tracks.find(node);
 
 					ozz::animation::offline::RawAnimation::JointTrack track = fnd != anim.tracks.end() ? fnd->second : ozz::animation::offline::RawAnimation::JointTrack{};
@@ -952,7 +952,7 @@ namespace rawrbox {
 					std::vector<ozz::math::Transform> reference = {};
 					reference.reserve(jointNodes.size());
 
-					for (const auto& node : jointNodes) {
+					for (const size_t node : jointNodes) {
 						reference.push_back(this->getRestPose(scene.nodes[node]));
 					}
 
@@ -974,7 +974,7 @@ namespace rawrbox {
 					}
 				}
 
-				auto built = builder(rawAnim);
+				ozz::unique_ptr<ozz::animation::Animation> built = builder(rawAnim);
 				if (built == nullptr) {
 					this->_logger->warn("Failed to build animation '{}' for skeleton '{}'", anim.name, skeleton->name);
 					continue;
@@ -1016,13 +1016,13 @@ namespace rawrbox {
 					rawAnim.tracks.push_back(std::move(track));
 					meshIDs.push_back(static_cast<uint32_t>(mesh->index));
 
-					const auto parent = this->_nodeParents[node];
+					const std::optional<size_t> parent = this->_nodeParents[node];
 
 					parents.push_back(parent.has_value() ? rawrbox::Matrix4x4::mtxLeftHand(this->_nodeWorld[parent.value()], true) : rawrbox::Matrix4x4{});
 					offsets.push_back(mesh->node == node ? rawrbox::Matrix4x4{} : rawrbox::Matrix4x4::mtxInverse(this->_nodeWorld[node]) * this->_nodeWorld[mesh->node]);
 				}
 
-				auto built = builder(rawAnim);
+				ozz::unique_ptr<ozz::animation::Animation> built = builder(rawAnim);
 				if (built == nullptr) {
 					this->_logger->warn("Failed to build vertex animation '{}'", anim.name);
 				} else {
@@ -1090,8 +1090,8 @@ namespace rawrbox {
 	// MODEL ---
 	void GLTFImporter::loadScene(const fastgltf::Asset& scene) {
 		ZoneScopedN("GLTFImporter::loadScene");
-		for (const auto& rootScenes : scene.scenes) {
-			for (const auto& nodeIndex : rootScenes.nodeIndices) {
+		for (const fastgltf::Scene& rootScenes : scene.scenes) {
+			for (const size_t nodeIndex : rootScenes.nodeIndices) {
 				this->loadNodes(scene, nodeIndex);
 			}
 		}
@@ -1103,7 +1103,7 @@ namespace rawrbox {
 			return;
 		}
 
-		const auto& node = scene.nodes[nodeIndex];
+		const fastgltf::Node& node = scene.nodes[nodeIndex];
 
 		if (node.lightIndex) {
 			this->lights.push_back(std::make_unique<rawrbox::GLTFLight>(this->lights.size(), nodeIndex, node, this->_nodeWorld[nodeIndex], scene.lights[node.lightIndex.value()]));
@@ -1113,7 +1113,7 @@ namespace rawrbox {
 			if (this->_nodeMeshes.contains(nodeIndex)) {
 				this->_logger->warn("Node '{}' is referenced more than once, skipping duplicate...", node.name);
 			} else {
-				auto mesh = this->extractMesh(scene, nodeIndex, node);
+				std::unique_ptr<rawrbox::GLTFMesh> mesh = this->extractMesh(scene, nodeIndex, node);
 				if (mesh != nullptr) {
 					this->_nodeMeshes[nodeIndex] = mesh.get();
 					this->meshes.push_back(std::move(mesh));
@@ -1122,20 +1122,20 @@ namespace rawrbox {
 		}
 
 		// Children ---
-		for (const auto& children : node.children) {
+		for (const size_t children : node.children) {
 			this->loadNodes(scene, children);
 		}
 		// ---
 	}
 
 	std::unique_ptr<rawrbox::GLTFMesh> GLTFImporter::extractMesh(const fastgltf::Asset& scene, size_t nodeIndex, const fastgltf::Node& node) {
-		auto gltfMesh = std::make_unique<rawrbox::GLTFMesh>(this->meshes.size(), nodeIndex, node, this->_nodeWorld[nodeIndex]);
+		std::unique_ptr<rawrbox::GLTFMesh> gltfMesh = std::make_unique<rawrbox::GLTFMesh>(this->meshes.size(), nodeIndex, node, this->_nodeWorld[nodeIndex]);
 
 		std::optional<size_t> skinJoints = std::nullopt;
 		if (node.skinIndex.has_value() && node.skinIndex.value() < scene.skins.size()) skinJoints = scene.skins[node.skinIndex.value()].joints.size();
 
 		const size_t meshIndex = node.meshIndex.value();
-		const auto& mesh = scene.meshes[meshIndex];
+		const fastgltf::Mesh& mesh = scene.meshes[meshIndex];
 
 		const bool importBlendShapes = (this->loadFlags & rawrbox::GLTFLoadFlags::IMPORT_BLEND_SHAPES) > 0;
 
@@ -1143,7 +1143,7 @@ namespace rawrbox {
 		gltfMesh->primitives.resize(mesh.primitives.size());
 
 		for (size_t i = 0; i < mesh.primitives.size(); i++) {
-			const auto& primitive = mesh.primitives[i];
+			const fastgltf::Primitive& primitive = mesh.primitives[i];
 			if (primitive.type != fastgltf::PrimitiveType::Triangles) {
 				this->_logger->warn("Primitive type '{}' not supported", magic_enum::enum_name(primitive.type));
 				continue;
@@ -1157,7 +1157,7 @@ namespace rawrbox {
 				rawrPrimitive.blendShapes.resize(primitive.targets.size());
 
 				for (size_t o = 0; o < primitive.targets.size(); o++) {
-					const auto& blendNames = this->targetNames[meshIndex];
+					const std::vector<std::string>& blendNames = this->targetNames[meshIndex];
 					if (o >= blendNames.size()) {
 						this->_logger->warn("Missing blend shape names for mesh '{}', skipping blend shapes...", gltfMesh->name);
 						rawrPrimitive.blendShapes.clear();
@@ -1171,7 +1171,7 @@ namespace rawrbox {
 					// POSITION ---
 					const auto positionTarget = primitive.findTargetAttribute(o, "POSITION");
 					if (positionTarget != primitive.targets[o].end()) {
-						const auto& positionAccessor = scene.accessors[positionTarget->accessorIndex];
+						const fastgltf::Accessor& positionAccessor = scene.accessors[positionTarget->accessorIndex];
 
 						shape.pos.resize(positionAccessor.count);
 						fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(scene, positionAccessor, [&](fastgltf::math::fvec3 pos, size_t index) {
@@ -1183,7 +1183,7 @@ namespace rawrbox {
 					// NORMAL ---
 					const auto normalTarget = primitive.findTargetAttribute(o, "NORMAL");
 					if (normalTarget != primitive.targets[o].end()) {
-						const auto& normAccessor = scene.accessors[normalTarget->accessorIndex];
+						const fastgltf::Accessor& normAccessor = scene.accessors[normalTarget->accessorIndex];
 
 						shape.norms.resize(normAccessor.count);
 						fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(scene, normAccessor, [&](fastgltf::math::fvec3 norm, size_t index) {
@@ -1207,8 +1207,8 @@ namespace rawrbox {
 
 			if (meshOptimize || meshSimplify) {
 				if (rawrPrimitive.blendShapes.empty()) {
-					auto startVert = rawrPrimitive.vertices.size();
-					auto startInd = rawrPrimitive.indices.size();
+					size_t startVert = rawrPrimitive.vertices.size();
+					size_t startInd = rawrPrimitive.indices.size();
 
 					if (meshOptimize) {
 						const bool transparent = rawrPrimitive.material != nullptr && rawrPrimitive.material->transparent;
@@ -1235,7 +1235,7 @@ namespace rawrbox {
 				gltfMesh->bbox.min = rawrbox::Vector3f(std::numeric_limits<float>::max());
 				gltfMesh->bbox.max = rawrbox::Vector3f(std::numeric_limits<float>::min());
 
-				for (const auto& vertex : rawrPrimitive.vertices) {
+				for (const rawrbox::VertexNormBoneData& vertex : rawrPrimitive.vertices) {
 					gltfMesh->bbox.min = gltfMesh->bbox.min.min(vertex.position);
 					gltfMesh->bbox.max = gltfMesh->bbox.max.max(vertex.position);
 				}
@@ -1256,7 +1256,7 @@ namespace rawrbox {
 		const auto& positionAttribute = primitive.findAttribute("POSITION");
 		if (positionAttribute == primitive.attributes.end()) RAWRBOX_CRITICAL("Invalid gltf model, missing 'POSITION' attribute!"); // All models have POSITION
 
-		const auto& positionAccessor = scene.accessors[positionAttribute->accessorIndex];
+		const fastgltf::Accessor& positionAccessor = scene.accessors[positionAttribute->accessorIndex];
 		verts.resize(positionAccessor.count);
 		fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(scene, positionAccessor, [&](fastgltf::math::fvec3 pos, std::size_t idx) {
 			verts[idx].position = rawrbox::Vector3f(pos.x(), pos.y(), pos.z());
@@ -1267,7 +1267,7 @@ namespace rawrbox {
 		const auto& normalAttribute = primitive.findAttribute("NORMAL");
 
 		if (normalAttribute != primitive.attributes.end()) {
-			const auto& normalAccessor = scene.accessors[normalAttribute->accessorIndex];
+			const fastgltf::Accessor& normalAccessor = scene.accessors[normalAttribute->accessorIndex];
 			fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(scene, normalAccessor, [&](fastgltf::math::fvec3 normal, std::size_t idx) {
 				verts[idx].normal = rawrbox::PackUtils::packOCTNormal(normal.x(), normal.y(), normal.z());
 			});
@@ -1278,7 +1278,7 @@ namespace rawrbox {
 		const auto& tangentAttribute = primitive.findAttribute("TANGENT");
 
 		if (tangentAttribute != primitive.attributes.end()) {
-			const auto& tangentAccessor = scene.accessors[tangentAttribute->accessorIndex];
+			const fastgltf::Accessor& tangentAccessor = scene.accessors[tangentAttribute->accessorIndex];
 
 			fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec4>(
 			    scene, tangentAccessor,
@@ -1292,7 +1292,7 @@ namespace rawrbox {
 		// UV -----
 		const auto& uvIt = primitive.findAttribute("TEXCOORD_0");
 		if (uvIt != primitive.attributes.end()) {
-			const auto& uvAccessor = scene.accessors[uvIt->accessorIndex];
+			const fastgltf::Accessor& uvAccessor = scene.accessors[uvIt->accessorIndex];
 			fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec2>(scene, uvAccessor, [&](fastgltf::math::fvec2 uv, std::size_t idx) {
 				verts[idx].uv = rawrbox::Vector2f(uv.x(), uv.y());
 			});
@@ -1305,15 +1305,15 @@ namespace rawrbox {
 			const auto& weightIt = primitive.findAttribute("WEIGHTS_0");
 
 			if ((jointIt != primitive.attributes.end()) && (weightIt != primitive.attributes.end())) {
-				const auto& jointAccessor = scene.accessors[jointIt->accessorIndex];
-				const auto& weightAccessor = scene.accessors[weightIt->accessorIndex];
+				const fastgltf::Accessor& jointAccessor = scene.accessors[jointIt->accessorIndex];
+				const fastgltf::Accessor& weightAccessor = scene.accessors[weightIt->accessorIndex];
 
 				const uint32_t maxJoints = static_cast<uint32_t>(std::min<size_t>(skinJoints.value_or(RB_RENDER_MAX_BONES_PER_MODEL), RB_RENDER_MAX_BONES_PER_MODEL));
 
 				fastgltf::iterateAccessorWithIndex<fastgltf::math::uvec4>(scene, jointAccessor, [&](fastgltf::math::uvec4 joints, std::size_t idx) {
 					std::array<uint32_t, RB_MAX_BONES_PER_VERTEX> indices = {joints.x(), joints.y(), joints.z(), joints.w()};
 
-					for (auto& joint : indices) {
+					for (uint32_t& joint : indices) {
 						if (joint < maxJoints) continue;
 
 						this->_logger->warn("Joint index {} exceeds the joint limit ({})!", joint, maxJoints);
@@ -1334,9 +1334,9 @@ namespace rawrbox {
 	}
 
 	std::vector<uint32_t> GLTFImporter::extractIndices(const fastgltf::Asset& scene, const fastgltf::Primitive& primitive) {
-		auto indices = std::vector<uint32_t>();
+		std::vector<uint32_t> indices = {};
 
-		const auto& accessor = scene.accessors[primitive.indicesAccessor.value()];
+		const fastgltf::Accessor& accessor = scene.accessors[primitive.indicesAccessor.value()];
 		indices.resize(accessor.count);
 
 		// INDICES ----
@@ -1376,7 +1376,7 @@ namespace rawrbox {
 					      const fastgltf::BufferView& view = scene.bufferViews.at(buffer_view.bufferViewIndex);
 					      const fastgltf::Buffer& buffer = scene.buffers.at(view.bufferIndex);
 
-					      auto data = this->getSourceData(scene, buffer.data);
+					      fastgltf::sources::ByteView data = this->getSourceData(scene, buffer.data);
 					      return {this->subspan(data.bytes, view.byteOffset, view.byteLength), buffer_view.mimeType};
 				      },
 				      [&](const fastgltf::sources::URI& /*filePath*/) -> fastgltf::sources::ByteView {
@@ -1438,7 +1438,7 @@ namespace rawrbox {
 		const bool binary = buffer.size() >= 4 && std::memcmp(buffer.data(), "glTF", 4) == 0;
 		const size_t size = !binary && buffer.back() == 0 ? buffer.size() - 1 : buffer.size(); // Strip null terminator
 
-		auto data = fastgltf::GltfDataBuffer::FromBytes(std::bit_cast<const std::byte*>(buffer.data()), size);
+		fastgltf::Expected<fastgltf::GltfDataBuffer> data = fastgltf::GltfDataBuffer::FromBytes(std::bit_cast<const std::byte*>(buffer.data()), size);
 		if (data.error() != fastgltf::Error::None) {
 			this->_logger->warn("Failed to load '{}' ──> {}\n  └── Loading fallback model!", this->filePath.generic_string(), fastgltf::getErrorMessage(data.error()));
 			return;
@@ -1450,7 +1450,7 @@ namespace rawrbox {
 	void GLTFImporter::load(const std::filesystem::path& path) {
 		if (!rawrbox::VFS::contains(path)) RAWRBOX_CRITICAL("File '{}' does not exist!", path.generic_string());
 
-		const auto buffer = rawrbox::VFS::read(path);
+		const std::vector<uint8_t> buffer = rawrbox::VFS::read(path);
 		if (buffer.empty()) {
 			this->_logger->warn("Failed to load '{}' ──> File is empty\n  └── Loading fallback model!", path.generic_string());
 			return;

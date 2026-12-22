@@ -5,6 +5,7 @@
 #include <lualib.h>
 // --- LuaBridge.h needs to be included after lualib.h!
 #include <LuaBridge/LuaBridge.h>
+#include <LuaBridge/Variant.h>
 #pragma warning(pop)
 
 #include <rawrbox/utils/logger.hpp>
@@ -25,8 +26,10 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace rawrbox {
@@ -160,6 +163,33 @@ namespace rawrbox {
 			// ----
 		}
 
+		// REGISTER ---
+		template <typename T, typename... Constructors>
+		static int construct(lua_State* L) {
+			int results = 0;
+			const auto run = [L, &results]<typename Constructor>(std::type_identity<Constructor> /*constructor*/) {
+				using Arguments = luabridge::detail::function_arguments_t<Constructor>;
+
+				if (std::cmp_not_equal(std::tuple_size_v<Arguments>, lua_gettop(L) - 1)) return false;
+				if (!luabridge::detail::overload_type_checker<Arguments>(L, 2)) return false;
+
+				results = luabridge::detail::constructor_placement_proxy<T, Arguments>(L);
+				return true;
+			};
+
+			if (!(run(std::type_identity<Constructors>{}) || ...)) luaL_error(L, "No constructor found");
+			return results;
+		}
+
+		template <typename T, typename Other, typename Operator>
+		[[nodiscard]] static auto binary(Operator run) {
+			return [run](const T* self, const std::variant<T, Other>& other) {
+				if (self == nullptr) throw std::runtime_error("Left operand is nil");
+				return std::visit([&run, self](const auto& value) { return run(*self, value); }, other);
+			};
+		}
+		// ---
+
 		static void compileAndLoadFile(lua_State* L, const std::string& chunkID, const std::filesystem::path& path);
 		static void compileAndLoadScript(lua_State* L, const std::string& chunkID, const std::string& script);
 
@@ -236,12 +266,12 @@ namespace rawrbox {
 
 				    return glz::generic(std::move(parts)); },
 			    [](const glz::generic& json) -> std::optional<T> {
-				    const auto* parts = json.get_if<glz::generic::array_t>();
+				    const glz::generic::array_t* parts = json.get_if<glz::generic::array_t>();
 				    if (parts == nullptr || parts->size() != count) return std::nullopt;
 
 				    Components values = {};
 				    for (size_t i = 0; i < count; i++) {
-					    const auto* number = (*parts)[i].template get_if<double>();
+					    const double* number = (*parts)[i].template get_if<double>();
 					    if (number == nullptr) return std::nullopt;
 
 					    if constexpr (std::is_integral_v<Number>) {
@@ -267,11 +297,11 @@ namespace rawrbox {
 			if (L == nullptr) throw std::runtime_error("Invalid lua state");
 
 			lua_State* main = lua_mainthread(L);
-			const auto bytes = std::bit_cast<std::array<char, sizeof(V)>>(version);
+			const std::array<char, sizeof(V)> bytes = std::bit_cast<std::array<char, sizeof(V)>>(version);
 			const std::string_view stamp(bytes.data(), bytes.size());
 
 			if (LuaUtils::pushCached(main, key, stamp)) {
-				auto value = luabridge::LuaRef::fromStack(main, -1);
+				luabridge::LuaRef value = luabridge::LuaRef::fromStack(main, -1);
 				lua_pop(main, 1);
 
 				return value;
@@ -318,7 +348,7 @@ namespace rawrbox {
 
 			lua_getfield(L, LUA_ENVIRONINDEX, varId.c_str());
 
-			const auto* conv = lua_tostring(L, -1);
+			const char* conv = lua_tostring(L, -1);
 			if (conv == nullptr) {
 				lua_pop(L, 1);
 				throw std::runtime_error(fmt::format("Invalid lua env variable '{}'", varId));
@@ -329,7 +359,7 @@ namespace rawrbox {
 				lua_pop(L, 1);
 				return value;
 			} else {
-				const auto value = static_cast<T>(lua_tonumber(L, -1));
+				const T value = static_cast<T>(lua_tonumber(L, -1));
 				lua_pop(L, 1);
 				return value;
 			}
@@ -338,7 +368,7 @@ namespace rawrbox {
 		template <typename T>
 			requires(std::is_arithmetic_v<T> || std::is_same_v<T, std::string>)
 		static luabridge::LuaRef vectorToTable(lua_State* L, const std::vector<T>& in) {
-			auto tbl = luabridge::newTable(L);
+			luabridge::LuaRef tbl = luabridge::newTable(L);
 			for (size_t i = 0; i < in.size(); i++) {
 				tbl[i + 1] = in[i];
 			}

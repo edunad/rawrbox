@@ -31,7 +31,7 @@ namespace rawrbox {
 		void info(fmt::format_string<T...> fmt, T&&... args) {
 			if (this->LOGGER == nullptr) return;
 
-			auto str = fmt::format(fmt, std::forward<T>(args)...);
+			std::string str = fmt::format(fmt, std::forward<T>(args)...);
 			this->LOGGER->info(" ▓ {}] {}", this->_title, str);
 		}
 
@@ -39,7 +39,7 @@ namespace rawrbox {
 		void warn(fmt::format_string<T...> fmt, T&&... args) {
 			if (this->LOGGER == nullptr) return;
 
-			auto str = fmt::format(fmt, std::forward<T>(args)...);
+			std::string str = fmt::format(fmt, std::forward<T>(args)...);
 			this->LOGGER->warn(" ▓ {}] {}", this->_title, fmt::styled(str, fmt::fg(fmt::color::gold)));
 		}
 
@@ -47,7 +47,7 @@ namespace rawrbox {
 		void trace(fmt::format_string<T...> fmt, T&&... args) {
 			if (this->LOGGER == nullptr) return;
 
-			auto str = fmt::format(fmt, std::forward<T>(args)...);
+			std::string str = fmt::format(fmt, std::forward<T>(args)...);
 			this->LOGGER->trace(" ▓ {}] {}", this->_title, str);
 		}
 
@@ -55,7 +55,7 @@ namespace rawrbox {
 		void debug(fmt::format_string<T...> fmt, T&&... args) {
 			if (this->LOGGER == nullptr) return;
 
-			auto str = fmt::format(fmt, std::forward<T>(args)...);
+			std::string str = fmt::format(fmt, std::forward<T>(args)...);
 			this->LOGGER->debug(" ▓ {}] {}", this->_title, str);
 		}
 
@@ -63,7 +63,7 @@ namespace rawrbox {
 		void error(fmt::format_string<T...> fmt, T&&... args) {
 			if (this->LOGGER == nullptr) return;
 
-			auto str = fmt::format(fmt, std::forward<T>(args)...);
+			std::string str = fmt::format(fmt, std::forward<T>(args)...);
 			this->LOGGER->error(" ▓ {}] {}", this->_title, str);
 		}
 		// ----------

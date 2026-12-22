@@ -19,7 +19,7 @@ namespace rawrbox {
 	std::string StrUtils::replace(std::string str, const std::string& find, const std::string& replace) {
 		if (str.empty()) return str;
 
-		auto fnd = str.find(find);
+		size_t fnd = str.find(find);
 		if (fnd == std::string::npos) return str;
 
 		str.replace(fnd, find.size(), replace);

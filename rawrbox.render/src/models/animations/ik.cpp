@@ -23,10 +23,10 @@ namespace rawrbox {
 
 		if (this->up == rawrbox::Vector3f()) {
 			ozz::math::SimdInt4 invertible = ozz::math::simd_int4::zero();
-			const auto inverse = ozz::math::Invert(blender.getRestModel(index), &invertible);
+			const ozz::math::Float4x4 inverse = ozz::math::Invert(blender.getRestModel(index), &invertible);
 			if (!ozz::math::AreAllTrue1(invertible)) return false;
 
-			const auto rest = ozz::math::NormalizeSafe3(ozz::math::TransformVector(inverse, ozz::math::simd_float4::y_axis()), ozz::math::simd_float4::y_axis());
+			const ozz::math::SimdFloat4 rest = ozz::math::NormalizeSafe3(ozz::math::TransformVector(inverse, ozz::math::simd_float4::y_axis()), ozz::math::simd_float4::y_axis());
 			this->up = {ozz::math::GetX(rest), ozz::math::GetY(rest), ozz::math::GetZ(rest)};
 		} else {
 			this->up = this->up.normalized();
@@ -65,7 +65,7 @@ namespace rawrbox {
 	}
 
 	bool AnimationIK::setup(rawrbox::AnimationBlender& blender, uint32_t index) {
-		const auto parents = blender.getSkeleton()->getSkeleton().joint_parents();
+		const ozz::span<const int16_t> parents = blender.getSkeleton()->getSkeleton().joint_parents();
 
 		const int midParent = parents[index];
 		if (midParent < 0) return false;
@@ -107,7 +107,7 @@ namespace rawrbox {
 			}
 
 			ozz::math::SimdInt4 invertible = ozz::math::simd_int4::zero();
-			const auto inverse = ozz::math::Invert(blender.getRestModel(this->mid.value()), &invertible);
+			const ozz::math::Float4x4 inverse = ozz::math::Invert(blender.getRestModel(this->mid.value()), &invertible);
 			if (!ozz::math::AreAllTrue1(invertible)) return false;
 
 			const ozz::math::SimdFloat4 local = ozz::math::NormalizeSafe3(ozz::math::TransformVector(inverse, axis), ozz::math::simd_float4::z_axis());

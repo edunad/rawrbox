@@ -55,14 +55,14 @@ namespace rawrbox {
 						const auto current_file_last_write_time = std::filesystem::last_write_time(it->first, error);
 
 						if (error) {
-							changes.emplace_back(it->first, FileStatus::erased);
+							changes.emplace_back(it->first, rawrbox::FileStatus::erased);
 							it = this->_files.erase(it);
 							continue;
 						}
 
 						if (it->second != current_file_last_write_time) {
 							it->second = current_file_last_write_time;
-							changes.emplace_back(it->first, FileStatus::modified);
+							changes.emplace_back(it->first, rawrbox::FileStatus::modified);
 						}
 
 						++it;

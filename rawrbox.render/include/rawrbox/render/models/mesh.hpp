@@ -49,10 +49,10 @@ namespace rawrbox {
 		}
 
 		[[nodiscard]] rawrbox::Vector4_t<uint32_t> getTextureIDs() const {
-			const auto* base = this->texture == nullptr ? rawrbox::WHITE_TEXTURE.get() : this->texture;
-			const auto* norm = this->normal == nullptr ? rawrbox::NORMAL_TEXTURE.get() : this->normal;
-			const auto* metR = this->roughtMetal == nullptr ? rawrbox::BLACK_TEXTURE.get() : this->roughtMetal;
-			const auto* em = this->emission == nullptr ? rawrbox::BLACK_TEXTURE.get() : this->emission;
+			const rawrbox::TextureBase* base = this->texture == nullptr ? rawrbox::WHITE_TEXTURE.get() : this->texture;
+			const rawrbox::TextureBase* norm = this->normal == nullptr ? rawrbox::NORMAL_TEXTURE.get() : this->normal;
+			const rawrbox::TextureBase* metR = this->roughtMetal == nullptr ? rawrbox::BLACK_TEXTURE.get() : this->roughtMetal;
+			const rawrbox::TextureBase* em = this->emission == nullptr ? rawrbox::BLACK_TEXTURE.get() : this->emission;
 
 			return {base->getTextureID(), norm->getTextureID(), metR->getTextureID(), em->getTextureID()};
 		}
@@ -269,7 +269,7 @@ namespace rawrbox {
 		virtual void repeatUV(uint32_t slices) {
 			if (this->empty()) return;
 
-			if constexpr (supportsUVs<T>) {
+			if constexpr (rawrbox::supportsUVs<T>) {
 				for (auto& vert : this->vertices) {
 					vert.uv.x *= slices;
 					vert.uv.y *= slices;
@@ -304,27 +304,27 @@ namespace rawrbox {
 			if (this->matrix == other.matrix) {
 				this->bbox.combine(other.bbox);
 			} else {
-				const auto transform = rawrbox::Matrix4x4::mtxInverse(this->matrix) * other.matrix;
-				const auto normalTransform = rawrbox::Matrix4x4::mtxNormal(transform);
+				const rawrbox::Matrix4x4 transform = rawrbox::Matrix4x4::mtxInverse(this->matrix) * other.matrix;
+				const rawrbox::Matrix4x4 normalTransform = rawrbox::Matrix4x4::mtxNormal(transform);
 				const bool mirrored = transform.mulDir({1.F, 0.F, 0.F}).cross(transform.mulDir({0.F, 1.F, 0.F})).dot(transform.mulDir({0.F, 0.F, 1.F})) < 0.F;
 
 				for (size_t i = firstVertex; i < this->vertices.size(); ++i) {
 					auto& vertex = this->vertices[i];
 
-					if constexpr (supportsPositions<T>) {
+					if constexpr (rawrbox::supportsPositions<T>) {
 						vertex.position = transform.mulVec(vertex.position);
 						this->bbox.expand(vertex.position);
 					}
 
-					if constexpr (supportsNormals<T>) {
+					if constexpr (rawrbox::supportsNormals<T>) {
 						if (vertex.normal != 0U) {
-							const auto normal = rawrbox::PackUtils::fromOCTNormal(vertex.normal);
+							const std::array<float, 3> normal = rawrbox::PackUtils::fromOCTNormal(vertex.normal);
 							vertex.setNormal(normalTransform.mulDir({normal[0], normal[1], normal[2]}).normalized());
 						}
 
-						if constexpr (supportsTangents<T>) {
+						if constexpr (rawrbox::supportsTangents<T>) {
 							if (vertex.tangent != 0U) {
-								const auto tangent = rawrbox::PackUtils::fromOCTTangent(vertex.tangent);
+								const std::array<float, 4> tangent = rawrbox::PackUtils::fromOCTTangent(vertex.tangent);
 								vertex.setTangent(transform.mulDir({tangent[0], tangent[1], tangent[2]}).normalized(), mirrored ? -tangent[3] : tangent[3]);
 							}
 						}
@@ -354,6 +354,9 @@ namespace rawrbox {
 			if (this->indices.size() + other.indices.size() >= RB_RENDER_MAX_INDICES) return false;    // Max indice limit
 
 			return this->textures == other.textures &&
+			       this->textures.canMerge(other.textures) &&
+			       this->culling == other.culling &&
+			       this->skeleton == other.skeleton &&
 			       this->color == other.color &&
 			       this->meshID == other.meshID &&
 			       this->data == other.data &&

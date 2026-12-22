@@ -106,8 +106,8 @@ namespace rawrbox {
 		template <typename T = rawrbox::ScriptingPlugin, typename... CallbackArgs>
 			requires(std::derived_from<T, rawrbox::ScriptingPlugin>)
 		static void registerPlugin(CallbackArgs&&... args) {
-			auto plugin = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
-			const auto pluginName = rawrbox::StrUtils::replace(typeid(T).name(), "class ", "");
+			std::unique_ptr<T> plugin = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
+			const std::string pluginName = rawrbox::StrUtils::replace(typeid(T).name(), "class ", "");
 
 			SCRIPTING::_logger->info("Registered lua plugin '{}'", fmt::styled(pluginName, fmt::fg(fmt::color::coral)));
 			SCRIPTING::_plugins.push_back(std::move(plugin));
@@ -116,7 +116,7 @@ namespace rawrbox {
 
 		template <typename... CallbackArgs>
 		static void call(const std::string& hookName, CallbackArgs&&... args) {
-			for (auto& mod : SCRIPTING::_mods) {
+			for (std::unique_ptr<rawrbox::Mod>& mod : SCRIPTING::_mods) {
 				mod->call(hookName, args...);
 			}
 		}

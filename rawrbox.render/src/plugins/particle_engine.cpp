@@ -83,15 +83,15 @@ namespace rawrbox {
 		if (&camera != rawrbox::MAIN_CAMERA) return; // Simulate once per frame
 		if (this->_signature == nullptr) RAWRBOX_CRITICAL("Plugin not uploaded!");
 
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		// Upload ----
 		this->_barriers.clear();
 
-		for (const auto* emitter : this->_registeredEmitters) {
+		for (const rawrbox::EmitterBase* emitter : this->_registeredEmitters) {
 			if (emitter == nullptr || !emitter->isEnabled() || emitter->isPaused()) continue;
 
-			auto* uniforms = emitter->getUniformBuffer();
+			Diligent::IBuffer* uniforms = emitter->getUniformBuffer();
 			context->UpdateBuffer(uniforms, 0, sizeof(rawrbox::EmitterUniforms), &emitter->getUniform(), Diligent::RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
 
 			this->_barriers.emplace_back(uniforms, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_CONSTANT_BUFFER, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE);
@@ -104,7 +104,7 @@ namespace rawrbox {
 
 		// Simulate ----
 		context->SetPipelineState(this->_updateProgram);
-		for (const auto* emitter : this->_registeredEmitters) {
+		for (const rawrbox::EmitterBase* emitter : this->_registeredEmitters) {
 			if (emitter == nullptr || !emitter->isEnabled() || emitter->isPaused()) continue;
 
 			context->CommitShaderResources(emitter->getBind(false), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
@@ -114,7 +114,7 @@ namespace rawrbox {
 
 		// READ ----
 		this->_barriers.clear();
-		for (const auto* emitter : this->_registeredEmitters) {
+		for (const rawrbox::EmitterBase* emitter : this->_registeredEmitters) {
 			if (emitter == nullptr || !emitter->isEnabled() || emitter->isPaused()) continue;
 
 			this->_barriers.emplace_back(emitter->getData(), Diligent::RESOURCE_STATE_UNORDERED_ACCESS, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE);

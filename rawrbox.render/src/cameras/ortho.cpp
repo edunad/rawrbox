@@ -12,8 +12,8 @@ namespace rawrbox {
 	// NOLINTEND(clang-analyzer-optin.cplusplus.VirtualCall)
 
 	void CameraOrtho::updateMtx() {
-		const auto forward = this->getForward();
-		const auto eye = this->getEyePos();
+		const rawrbox::Vector3f forward = this->getForward();
+		const rawrbox::Vector3f eye = this->getEyePos();
 
 		this->_view = rawrbox::Matrix4x4::mtxLookAt(eye, eye + forward, this->getUp());
 	}
@@ -30,18 +30,18 @@ namespace rawrbox {
 	const rawrbox::Vector2f& CameraOrtho::getExtent() const { return this->_extent; }
 
 	rawrbox::Vector3f CameraOrtho::worldToScreen(const rawrbox::Vector3f& pos) const {
-		const auto clip = this->getViewProjMtx().mulVec(rawrbox::Vector4f{pos.x, pos.y, pos.z, 1.F});
-		const auto size = this->_renderTarget->getSize().cast<float>();
+		const rawrbox::Vector4f clip = this->getViewProjMtx().mulVec(rawrbox::Vector4f{pos.x, pos.y, pos.z, 1.F});
+		const rawrbox::Vector2f size = this->_renderTarget->getSize().cast<float>();
 
 		return {((clip.x * 0.5F) + 0.5F) * size.x, (0.5F - (clip.y * 0.5F)) * size.y, clip.z};
 	}
 
 	rawrbox::Vector3f CameraOrtho::screenToWorld(const rawrbox::Vector2f& screenPos, const rawrbox::Vector3f& origin) const {
-		const auto size = this->_renderTarget->getSize().cast<float>();
-		const auto near = this->getViewProjMtx().inverse().mulVec(rawrbox::Vector4f{((screenPos.x / size.x) * 2.F) - 1.F, 1.F - ((screenPos.y / size.y) * 2.F), 0.F, 1.F});
+		const rawrbox::Vector2f size = this->_renderTarget->getSize().cast<float>();
+		const rawrbox::Vector4f near = this->getViewProjMtx().inverse().mulVec(rawrbox::Vector4f{((screenPos.x / size.x) * 2.F) - 1.F, 1.F - ((screenPos.y / size.y) * 2.F), 0.F, 1.F});
 
 		const rawrbox::Vector3f point = {near.x, near.y, near.z};
-		const auto forward = this->getForward();
+		const rawrbox::Vector3f forward = this->getForward();
 
 		return point + forward * ((origin.y - point.y) / forward.y);
 	}

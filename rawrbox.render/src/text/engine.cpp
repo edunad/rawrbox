@@ -45,13 +45,13 @@ namespace rawrbox {
 
 	std::pair<uint16_t, rawrbox::TexturePack*> TextEngine::requestPack(uint16_t width, uint16_t height, Diligent::TEXTURE_FORMAT format) {
 		// Try to find a spot
-		for (auto& at : TextEngine::_packs) {
+		for (std::pair<const uint16_t, std::unique_ptr<rawrbox::TexturePack>>& at : TextEngine::_packs) {
 			if (at.second->canInsertNode(width, height)) return {at.first, at.second.get()};
 		}
 
 		// Ok, make a new pack then
-		auto id = TextEngine::packID++;
-		auto pack = std::make_unique<rawrbox::TexturePack>(512U);
+		uint16_t id = TextEngine::packID++;
+		std::unique_ptr<rawrbox::TexturePack> pack = std::make_unique<rawrbox::TexturePack>(512U);
 		pack->upload(format);
 
 		TextEngine::_packs.emplace(id, std::move(pack));
@@ -73,7 +73,7 @@ namespace rawrbox {
 		// ------
 
 		// Check our own content
-		auto pth = filename;
+		std::filesystem::path pth = filename;
 		if (!rawrbox::VFS::contains(pth)) {
 			pth = TextEngine::getFontInSystem(pth);
 
@@ -84,7 +84,7 @@ namespace rawrbox {
 			}
 		}
 
-		auto bytes = rawrbox::FileUtils::getRawData(pth);
+		std::vector<uint8_t> bytes = rawrbox::FileUtils::getRawData(pth);
 		if (bytes.empty()) RAWRBOX_CRITICAL("Failed to load font '{}'", filename.generic_string());
 
 		TextEngine::_fonts[key] = std::make_unique<rawrbox::Font>(filename);

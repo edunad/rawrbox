@@ -7,9 +7,9 @@ namespace rawrbox {
 		luabridge::getGlobalNamespace(L)
 		    .beginClass<rawrbox::Decal>("Decal")
 		    .addConstructor<void(), void(rawrbox::Decal&), void(const rawrbox::Matrix4x4&, const rawrbox::TextureBase&, const rawrbox::Colorf&, uint32_t)>()
-		    .addFunction("setTexture", &Decal::setTexture)
-		    .addFunction("setMatrix", &Decal::setMatrix)
-		    .addFunction("setColor", &Decal::setColor)
+		    .addFunction("setTexture", &rawrbox::Decal::setTexture)
+		    .addFunction("setMatrix", &rawrbox::Decal::setMatrix)
+		    .addFunction("setColor", &rawrbox::Decal::setColor)
 		    .endClass();
 	}
 } // namespace rawrbox

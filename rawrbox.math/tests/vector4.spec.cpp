@@ -37,7 +37,7 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 	}
 
 	SECTION("rawrbox::Vector4::normalized") {
-		auto n = q.normalized();
+		rawrbox::Vector4f n = q.normalized();
 
 		REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(0.23792F, 0.0001F));
 		REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(0.07931F, 0.0001F));
@@ -46,7 +46,7 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 	}
 
 	SECTION("rawrbox::Vector4::normalized zero length") {
-		auto n = rawrbox::Vector4f::zero().normalized();
+		rawrbox::Vector4f n = rawrbox::Vector4f::zero().normalized();
 
 		REQUIRE_FALSE(n.isNAN());
 		REQUIRE(n == rawrbox::Vector4f::zero());
@@ -54,7 +54,7 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 
 	SECTION("rawrbox::Vector4::lerp") {
 		rawrbox::Vector4f o = rawrbox::Vector4f{1.F, 1.F, 0.F, 10.F};
-		auto n = q.lerp(o, 0.5F);
+		rawrbox::Vector4f n = q.lerp(o, 0.5F);
 
 		REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(2.0F, 0.0001F));
 		REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(1.0F, 0.0001F));
@@ -65,7 +65,7 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 	SECTION("rawrbox::Vector4::slerp") {
 		rawrbox::Vector4f start = rawrbox::Vector4f{1.F, 0.F, 0.F, 0.F};
 		rawrbox::Vector4f end = rawrbox::Vector4f{0.F, 1.F, 0.F, 0.F};
-		auto n = start.slerp(end, 0.5F);
+		rawrbox::Vector4f n = start.slerp(end, 0.5F);
 
 		REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(0.5F, 0.0001F));
 		REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(0.5F, 0.0001F));
@@ -74,7 +74,7 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 	}
 
 	SECTION("rawrbox::Vector4::toEuler") {
-		auto n = q.toEuler();
+		rawrbox::Vector3f n = q.toEuler();
 
 		REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(1.82212F, 0.0001F));
 		REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(-1.5708F, 0.0001F));
@@ -85,13 +85,13 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 		rawrbox::Vector4f a = rawrbox::Vector4f{3.F, 1.F, 7.F, 10.F};
 		rawrbox::Vector4f b = rawrbox::Vector4f{1.F, 4.F, 0.F, 2.F};
 
-		auto mx = a.max(b);
+		rawrbox::Vector4f mx = a.max(b);
 		REQUIRE(mx.x == 3.F);
 		REQUIRE(mx.y == 4.F);
 		REQUIRE(mx.z == 7.F);
 		REQUIRE(mx.w == 10.F);
 
-		auto mn = a.min(b);
+		rawrbox::Vector4f mn = a.min(b);
 		REQUIRE(mn.x == 1.F);
 		REQUIRE(mn.y == 1.F);
 		REQUIRE(mn.z == 0.F);
@@ -113,7 +113,7 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 	}
 
 	SECTION("rawrbox::Vector4::toQuat") {
-		auto n2 = rawrbox::Vector4f::toQuat({0.4F, 0.12F, 0.8F});
+		rawrbox::Vector4f n2 = rawrbox::Vector4f::toQuat({0.4F, 0.12F, 0.8F});
 
 		REQUIRE_THAT(n2.x, Catch::Matchers::WithinAbs(0.15977F, 0.0001F));
 		REQUIRE_THAT(n2.y, Catch::Matchers::WithinAbs(-0.13136F, 0.0001F));

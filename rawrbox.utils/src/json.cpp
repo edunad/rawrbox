@@ -8,13 +8,13 @@ namespace rawrbox {
 		std::vector<rawrbox::JSONDiff> diffs = {};
 
 		if (a.holds<glz::generic::array_t>() && b.holds<glz::generic::array_t>()) {
-			const auto& arrA = a.get<glz::generic::array_t>();
-			const auto& arrB = b.get<glz::generic::array_t>();
+			const glz::generic::array_t& arrA = a.get<glz::generic::array_t>();
+			const glz::generic::array_t& arrB = b.get<glz::generic::array_t>();
 
 			// Diffs
 			const size_t minSize = std::min(arrA.size(), arrB.size());
 			for (size_t i = 0; i < minSize; ++i) {
-				auto subDiffs = JSONUtils::diff(arrA[i], arrB[i], fmt::format("{}/{}", path, std::to_string(i)));
+				std::vector<rawrbox::JSONDiff> subDiffs = JSONUtils::diff(arrA[i], arrB[i], fmt::format("{}/{}", path, std::to_string(i)));
 				diffs.insert(diffs.end(), subDiffs.begin(), subDiffs.end());
 			}
 
@@ -32,15 +32,15 @@ namespace rawrbox {
 				}
 			}
 		} else if (a.holds<glz::generic::object_t>() && b.holds<glz::generic::object_t>()) {
-			const auto& objA = a.get<glz::generic::object_t>();
-			const auto& objB = b.get<glz::generic::object_t>();
+			const glz::generic::object_t& objA = a.get<glz::generic::object_t>();
+			const glz::generic::object_t& objB = b.get<glz::generic::object_t>();
 
 			for (const auto& [key, valueA] : objA) {
-				auto jsonPath = fmt::format("{}/{}", path, key);
+				std::string jsonPath = fmt::format("{}/{}", path, key);
 
 				if (objB.contains(key)) {
-					const auto& valueB = objB.at(key);
-					auto subDiffs = JSONUtils::diff(valueA, valueB, jsonPath);
+					const glz::generic& valueB = objB.at(key);
+					std::vector<rawrbox::JSONDiff> subDiffs = JSONUtils::diff(valueA, valueB, jsonPath);
 					diffs.insert(diffs.end(), subDiffs.begin(), subDiffs.end());
 				} else {
 					diffs.emplace_back(rawrbox::JSONDiffOp::REMOVE, jsonPath, glz::generic::null_t());
@@ -62,11 +62,11 @@ namespace rawrbox {
 	}
 
 	void JSONUtils::patch(glz::generic& json, const std::vector<rawrbox::JSONDiff>& diffs) {
-		for (const auto& diff : diffs) {
+		for (const rawrbox::JSONDiff& diff : diffs) {
 			glz::generic* current = &json;
 
 			std::vector<std::string> segments = rawrbox::StrUtils::split(diff.path, '/', true);
-			for (auto& segment : segments) {
+			for (std::string& segment : segments) {
 				if (segment.empty()) continue;
 
 				// Check if the segment is an array index
@@ -74,7 +74,7 @@ namespace rawrbox {
 					size_t index = std::stoi(segment);
 					if (!current->holds<glz::generic::array_t>()) *current = glz::generic::array_t{};
 
-					auto& array = current->get<glz::generic::array_t>();
+					glz::generic::array_t& array = current->get<glz::generic::array_t>();
 					if (index >= array.size()) array.resize(index + 1);
 					current = &array[index];
 
@@ -87,17 +87,17 @@ namespace rawrbox {
 				*current = diff.value;
 			} else if (diff.op == rawrbox::JSONDiffOp::REMOVE) {
 				if (current->holds<glz::generic::object_t>()) { // object
-					auto& object = current->get<glz::generic::object_t>();
+					glz::generic::object_t& object = current->get<glz::generic::object_t>();
 					object.erase(segments.back());
 				} else if (current->holds<glz::generic::array_t>()) { // array
-					auto& array = current->get<glz::generic::array_t>();
+					glz::generic::array_t& array = current->get<glz::generic::array_t>();
 					array.erase(array.begin() + std::stoi(segments.back()));
 				} else { // double, string, etc on root
 					if (json.holds<glz::generic::object_t>()) {
-						auto& object = json.get<glz::generic::object_t>();
+						glz::generic::object_t& object = json.get<glz::generic::object_t>();
 						object.erase(segments.back());
 					} else if (json.holds<glz::generic::array_t>()) {
-						auto& array = json.get<glz::generic::array_t>();
+						glz::generic::array_t& array = json.get<glz::generic::array_t>();
 						array.erase(array.begin() + std::stoi(segments.back()));
 					}
 				}

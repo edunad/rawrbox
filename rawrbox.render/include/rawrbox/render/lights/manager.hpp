@@ -57,7 +57,7 @@ namespace rawrbox {
 		static std::vector<uint32_t> _zbins;
 
 		static const rawrbox::CameraBase* _zbinCamera;
-		static uint64_t _zbinFrame;
+		static rawrbox::Matrix4x4 _zbinViewProj;
 		static rawrbox::Vector2f _zbinNearFar;
 		// -----------
 
@@ -133,7 +133,7 @@ namespace rawrbox {
 		template <typename T = rawrbox::LightBase, typename... CallbackArgs>
 			requires(std::derived_from<T, rawrbox::LightBase>)
 		static rawrbox::LightBase* add(CallbackArgs&&... args) {
-			auto light = LIGHTS::_lights.emplace_back(std::make_shared<T>(std::forward<CallbackArgs>(args)...)).get();
+			rawrbox::LightBase* light = LIGHTS::_lights.emplace_back(std::make_shared<T>(std::forward<CallbackArgs>(args)...)).get();
 			light->setId(++rawrbox::LIGHT_ID);
 
 			rawrbox::__LIGHT_DIRTY__ = true;

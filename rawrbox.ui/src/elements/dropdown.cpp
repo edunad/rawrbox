@@ -31,8 +31,8 @@ namespace rawrbox {
 		};
 
 		this->_list->renderItem = [this](size_t /*indx*/, const std::string& text, bool isHovering, rawrbox::Stencil& stencil) {
-			const auto& charSize = rawrbox::DEBUG_FONT_REGULAR->getCharSize();
-			auto trimStr = rawrbox::StrUtils::truncate(text, static_cast<size_t>(this->_originalSize.x / charSize.x) - 6);
+			const rawrbox::Vector2f& charSize = rawrbox::DEBUG_FONT_REGULAR->getCharSize();
+			std::string trimStr = rawrbox::StrUtils::truncate(text, static_cast<size_t>(this->_originalSize.x / charSize.x) - 6);
 
 			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, trimStr, {5, 5}, rawrbox::Colors::White());
 			if (isHovering) stencil.drawBox({}, this->_originalSize, rawrbox::Color::RGBAHex(0x89898961));
@@ -110,9 +110,9 @@ namespace rawrbox {
 
 		// TEXT ---
 		if (!this->_list->empty()) {
-			const auto& selected = this->_list->getItem(this->_selected);
-			const auto& charSize = rawrbox::DEBUG_FONT_REGULAR->getCharSize();
-			auto trimStr = rawrbox::StrUtils::truncate(selected, static_cast<size_t>(this->_originalSize.x / charSize.x) - 6);
+			const std::string& selected = this->_list->getItem(this->_selected);
+			const rawrbox::Vector2f& charSize = rawrbox::DEBUG_FONT_REGULAR->getCharSize();
+			std::string trimStr = rawrbox::StrUtils::truncate(selected, static_cast<size_t>(this->_originalSize.x / charSize.x) - 6);
 
 			stencil.drawText(*rawrbox::DEBUG_FONT_REGULAR, trimStr, {5, 5}, rawrbox::Colors::White());
 		}

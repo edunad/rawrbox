@@ -19,7 +19,7 @@ TEST_CASE("NetVar should behave as expected", "[rawrbox::NetVar]") {
 		REQUIRE(net.get() == 20.F);
 		REQUIRE(!net.isDirty(0));
 
-		auto crc = net.getCRC();
+		uint32_t crc = net.getCRC();
 
 		net.set(55.F, false);
 		REQUIRE(net.isDirty(crc));

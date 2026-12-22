@@ -10,6 +10,7 @@ namespace rawrbox {
 		rawrbox::ShadowCaster* caster = nullptr;
 		rawrbox::BBOX bounds = {};
 
+		uint64_t hash = 0;
 		bool cached = false;
 	};
 

@@ -25,7 +25,7 @@ namespace rawrbox {
 	}
 
 	void UIContainer::removeChildren() {
-		for (auto& c : this->_children) {
+		for (std::shared_ptr<rawrbox::UIContainer>& c : this->_children) {
 			this->_root->resetHoverFocus(c.get());
 			c->removeChildren();
 		}
@@ -38,7 +38,7 @@ namespace rawrbox {
 
 		// Remove self from parent
 		if (this->hasParent()) {
-			auto& parentChilds = this->_parent->getChildren();
+			std::vector<std::shared_ptr<rawrbox::UIContainer>>& parentChilds = this->_parent->getChildren();
 			parentChilds.erase(std::find_if(parentChilds.begin(), parentChilds.end(), [this](auto& c) {
 				return c.get() == this;
 			}));
@@ -53,7 +53,7 @@ namespace rawrbox {
 		this->_visible = visible;
 		if (!visible) this->_root->resetHoverFocus(this);
 
-		for (auto& c : this->getChildren()) {
+		for (std::shared_ptr<rawrbox::UIContainer>& c : this->getChildren()) {
 			this->_root->resetHoverFocus(c.get()); // Propagate to children so we can unfocus the elements
 		}
 	}
@@ -79,7 +79,7 @@ namespace rawrbox {
 		if (!this->hasParent()) return this->getPos();
 
 		rawrbox::Vector2f ret;
-		auto* parent = this->getParent();
+		rawrbox::UIContainer* parent = this->getParent();
 		while ((parent = parent->getParent()) != nullptr) {
 			ret += parent->getPos();
 		}
@@ -104,7 +104,7 @@ namespace rawrbox {
 	void UIContainer::setAlwaysTop(bool top) { this->_alwaysOnTop = top; }
 	bool UIContainer::alwaysOnTop() const { return this->_alwaysOnTop; }
 	void UIContainer::bringToFront() {
-		auto& children = this->_root->getChildren();
+		std::vector<std::shared_ptr<rawrbox::UIContainer>>& children = this->_root->getChildren();
 		const auto& pivot = std::ranges::find_if(children, [this](auto& el) -> bool {
 			return el.get() == this;
 		});
@@ -129,8 +129,8 @@ namespace rawrbox {
 
 		// Draw children of the element ---
 		stencil.pushOffset(elm->getDrawOffset());
-		auto& elms = elm->getChildren();
-		for (auto& celm : elms) {
+		std::vector<std::shared_ptr<rawrbox::UIContainer>>& elms = elm->getChildren();
+		for (std::shared_ptr<rawrbox::UIContainer>& celm : elms) {
 			this->internalDraw(celm.get(), stencil);
 		}
 		stencil.popOffset();
@@ -179,8 +179,8 @@ namespace rawrbox {
 		if (elm == nullptr || !elm->visible()) return;
 		elm->update();
 
-		auto& elms = elm->getChildren();
-		for (auto& celm : elms) {
+		std::vector<std::shared_ptr<rawrbox::UIContainer>>& elms = elm->getChildren();
+		for (std::shared_ptr<rawrbox::UIContainer>& celm : elms) {
 			this->internalUpdate(celm.get());
 		}
 	}

@@ -5,5 +5,5 @@ namespace rawrbox {
 		this->_direction = direction.normalized();
 	};
 
-	rawrbox::LightType DirectionalLight::getType() const { return LightType::DIRECTIONAL; };
+	rawrbox::LightType DirectionalLight::getType() const { return rawrbox::LightType::DIRECTIONAL; };
 } // namespace rawrbox

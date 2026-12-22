@@ -28,12 +28,12 @@ namespace rawrbox {
 	void PacketWrapper::writeDouble(double val) { this->data.write(val); }
 	void PacketWrapper::writeString(const std::string& val) { this->data.write(val); }
 	void PacketWrapper::writeTable(const luabridge::LuaRef& val) {
-		const auto json = rawrbox::LuaUtils::toJSON(val);
+		const std::expected<glz::generic, std::string> json = rawrbox::LuaUtils::toJSON(val);
 		if (!json) throw std::runtime_error(fmt::format("Failed to write table ──> {}", json.error()));
 
 		std::string output;
 
-		auto ec = glz::write<glz::opts{.prettify = false}>(json.value(), output);
+		glz::error_ctx ec = glz::write<glz::opts{.prettify = false}>(json.value(), output);
 		if (ec) throw std::runtime_error(fmt::format("Failed to write table"));
 
 		this->data.write(output);
@@ -57,10 +57,10 @@ namespace rawrbox {
 	luabridge::LuaRef PacketWrapper::readTable(lua_State* L) {
 		glz::generic json = {};
 
-		auto err = glz::read_json(json, this->data.read<std::string>());
+		glz::error_ctx err = glz::read_json(json, this->data.read<std::string>());
 		if (err != glz::error_code::none) throw std::runtime_error("Invalid table format");
 
-		auto table = rawrbox::LuaUtils::fromJSON(L, json);
+		std::expected<luabridge::LuaRef, std::string> table = rawrbox::LuaUtils::fromJSON(L, json);
 		if (!table) throw std::runtime_error(fmt::format("Invalid table ──> {}", table.error()));
 
 		return std::move(table.value());

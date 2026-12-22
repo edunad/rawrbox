@@ -16,7 +16,7 @@ TEST_CASE("network_array should behave as expected", "[rawrbox::network_array]")
 		REQUIRE(vDelta.changelog[1].first == true);
 		REQUIRE(vDelta.changelog[1].second == 1);
 
-		auto calc = vDelta.calculate();
+		rawrbox::DeltaData<size_t, int> calc = vDelta.calculate();
 		REQUIRE(!calc.empty());
 		REQUIRE(calc[0].first == 0);
 		REQUIRE(calc[0].second == 23);
@@ -52,7 +52,7 @@ TEST_CASE("network_array should behave as expected", "[rawrbox::network_array]")
 		REQUIRE(vDelta.changelog[1].first == true);
 		REQUIRE(vDelta.changelog[1].second == "nya");
 
-		auto calc = vDelta.calculate();
+		rawrbox::DeltaData<std::string, int> calc = vDelta.calculate();
 		REQUIRE(!calc.empty());
 		REQUIRE(calc[0].first == "meow");
 		REQUIRE(calc[0].second == 400);
@@ -88,7 +88,7 @@ TEST_CASE("network_array should behave as expected", "[rawrbox::network_array]")
 		REQUIRE(vDelta.changelog[1].first == true);
 		REQUIRE(vDelta.changelog[1].second == "nya");
 
-		auto calc = vDelta.calculate();
+		rawrbox::DeltaData<std::string, std::string> calc = vDelta.calculate();
 		REQUIRE(!calc.empty());
 		REQUIRE(calc[0].first == "meow");
 		REQUIRE(calc[0].second == "cat");

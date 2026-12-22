@@ -16,7 +16,7 @@ namespace rawrbox {
 		RAWRBOX_DESTROY(this->_uniformBuffer);
 
 		// UNREGISTER ----
-		auto* engine = rawrbox::RENDERER->getPlugin<rawrbox::ParticleEnginePlugin>("ParticleEngine");
+		rawrbox::ParticleEnginePlugin* engine = rawrbox::RENDERER->getPlugin<rawrbox::ParticleEnginePlugin>("ParticleEngine");
 		if (engine != nullptr) engine->unregisterEmitter(this);
 		// ---------------------
 	}
@@ -24,7 +24,7 @@ namespace rawrbox {
 	void EmitterBase::upload() {
 		if (this->_buffer != nullptr) RAWRBOX_CRITICAL("Emitter already uploaded");
 
-		auto* engine = rawrbox::RENDERER->getPlugin<rawrbox::ParticleEnginePlugin>("ParticleEngine");
+		rawrbox::ParticleEnginePlugin* engine = rawrbox::RENDERER->getPlugin<rawrbox::ParticleEnginePlugin>("ParticleEngine");
 		if (engine == nullptr) RAWRBOX_CRITICAL("Emitter requires the `ParticleEngine` renderer plugin");
 
 		// Create data --
@@ -91,7 +91,7 @@ namespace rawrbox {
 		if (!this->isEnabled()) return;
 		if (this->_drawBind == nullptr) RAWRBOX_CRITICAL("Emitter not uploaded");
 
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 		if (!this->isPaused()) this->_uniforms.time += rawrbox::DELTA_TIME;
 
 		// Bind pipeline ----

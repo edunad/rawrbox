@@ -114,9 +114,9 @@ namespace rawrbox {
 		const int32_t round = 1 << (shift - 1U);
 
 		for (uint32_t y = 0; y < height; y++) {
-			const auto* yRow = reinterpret_cast<const T*>(image.planes[0] + static_cast<ptrdiff_t>(y) * image.strides[0]);
-			const auto* uRow = reinterpret_cast<const T*>(image.planes[1] + static_cast<ptrdiff_t>(y >> shiftY) * image.strides[1]);
-			const auto* vRow = reinterpret_cast<const T*>(image.planes[2] + static_cast<ptrdiff_t>(y >> shiftY) * image.strides[2]);
+			const T* yRow = reinterpret_cast<const T*>(image.planes[0] + static_cast<ptrdiff_t>(y) * image.strides[0]);
+			const T* uRow = reinterpret_cast<const T*>(image.planes[1] + static_cast<ptrdiff_t>(y >> shiftY) * image.strides[1]);
+			const T* vRow = reinterpret_cast<const T*>(image.planes[2] + static_cast<ptrdiff_t>(y >> shiftY) * image.strides[2]);
 
 			[[maybe_unused]] const AlphaT* aRow = nullptr;
 			if constexpr (alpha) aRow = reinterpret_cast<const AlphaT*>(image.planes[3] + static_cast<ptrdiff_t>(y) * image.strides[3]);
@@ -171,7 +171,7 @@ namespace rawrbox {
 		if (image.bitDepth < 8U || image.bitDepth > (image.wide ? 12U : 8U)) throw std::runtime_error("Unsupported YUV bit depth");
 		if (image.alphaBitDepth < 8U || image.alphaBitDepth > (image.wideAlpha ? 12U : 8U)) throw std::runtime_error("Unsupported YUV alpha bit depth");
 
-		const auto coeff = rawrbox::YUVUtils::getCoefficients(image);
+		const rawrbox::YUVUtils::Coefficients coeff = rawrbox::YUVUtils::getCoefficients(image);
 		if (image.wide) {
 			rawrbox::YUVUtils::convertPlanes<uint16_t>(image, coeff, dst, dstPitch, flipY);
 		} else {

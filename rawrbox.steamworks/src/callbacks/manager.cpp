@@ -71,12 +71,12 @@ namespace rawrbox {
 	// -------------
 
 	// PUBLIC ---
-	SteamCALLBACKS::SteamCALLBACKS() : _IPCFailureCallback(this, &SteamCALLBACKS::OnIPCFailure),
-					   _SteamShutdownCallback(this, &SteamCALLBACKS::OnSteamShutdown),
-					   _CallbackWorkshopItemInstalled(this, &SteamCALLBACKS::OnWorkshopItemInstalled),
-					   _CallbackWorkshopItemUnSubscribed(this, &SteamCALLBACKS::OnWorkshopItemUnSubscribed),
-					   _CallbackWorkshopItemSubscribed(this, &SteamCALLBACKS::OnWorkshopItemSubscribed),
-					   _CallbackWorkshopItemDownloaded(this, &SteamCALLBACKS::OnWorkshopItemDownloaded) {}
+	SteamCALLBACKS::SteamCALLBACKS() : _IPCFailureCallback(this, &rawrbox::SteamCALLBACKS::OnIPCFailure),
+					   _SteamShutdownCallback(this, &rawrbox::SteamCALLBACKS::OnSteamShutdown),
+					   _CallbackWorkshopItemInstalled(this, &rawrbox::SteamCALLBACKS::OnWorkshopItemInstalled),
+					   _CallbackWorkshopItemUnSubscribed(this, &rawrbox::SteamCALLBACKS::OnWorkshopItemUnSubscribed),
+					   _CallbackWorkshopItemSubscribed(this, &rawrbox::SteamCALLBACKS::OnWorkshopItemSubscribed),
+					   _CallbackWorkshopItemDownloaded(this, &rawrbox::SteamCALLBACKS::OnWorkshopItemDownloaded) {}
 
 	void SteamCALLBACKS::init() {
 		if (this->_initialized) RAWRBOX_CRITICAL("Already initialized");
@@ -112,14 +112,14 @@ namespace rawrbox {
 		if (this->_CreateItemResultCallback != nullptr) RAWRBOX_CRITICAL("AddUGCQueryCallback already called! Wait for previous call to complete");
 
 		this->_CreateItemResultCallback = callback;
-		this->_CreateItemResult.Set(apicall, this, &SteamCALLBACKS::OnWorkshopCreateItem);
+		this->_CreateItemResult.Set(apicall, this, &rawrbox::SteamCALLBACKS::OnWorkshopCreateItem);
 	}
 
 	void SteamCALLBACKS::addUpdateItemCallback(SteamAPICall_t apicall, const std::function<void(SubmitItemUpdateResult_t*)>& callback) {
 		if (this->_UpdateItemResultCallback != nullptr) RAWRBOX_CRITICAL("AddUGCQueryCallback already called! Wait for previous call to complete");
 
 		this->_UpdateItemResultCallback = callback;
-		this->_UpdateItemResult.Set(apicall, this, &SteamCALLBACKS::OnWorkshopUpdateItem);
+		this->_UpdateItemResult.Set(apicall, this, &rawrbox::SteamCALLBACKS::OnWorkshopUpdateItem);
 	}
 	// ----------
 

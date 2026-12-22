@@ -35,12 +35,12 @@ namespace rawrbox {
 		if (helper.Find("INSTANCED") != nullptr)
 			settings.signatures.push_back(rawrbox::BindlessManager::instanceSignature);
 
-		auto* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
+		rawrbox::ClusteredPlugin* cluster = rawrbox::RENDERER->getPlugin<rawrbox::ClusteredPlugin>("Clustered");
 		if (cluster != nullptr) {
 			settings.macros = cluster->getClusterMacros() + helper;
 		}
 
-		auto* shadows = rawrbox::RENDERER->getPlugin<rawrbox::ShadowPlugin>("Shadows");
+		rawrbox::ShadowPlugin* shadows = rawrbox::RENDERER->getPlugin<rawrbox::ShadowPlugin>("Shadows");
 		if (shadows != nullptr) shadows->createCasterPipeline(id, layout, helper, false);
 
 		rawrbox::PipelineUtils::createPipeline(id, settings);

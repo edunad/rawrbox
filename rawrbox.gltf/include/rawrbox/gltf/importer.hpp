@@ -313,7 +313,7 @@ namespace rawrbox {
 					const T nextValue = fastgltf::getAccessorElement<T>(scene, dataAccessor, (k + 1) * 3 + 1);
 					const T inTangent = fastgltf::getAccessorElement<T>(scene, dataAccessor, (k + 1) * 3);
 
-					const auto samples = static_cast<size_t>(std::clamp(std::ceil(interval * RB_GLTF_ANIM_SAMPLE_RATE), 0.F, 4096.F));
+					const size_t samples = static_cast<size_t>(std::clamp(std::ceil(interval * RB_GLTF_ANIM_SAMPLE_RATE), 0.F, 4096.F));
 					for (size_t sample = 1; sample < samples; sample++) {
 						const float ratio = static_cast<float>(sample) / static_cast<float>(samples);
 						const float time = t + ratio * interval;

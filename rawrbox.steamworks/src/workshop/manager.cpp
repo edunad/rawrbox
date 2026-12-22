@@ -25,20 +25,20 @@ namespace rawrbox {
 
 		std::vector<rawrbox::WorkshopMod> loadedMods = {};
 		for (const rawrbox::WorkshopMod& detail : details) {
-			auto tags = rawrbox::StrUtils::split(detail.m_rgchTags, ",");
+			std::vector<std::string> tags = rawrbox::StrUtils::split(detail.m_rgchTags, ",");
 			if (tags.empty()) {
 				SteamWORKSHOP::_logger->warn("Missing tags for workshop item '{}', skipping mod..", detail.m_nPublishedFileId);
 				continue;
 			}
 
-			auto status = SteamWORKSHOP::getWorkshopModState(detail.m_nPublishedFileId);
+			rawrbox::WorkshopStatus status = SteamWORKSHOP::getWorkshopModState(detail.m_nPublishedFileId);
 			switch (status) {
-				case WorkshopStatus::INSTALLED:
+				case rawrbox::WorkshopStatus::INSTALLED:
 					SteamWORKSHOP::_logger->debug("Found workshop item '{}'", detail.m_nPublishedFileId);
 					loadedMods.emplace_back(detail);
 					break;
 
-				case WorkshopStatus::NEEDS_UPDATE:
+				case rawrbox::WorkshopStatus::NEEDS_UPDATE:
 					{
 						SteamWORKSHOP::_logger->debug("Updating workshop item '{}'", detail.m_nPublishedFileId);
 						if (!SteamWORKSHOP::downloadMod(detail.m_nPublishedFileId, true)) {
@@ -46,8 +46,8 @@ namespace rawrbox {
 						}
 					}
 					break;
-				case WorkshopStatus::DOWNLOADING:
-				case WorkshopStatus::UNKNOWN:
+				case rawrbox::WorkshopStatus::DOWNLOADING:
+				case rawrbox::WorkshopStatus::UNKNOWN:
 				default:
 					break;
 			}
@@ -58,10 +58,10 @@ namespace rawrbox {
 
 	// UTILS ---
 	void SteamWORKSHOP::patchConfig(const std::filesystem::path& rootPath, const rawrbox::WorkshopModConfig& config) {
-		auto configPath = fmt::format("{}/mod.json", rootPath.generic_string());
+		std::string configPath = fmt::format("{}/mod.json", rootPath.generic_string());
 		if (!std::filesystem::exists(configPath)) RAWRBOX_CRITICAL("Missing 'mod.json' file");
 
-		const auto ec = glz::write_file_json<glz::opts{.comments = 1U, .prettify = 1U}>(config, configPath, std::string{});
+		const glz::error_ctx ec = glz::write_file_json<glz::opts{.comments = 1U, .prettify = 1U}>(config, configPath, std::string{});
 		if (ec != glz::error_code::none) RAWRBOX_CRITICAL("Failed to patch settings '{}'", configPath);
 
 		SteamWORKSHOP::_logger->debug("Patched mod config");
@@ -71,12 +71,12 @@ namespace rawrbox {
 	// UPLOAD ------
 	std::filesystem::path SteamWORKSHOP::moveToTempModFolder(const std::string& rootPath, const std::vector<std::filesystem::path>& uploadFiles) {
 		// Create temp folder
-		auto tempPath = std::filesystem::temp_directory_path().generic_string() + "tombmaker/mod_upload";
+		std::string tempPath = std::filesystem::temp_directory_path().generic_string() + "tombmaker/mod_upload";
 
 		std::filesystem::remove_all(tempPath);
 		std::filesystem::create_directories(tempPath);
 
-		for (const auto& p : uploadFiles) {
+		for (const std::filesystem::path& p : uploadFiles) {
 			std::string localpath = p.generic_string();
 			localpath.erase(localpath.begin(), localpath.begin() + rootPath.length());
 
@@ -99,7 +99,7 @@ namespace rawrbox {
 
 		// SETUP TITLE AND DESCRIPTION ----
 		if (isNewMod) {
-			auto description = config.description.value_or("Mod's description");
+			std::string description = config.description.value_or("Mod's description");
 
 			if (!SteamUGC()->SetItemTitle(updateHandle, config.title.c_str())) RAWRBOX_CRITICAL("Failed to set workshop item title");
 			if (!SteamUGC()->SetItemDescription(updateHandle, description.c_str())) RAWRBOX_CRITICAL("Failed to set workshop item description");
@@ -117,7 +117,7 @@ namespace rawrbox {
 
 		// SETUP DEPENDENCIES ----
 		if (config.dependencies.has_value()) {
-			for (const auto& dep : config.dependencies.value()) {
+			for (const std::string& dep : config.dependencies.value()) {
 				PublishedFileId_t depId = std::strtoull(dep.c_str(), nullptr, 10);
 				if (depId == id) RAWRBOX_CRITICAL("Cannot add self as a dependency");
 
@@ -146,7 +146,7 @@ namespace rawrbox {
 		const SteamAPICall_t apicall = SteamUGC()->SubmitItemUpdate(updateHandle, changelog.c_str());
 		if (apicall == 0) RAWRBOX_CRITICAL("Failed to update workshop item");
 
-		SteamCALLBACKS::getInstance().addUpdateItemCallback(apicall, callback);
+		rawrbox::SteamCALLBACKS::getInstance().addUpdateItemCallback(apicall, callback);
 	}
 	// -------------
 
@@ -166,19 +166,19 @@ namespace rawrbox {
 		if (SteamUGC() == nullptr) RAWRBOX_CRITICAL("SteamUGC not initialized");
 
 		// Register callback events ---
-		SteamCALLBACKS::getInstance().onModInstalled += [](PublishedFileId_t id) {
+		rawrbox::SteamCALLBACKS::getInstance().onModInstalled += [](PublishedFileId_t id) {
 			SteamWORKSHOP::onModInstalled(id);
 		};
 
-		SteamCALLBACKS::getInstance().onModUpdated += [](PublishedFileId_t id) {
+		rawrbox::SteamCALLBACKS::getInstance().onModUpdated += [](PublishedFileId_t id) {
 			SteamWORKSHOP::onModUpdated(id);
 		};
 
-		SteamCALLBACKS::getInstance().onModUnSubscribed += [](PublishedFileId_t id) {
+		rawrbox::SteamCALLBACKS::getInstance().onModUnSubscribed += [](PublishedFileId_t id) {
 			SteamWORKSHOP::onModUnSubscribed(id);
 		};
 
-		SteamCALLBACKS::getInstance().onModSubscribed += [](PublishedFileId_t id) {
+		rawrbox::SteamCALLBACKS::getInstance().onModSubscribed += [](PublishedFileId_t id) {
 			SteamWORKSHOP::onModSubscribed(id);
 		};
 		// ----------------------
@@ -262,12 +262,12 @@ namespace rawrbox {
 	void SteamWORKSHOP::queryUserMods(const std::function<void(std::vector<rawrbox::WorkshopMod>)>& callback, EUserUGCList type, const std::vector<std::string>& tags, uint32_t page) {
 		if (SteamUGC() == nullptr) RAWRBOX_CRITICAL("SteamUGC not initialized");
 
-		auto id = SteamUser()->GetSteamID().GetAccountID();
+		uint32_t id = SteamUser()->GetSteamID().GetAccountID();
 		UGCQueryHandle_t handle = SteamUGC()->CreateQueryUserUGCRequest(id, type, k_EUGCMatchingUGCType_Items, k_EUserUGCListSortOrder_CreationOrderDesc, STEAMWORKS_APPID, STEAMWORKS_APPID, page);
 		if (handle == k_UGCQueryHandleInvalid) RAWRBOX_CRITICAL("Failed to request workshop items");
 
 		// TAGS -----
-		for (const auto& tag : tags) {
+		for (const std::string& tag : tags) {
 			if (!SteamUGC()->AddRequiredTag(handle, tag.c_str())) {
 				SteamWORKSHOP::_logger->warn("Failed to add tag '{}' to query search", tag);
 				continue;
@@ -278,7 +278,7 @@ namespace rawrbox {
 		if (!SteamUGC()->SetReturnKeyValueTags(handle, true)) RAWRBOX_CRITICAL("Failed to request key values");
 
 		SteamAPICall_t hSteamAPICall = SteamUGC()->SendQueryUGCRequest(handle);
-		SteamCALLBACKS::getInstance().addUGCQueryCallback(hSteamAPICall, [callback](const std::vector<rawrbox::WorkshopMod>& details) {
+		rawrbox::SteamCALLBACKS::getInstance().addUGCQueryCallback(hSteamAPICall, [callback](const std::vector<rawrbox::WorkshopMod>& details) {
 			callback(details);
 		});
 	}
@@ -290,7 +290,7 @@ namespace rawrbox {
 		if (handle == k_UGCQueryHandleInvalid) RAWRBOX_CRITICAL("Failed to request workshop items");
 
 		// TAGS -----
-		for (const auto& tag : tags) {
+		for (const std::string& tag : tags) {
 			if (!SteamUGC()->AddRequiredTag(handle, tag.c_str())) {
 				SteamWORKSHOP::_logger->warn("Failed to add tag '{}' to query search", tag);
 				continue;
@@ -301,7 +301,7 @@ namespace rawrbox {
 		if (!SteamUGC()->SetReturnKeyValueTags(handle, true)) RAWRBOX_CRITICAL("Failed to request key values");
 
 		SteamAPICall_t hSteamAPICall = SteamUGC()->SendQueryUGCRequest(handle);
-		SteamCALLBACKS::getInstance().addUGCQueryCallback(hSteamAPICall, [callback](const std::vector<rawrbox::WorkshopMod>& details) {
+		rawrbox::SteamCALLBACKS::getInstance().addUGCQueryCallback(hSteamAPICall, [callback](const std::vector<rawrbox::WorkshopMod>& details) {
 			callback(details);
 		});
 	}
@@ -312,7 +312,7 @@ namespace rawrbox {
 		if (!SteamUGC()->SetReturnKeyValueTags(handle, true)) RAWRBOX_CRITICAL("Failed to request workshop items");
 
 		SteamAPICall_t hSteamAPICall = SteamUGC()->SendQueryUGCRequest(handle);
-		SteamCALLBACKS::getInstance().addUGCQueryCallback(hSteamAPICall, [callback](const std::vector<rawrbox::WorkshopMod>& details) {
+		rawrbox::SteamCALLBACKS::getInstance().addUGCQueryCallback(hSteamAPICall, [callback](const std::vector<rawrbox::WorkshopMod>& details) {
 			callback(details);
 		});
 	}
@@ -322,7 +322,7 @@ namespace rawrbox {
 	rawrbox::WorkshopModConfig SteamWORKSHOP::readConfig(const std::filesystem::path& rootPath) {
 		rawrbox::WorkshopModConfig config = {};
 
-		auto result = glz::read_file_json<glz::opts{.comments = 1U}>(config, fmt::format("{}/mod.json", rootPath.generic_string()), std::string{});
+		glz::error_ctx result = glz::read_file_json<glz::opts{.comments = 1U}>(config, fmt::format("{}/mod.json", rootPath.generic_string()), std::string{});
 		if (result.ec != glz::error_code::none) {
 			RAWRBOX_CRITICAL("Failed to read 'mod.json' file {{}}", magic_enum::enum_name(result.ec));
 		}
@@ -336,7 +336,7 @@ namespace rawrbox {
 
 		// Validate preview
 		if (config.preview.has_value()) {
-			auto previewPath = std::filesystem::absolute(rootPath / config.preview.value());
+			std::filesystem::path previewPath = std::filesystem::absolute(rootPath / config.preview.value());
 
 			if (!std::filesystem::exists(previewPath)) {
 				RAWRBOX_CRITICAL("Failed to find 'preview' image '{}'", previewPath.generic_string());
@@ -353,10 +353,10 @@ namespace rawrbox {
 
 		auto validateAndCollectFiles = [&ignore, &uploadFiles](auto iterator) {
 			for (const std::filesystem::directory_entry& entry : iterator) {
-				const auto& filePath = entry.path();
+				const std::filesystem::path& filePath = entry.path();
 
-				auto fileExtension = filePath.extension().generic_string();
-				auto fileName = filePath.filename().generic_string();
+				std::string fileExtension = filePath.extension().generic_string();
+				std::string fileName = filePath.filename().generic_string();
 
 				// Check if the current item should be ignored
 				if (!ignore.empty() && std::find(ignore.begin(), ignore.end(), fileName) != ignore.end()) continue;
@@ -404,7 +404,7 @@ namespace rawrbox {
 	void SteamWORKSHOP::updateWorkshop(PublishedFileId_t id, const rawrbox::WorkshopModConfig& config, const std::filesystem::path& rootPath, const std::vector<std::filesystem::path>& files, const std::function<void(SubmitItemUpdateResult_t*)>& onComplete) {
 		if (files.empty()) RAWRBOX_CRITICAL("Cannot upload empty mod!");
 
-		const auto tempFolder = SteamWORKSHOP::moveToTempModFolder(rootPath.generic_string(), files);
+		const std::filesystem::path tempFolder = SteamWORKSHOP::moveToTempModFolder(rootPath.generic_string(), files);
 		SteamWORKSHOP::_logger->debug("Created temp folder '{}'", tempFolder.generic_string());
 
 		SteamWORKSHOP::updateItem(
@@ -422,12 +422,12 @@ namespace rawrbox {
 		SteamAPICall_t apicall = SteamUGC()->CreateItem(STEAMWORKS_APPID, k_EWorkshopFileTypeCommunity);
 		if (apicall == 0) RAWRBOX_CRITICAL("Failed to create workshop item");
 
-		SteamCALLBACKS::getInstance().addCreateItemCallback(apicall, [&config, &rootPath, &files, onComplete](CreateItemResult_t* result) {
+		rawrbox::SteamCALLBACKS::getInstance().addCreateItemCallback(apicall, [&config, &rootPath, &files, onComplete](CreateItemResult_t* result) {
 			if (result->m_bUserNeedsToAcceptWorkshopLegalAgreement) {
 				RAWRBOX_CRITICAL("User needs to accept steam's workshop agreement (https://steamcommunity.com/sharedfiles/workshoplegalagreement)");
 			}
 
-			auto err = SteamWORKSHOP::checkErrors(result->m_eResult);
+			std::string err = SteamWORKSHOP::checkErrors(result->m_eResult);
 			if (!err.empty()) RAWRBOX_CRITICAL("{}", err);
 
 			// PATCH CONFIG ----
@@ -435,7 +435,7 @@ namespace rawrbox {
 			SteamWORKSHOP::patchConfig(rootPath, config);
 			// ------
 
-			const auto tempFolder = SteamWORKSHOP::moveToTempModFolder(rootPath.generic_string(), files);
+			const std::filesystem::path tempFolder = SteamWORKSHOP::moveToTempModFolder(rootPath.generic_string(), files);
 			SteamWORKSHOP::_logger->debug("Created temp folder '{}'", tempFolder.generic_string());
 
 			SteamWORKSHOP::updateItem(

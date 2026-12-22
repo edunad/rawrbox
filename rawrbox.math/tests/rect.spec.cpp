@@ -15,7 +15,7 @@ TEST_CASE("Rect should behave as expected", "[rawrbox::Rect]") {
 	}
 
 	SECTION("rawrbox::Rect::empty") {
-		auto rect = rawrbox::Recti::empty();
+		rawrbox::Recti rect = rawrbox::Recti::empty();
 		rawrbox::Recti flipped(5, 0, 4, 2);
 
 		REQUIRE(rect.isEmpty());
@@ -45,7 +45,7 @@ TEST_CASE("Rect should behave as expected", "[rawrbox::Rect]") {
 	}
 
 	SECTION("rawrbox::Rect::combine") {
-		auto rect = rawrbox::Recti::empty();
+		rawrbox::Recti rect = rawrbox::Recti::empty();
 
 		rect.combine(rawrbox::Recti(2, 3, 4, 5));
 		REQUIRE(rect == rawrbox::Recti(2, 3, 4, 5));
@@ -58,7 +58,7 @@ TEST_CASE("Rect should behave as expected", "[rawrbox::Rect]") {
 	}
 
 	SECTION("rawrbox::Rect::include") {
-		auto rect = rawrbox::Recti::empty();
+		rawrbox::Recti rect = rawrbox::Recti::empty();
 
 		rect.include({2, 3});
 		REQUIRE(rect == rawrbox::Recti(2, 3, 2, 3));
@@ -90,19 +90,19 @@ TEST_CASE("Rect should behave as expected", "[rawrbox::Rect]") {
 
 	SECTION("rawrbox::Rect::points") {
 		std::vector<rawrbox::Vector2i> points = {};
-		for (const auto& cell : rawrbox::Recti(1, 2, 2, 3).points()) {
+		for (const rawrbox::Vector2i& cell : rawrbox::Recti(1, 2, 2, 3).points()) {
 			points.push_back(cell);
 		}
 
 		REQUIRE(points == std::vector<rawrbox::Vector2i>{{1, 2}, {2, 2}, {1, 3}, {2, 3}});
 
 		size_t single = 0;
-		for ([[maybe_unused]] const auto& cell : rawrbox::Recti(4, 4, 4, 4).points()) {
+		for ([[maybe_unused]] const rawrbox::Vector2i& cell : rawrbox::Recti(4, 4, 4, 4).points()) {
 			++single;
 		}
 
 		size_t none = 0;
-		for ([[maybe_unused]] const auto& cell : rawrbox::Recti::empty().points()) {
+		for ([[maybe_unused]] const rawrbox::Vector2i& cell : rawrbox::Recti::empty().points()) {
 			++none;
 		}
 

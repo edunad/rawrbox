@@ -58,7 +58,7 @@ namespace rawrbox {
 		}
 
 		void stopTimer() {
-			auto time = std::chrono::duration<float>(std::chrono::high_resolution_clock::now() - this->_timer).count() * 1000;
+			float time = std::chrono::duration<float>(std::chrono::high_resolution_clock::now() - this->_timer).count() * 1000;
 			this->addEntry(time);
 		}
 	};

@@ -18,10 +18,10 @@ namespace rawrbox {
 		if (rawrbox::MAIN_CAMERA == nullptr) RAWRBOX_CRITICAL("Bloom requires a main camera!");
 
 		// TEXTURES ----
-		auto* cameraTarget = rawrbox::MAIN_CAMERA->getRenderTarget();
-		auto format = cameraTarget->getTexture()->GetDesc().Format;
+		rawrbox::TextureRender* cameraTarget = rawrbox::MAIN_CAMERA->getRenderTarget();
+		Diligent::TEXTURE_FORMAT format = cameraTarget->getTexture()->GetDesc().Format;
 
-		const auto& size = cameraTarget->getSize();
+		const rawrbox::Vector2u& size = cameraTarget->getSize();
 		rawrbox::Vector2u halfSize = {std::max(size.x / 2U, 1U), std::max(size.y / 2U, 1U)};
 
 		this->_bloomA = std::make_unique<rawrbox::TextureRender>(halfSize, false);
@@ -49,8 +49,8 @@ namespace rawrbox {
 	void PostProcessQuickBloom::applyEffect(const rawrbox::TextureBase& source, const rawrbox::TextureRender& target, uint32_t depthID) {
 		if (!source.isValid()) RAWRBOX_CRITICAL("Effect texture not uploaded!");
 
-		const auto& size = source.getSize();
-		const auto& halfSize = this->_bloomA->getSize();
+		const rawrbox::Vector2u& size = source.getSize();
+		const rawrbox::Vector2u& halfSize = this->_bloomA->getSize();
 
 		rawrbox::Vector2f texel = {1.F / static_cast<float>(size.x), 1.F / static_cast<float>(size.y)};
 		rawrbox::Vector2f halfTexel = {1.F / static_cast<float>(halfSize.x), 1.F / static_cast<float>(halfSize.y)};

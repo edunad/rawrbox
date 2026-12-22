@@ -19,7 +19,7 @@ namespace rawrbox {
 
 		WebPData webp_data = {buffer, bufferSize};
 
-		auto* decoder = WebPAnimDecoderNew(&webp_data, &options);
+		WebPAnimDecoder* decoder = WebPAnimDecoderNew(&webp_data, &options);
 		if (decoder == nullptr) RAWRBOX_CRITICAL("Error initializing decoder!");
 
 		WebPAnimInfo info;

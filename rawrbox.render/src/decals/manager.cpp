@@ -20,7 +20,7 @@ namespace rawrbox {
 	std::vector<uint32_t> DECALS::_zbins = {};
 
 	const rawrbox::CameraBase* DECALS::_zbinCamera = nullptr;
-	uint64_t DECALS::_zbinFrame = 0;
+	rawrbox::Matrix4x4 DECALS::_zbinViewProj = {};
 	rawrbox::Vector2f DECALS::_zbinNearFar = {};
 	// -----------
 
@@ -49,7 +49,7 @@ namespace rawrbox {
 	void DECALS::init() {
 		DECALS::_decals.reserve(16); // OFFSET
 
-		auto* device = rawrbox::RENDERER->device();
+		Diligent::IRenderDevice* device = rawrbox::RENDERER->device();
 
 		// Init uniforms
 		{
@@ -148,7 +148,7 @@ namespace rawrbox {
 		if (!DECALS::_CONSTANTS_DIRTY) return;
 		DECALS::_CONSTANTS_DIRTY = false;
 
-		const auto total = DECALS::_BINNED ? static_cast<uint32_t>(std::min<size_t>(DECALS::_decals.size(), RB_RENDER_MAX_DECALS)) : 0U;
+		const uint32_t total = DECALS::_BINNED ? static_cast<uint32_t>(std::min<size_t>(DECALS::_decals.size(), RB_RENDER_MAX_DECALS)) : 0U;
 		rawrbox::Vector4u settings = {total, 0, 0, 0};
 
 		// BARRIER ----
@@ -159,14 +159,15 @@ namespace rawrbox {
 	}
 
 	bool DECALS::updateBins(const rawrbox::CameraBase& camera) {
-		const auto& view = camera.getViewMtx();
-		const rawrbox::Vector2f nearFar = {rawrbox::MAIN_CAMERA->getZNear(), rawrbox::MAIN_CAMERA->getZFar()}; // Must match SCamera NearFar (shared, main camera)
+		const rawrbox::Matrix4x4& view = camera.getViewMtx();
+		const rawrbox::Matrix4x4 viewProj = camera.getProjMtx() * view;
+		const rawrbox::Vector2f nearFar = {camera.getZNear(), camera.getZFar()};
 
-		if (!rawrbox::__DECALS_DIRTY__ && DECALS::_zbinCamera == &camera && DECALS::_zbinFrame == camera.getMoveDirty() && DECALS::_zbinNearFar == nearFar) return false;
+		if (!rawrbox::__DECALS_DIRTY__ && DECALS::_zbinCamera == &camera && DECALS::_zbinViewProj == viewProj && DECALS::_zbinNearFar == nearFar) return false;
 		rawrbox::__DECALS_DIRTY__ = false;
 
 		DECALS::_zbinCamera = &camera;
-		DECALS::_zbinFrame = camera.getMoveDirty();
+		DECALS::_zbinViewProj = viewProj;
 		DECALS::_zbinNearFar = nearFar;
 
 		// Sort by depth + bin ---
@@ -188,14 +189,14 @@ namespace rawrbox {
 		DECALS::_sorted.clear();
 		DECALS::_bounds.clear();
 
-		for (const auto& entry : DECALS::_entries) {
+		for (const rawrbox::ZBinEntry& entry : DECALS::_entries) {
 			DECALS::_sorted.push_back(DECALS::_decals[entry.index]);
 			DECALS::_bounds.push_back(DECALS::_viewBounds[entry.index]);
 		}
 		// ----
 
 		// BARRIER ----
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		if (!DECALS::_sorted.empty()) {
 			rawrbox::BarrierUtils::barrier({{DECALS::_buffer, Diligent::RESOURCE_STATE_SHADER_RESOURCE, Diligent::RESOURCE_STATE_COPY_DEST, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});

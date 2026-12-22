@@ -33,6 +33,8 @@ namespace rawrbox {
 		[[nodiscard]] static std::string readText(const std::filesystem::path& path);
 		[[nodiscard]] static std::string problem(const std::string& file, const Luau::Location& location, std::string_view kind, std::string_view message);
 
+		[[nodiscard]] std::vector<std::string> errors(const std::string& name) const;
+
 	public:
 		explicit LuaChecker(const std::vector<std::filesystem::path>& definitions = {});
 		LuaChecker(const LuaChecker&) = delete;

@@ -21,7 +21,7 @@ namespace rawrbox {
 	// ------
 
 	Decal::Decal(const rawrbox::Matrix4x4& _mtx, const rawrbox::TextureBase& _texture, const rawrbox::Colorf& _color, uint32_t _atlas) : worldToLocal(_mtx), color(_color) {
-		auto localToWorld = this->worldToLocal; // Stored transposed, same as setMatrix
+		rawrbox::Matrix4x4 localToWorld = this->worldToLocal; // Stored transposed, same as setMatrix
 		this->updateBounds(rawrbox::Matrix4x4::mtxInverse(localToWorld.transpose()));
 
 		this->setTexture(_texture, _atlas);

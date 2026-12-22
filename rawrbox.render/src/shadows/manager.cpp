@@ -27,7 +27,7 @@ namespace rawrbox {
 	}
 
 	void SHADOWS::update() {
-		for (auto& entry : SHADOWS::_casters) {
+		for (rawrbox::ShadowCasterEntry& entry : SHADOWS::_casters) {
 			const bool casts = entry.caster->canCastShadows();
 
 			// Update if changed to dynamic ---
@@ -38,16 +38,22 @@ namespace rawrbox {
 			// -----------
 
 			if (!casts) continue;
-			const auto bounds = entry.caster->getShadowBounds();
+			const rawrbox::BBOX bounds = entry.caster->getShadowBounds();
 
 			if (entry.caster->getShadowMode() == rawrbox::ShadowMode::STATIC) {
+				const uint64_t hash = entry.caster->getShadowHash();
+
 				if (!entry.cached) {
 					SHADOWS::_invalid.push_back(bounds);
 					entry.cached = true;
 				} else if (entry.bounds != bounds) {
 					SHADOWS::_invalid.push_back(entry.bounds);
 					SHADOWS::_invalid.push_back(bounds);
+				} else if (entry.hash != hash) {
+					SHADOWS::_invalid.push_back(bounds);
 				}
+
+				entry.hash = hash;
 			}
 
 			entry.bounds = bounds;

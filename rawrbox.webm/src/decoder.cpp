@@ -143,7 +143,7 @@ namespace rawrbox {
 		if (this->_image == nullptr) return;
 		ZoneScopedN("WEBMDecoder::convert");
 
-		const auto format = static_cast<vpx_img_fmt_t>(this->_image->fmt & ~VPX_IMG_FMT_HIGHBITDEPTH);
+		const vpx_img_fmt_t format = static_cast<vpx_img_fmt_t>(this->_image->fmt & ~VPX_IMG_FMT_HIGHBITDEPTH);
 		if (format != VPX_IMG_FMT_I420 && format != VPX_IMG_FMT_I422 && format != VPX_IMG_FMT_I444 && format != VPX_IMG_FMT_I440) {
 			RAWRBOX_CRITICAL("Unsupported vpx image format '{}'", static_cast<int>(this->_image->fmt));
 		}

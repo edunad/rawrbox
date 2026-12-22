@@ -90,7 +90,7 @@ namespace rawrbox {
 			rawrbox::Matrix4x4::MTX_RIGHT_HANDED = true;
 		}
 
-		Window::__WINDOWS.push_back(std::unique_ptr<rawrbox::Window>(new Window(Window::__RENDER_TYPE)));
+		Window::__WINDOWS.push_back(std::unique_ptr<rawrbox::Window>(new rawrbox::Window(Window::__RENDER_TYPE)));
 		return Window::__WINDOWS.front().get();
 	}
 
@@ -103,7 +103,7 @@ namespace rawrbox {
 		if (Window::__WINDOWS.empty()) return;
 
 		// Check if the window should close
-		for (const auto& window : Window::__WINDOWS) {
+		for (const std::unique_ptr<rawrbox::Window>& window : Window::__WINDOWS) {
 			if (glfwWindowShouldClose(window->_handle) == 0) continue;
 
 			glfwPollEvents();
@@ -148,7 +148,7 @@ namespace rawrbox {
 			// ---------------
 
 			// SHUTDOWN RENDERERS ----
-			for (const auto& window : Window::__WINDOWS) {
+			for (const std::unique_ptr<rawrbox::Window>& window : Window::__WINDOWS) {
 				window->_renderer.reset();
 			}
 			// ---------------------
@@ -167,7 +167,7 @@ namespace rawrbox {
 	}
 
 	void Window::update() {
-		for (const auto& win : Window::__WINDOWS) {
+		for (const std::unique_ptr<rawrbox::Window>& win : Window::__WINDOWS) {
 			win->_keys.reset();
 			win->_buttons.reset();
 
@@ -179,7 +179,7 @@ namespace rawrbox {
 	}
 
 	void Window::render() {
-		for (auto& win : Window::__WINDOWS) {
+		for (std::unique_ptr<rawrbox::Window>& win : Window::__WINDOWS) {
 			if (win->_renderer == nullptr) continue;
 
 			Window::setActiveRenderer(win->_renderer.get());
@@ -192,8 +192,8 @@ namespace rawrbox {
 	}
 
 	// NOLINTBEGIN(cppcoreguidelines-pro-type-cstyle-cast)
-	static Window& glfwHandleToRenderer(GLFWwindow* ptr) {
-		return *static_cast<Window*>(glfwGetWindowUserPointer(ptr));
+	static rawrbox::Window& glfwHandleToRenderer(GLFWwindow* ptr) {
+		return *static_cast<rawrbox::Window*>(glfwGetWindowUserPointer(ptr));
 	}
 
 	static void glfw_errorCallback(int error, const char* description) {
@@ -205,7 +205,7 @@ namespace rawrbox {
 	Window::~Window() { this->destroy(); }
 	Window::Window(Diligent::RENDER_DEVICE_TYPE type) : _renderType(type) {
 		int count = 0;
-		const auto* monitors = glfwGetMonitors(&count);
+		GLFWmonitor* const* monitors = glfwGetMonitors(&count);
 
 		for (int i = 0; i < count; i++) {
 			const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
@@ -242,7 +242,7 @@ namespace rawrbox {
 		GLFWmonitor* mon = glfwGetPrimaryMonitor();
 		if (this->_settings.monitor >= 0) {
 			int monitorscount = 0;
-			auto* monitors = glfwGetMonitors(&monitorscount);
+			GLFWmonitor** monitors = glfwGetMonitors(&monitorscount);
 			if (this->_settings.monitor < monitorscount) mon = monitors[this->_settings.monitor];
 		}
 
@@ -252,8 +252,8 @@ namespace rawrbox {
 		// Fullscreen / borderless
 		const GLFWvidmode* mode = glfwGetVideoMode(mon);
 
-		auto vidW = static_cast<uint32_t>(mode->width);
-		auto vidH = static_cast<uint32_t>(mode->height);
+		uint32_t vidW = static_cast<uint32_t>(mode->width);
+		uint32_t vidH = static_cast<uint32_t>(mode->height);
 
 		bool windowed = (flags & WindowFlags::Window::WINDOWED) > 0;
 		bool borderless = (flags & WindowFlags::Window::BORDERLESS) > 0;
@@ -277,7 +277,7 @@ namespace rawrbox {
 		properties[GLFW_FOCUS_ON_SHOW] = 0; // Focused after the black paint
 		properties[GLFW_RESIZABLE] = (flags & WindowFlags::Features::RESIZABLE) > 0 ? 1 : 0;
 		properties[GLFW_DECORATED] = borderless || fullscreen || transparent ? 0 : 1;
-		for (const auto& pair : properties) {
+		for (const std::pair<const int, int>& pair : properties) {
 			glfwWindowHint(pair.first, pair.second);
 		}
 		// ------
@@ -287,7 +287,7 @@ namespace rawrbox {
 		this->_settings.title += fmt::format(" - {}", rawrbox::StrUtils::replace(renderTypeName, "RENDER_DEVICE_TYPE_", ""));
 #endif
 
-		auto* glfwHandle = glfwCreateWindow(width, height, this->_settings.title.c_str(), windowed || borderless ? nullptr : mon, nullptr);
+		GLFWwindow* glfwHandle = glfwCreateWindow(width, height, this->_settings.title.c_str(), windowed || borderless ? nullptr : mon, nullptr);
 		if (glfwHandle == nullptr) RAWRBOX_CRITICAL("Failed to initialize window [{} - {}x{}]", this->_settings.title, width, height);
 
 		this->_handle = glfwHandle;
@@ -429,7 +429,7 @@ namespace rawrbox {
 	void Window::setCursor(uint32_t cursor) {
 		if (this->_handle == nullptr) RAWRBOX_CRITICAL("Invalid window handle");
 		if (this->_cursor != nullptr) glfwDestroyCursor(this->_cursor); // Delete old one
-		auto* icon = glfwCreateStandardCursor(cursor);
+		GLFWcursor* icon = glfwCreateStandardCursor(cursor);
 		this->_cursor = icon;
 
 		glfwSetCursor(this->_handle, icon);
@@ -447,7 +447,7 @@ namespace rawrbox {
 		image.width = 16;
 		image.height = 16;
 
-		auto* icon = glfwCreateCursor(&image, 0, 0);
+		GLFWcursor* icon = glfwCreateCursor(&image, 0, 0);
 		this->_cursor = icon;
 
 		glfwSetCursor(this->_handle, icon);
@@ -495,7 +495,7 @@ namespace rawrbox {
 		GLFWmonitor* w = this->getWindowMonitor();
 		if (w == nullptr) RAWRBOX_CRITICAL("Failed to find screen dimensions");
 
-		const auto* vidmode = glfwGetVideoMode(w);
+		const GLFWvidmode* vidmode = glfwGetVideoMode(w);
 		return {static_cast<uint32_t>(vidmode->width), static_cast<uint32_t>(vidmode->height)};
 	}
 
@@ -566,7 +566,7 @@ namespace rawrbox {
 
 	// ------EVENTS
 	void Window::callbacks_windowClose(GLFWwindow* whandle) {
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 
 		glfwSetWindowShouldClose(whandle, 1);
 		glfwPostEmptyEvent();
@@ -576,7 +576,7 @@ namespace rawrbox {
 	}
 
 	void Window::callbacks_resize(GLFWwindow* whandle, int width, int height) {
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 		if (width == 0 && height == 0) return; // Minimized
 
 		window._settings.size = {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
@@ -588,7 +588,7 @@ namespace rawrbox {
 	void Window::callbacks_key(GLFWwindow* whandle, int key, int scancode, int action, int mods) {
 		if (key < 0) return;
 
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 		if (action == GLFW_PRESS) window._keys.press(key);
 		if (action == GLFW_RELEASE) window._keys.release(key);
 
@@ -604,11 +604,11 @@ namespace rawrbox {
 	void Window::callbacks_mouseKey(GLFWwindow* whandle, int button, int action, int mods) {
 		if (button < 0) return;
 
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 		if (action == GLFW_PRESS) window._buttons.press(button);
 		if (action == GLFW_RELEASE) window._buttons.release(button);
 
-		const auto pos = window.getMousePos();
+		const rawrbox::Vector2i pos = window.getMousePos();
 		rawrbox::runOnRenderThread([button, action, mods, pos, &window]() {
 			window.onMouseKey(window,
 			    pos,
@@ -619,15 +619,15 @@ namespace rawrbox {
 	}
 
 	void Window::callbacks_char(GLFWwindow* whandle, unsigned int ch) {
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 		rawrbox::runOnRenderThread([&window, ch]() {
 			window.onChar(window, ch);
 		});
 	}
 
 	void Window::callbacks_scroll(GLFWwindow* whandle, double x, double y) {
-		auto& window = glfwHandleToRenderer(whandle);
-		const auto pos = window.getMousePos();
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
+		const rawrbox::Vector2i pos = window.getMousePos();
 
 		rawrbox::runOnRenderThread([x, y, pos, &window]() {
 			window.onMouseScroll(window, pos, {static_cast<int>(x * 10), static_cast<int>(y * 10)});
@@ -635,7 +635,7 @@ namespace rawrbox {
 	}
 
 	void Window::callbacks_mouseMove(GLFWwindow* whandle, double x, double y) {
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 
 		const rawrbox::Vector2i pos = {static_cast<int>(x), static_cast<int>(y)};
 		window._mousePos = (static_cast<uint64_t>(static_cast<uint32_t>(pos.x)) << 32U) | static_cast<uint32_t>(pos.y);
@@ -646,7 +646,7 @@ namespace rawrbox {
 	}
 
 	void Window::callbacks_focus(GLFWwindow* whandle, int focus) {
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 		const bool focused = focus == GLFW_TRUE;
 		window._hasFocus = focused;
 
@@ -656,7 +656,7 @@ namespace rawrbox {
 	}
 
 	void Window::callbacks_pos(GLFWwindow* whandle, int x, int y) {
-		auto& window = glfwHandleToRenderer(whandle);
+		rawrbox::Window& window = glfwHandleToRenderer(whandle);
 
 		window._settings.pos = {x, y};
 		rawrbox::runOnRenderThread([&window]() {
@@ -690,7 +690,7 @@ namespace rawrbox {
 		windowRect.size.y += scratchRect.pos.y + scratchRect.size.y;
 
 		size_t overlapMonitor = 0;
-		auto totalMonitors = static_cast<size_t>(monitorCount);
+		size_t totalMonitors = static_cast<size_t>(monitorCount);
 		uint32_t currentDim = 0;
 		uint32_t overlapDim = 0;
 

@@ -29,7 +29,7 @@ namespace rawrbox {
 	}
 
 	std::array<float, 4> PackUtils::fromNormal(uint32_t val) {
-		auto arr = std::bit_cast<std::array<uint8_t, 4>>(val);
+		std::array<uint8_t, 4> arr = std::bit_cast<std::array<uint8_t, 4>>(val);
 
 		float x = PackUtils::fromUnorm(arr[0], 255.0F);
 		x = (x - 0.5F) * 2.F;
@@ -83,7 +83,7 @@ namespace rawrbox {
 	}
 
 	uint32_t PackUtils::packOCTNormal(float x, float y, float z) {
-		const auto oct = PackUtils::encodeOctahedron(x, y, z);
+		const std::array<float, 2> oct = PackUtils::encodeOctahedron(x, y, z);
 		return PackUtils::toUnorm(oct[0], 65535.F) | (PackUtils::toUnorm(oct[1], 65535.F) << 16U);
 	}
 
@@ -92,7 +92,7 @@ namespace rawrbox {
 	}
 
 	uint32_t PackUtils::packOCTTangent(float x, float y, float z, float sign) {
-		const auto oct = PackUtils::encodeOctahedron(x, y, z);
+		const std::array<float, 2> oct = PackUtils::encodeOctahedron(x, y, z);
 		const uint32_t packedY = (PackUtils::toUnorm(oct[1], 32767.F) << 1U) | (sign < 0.F ? 1U : 0U);
 
 		return PackUtils::toUnorm(oct[0], 65535.F) | (packedY << 16U);
@@ -100,7 +100,7 @@ namespace rawrbox {
 
 	std::array<float, 4> PackUtils::fromOCTTangent(uint32_t val) {
 		const uint32_t packedY = val >> 16U;
-		const auto dir = PackUtils::decodeOctahedron(PackUtils::fromUnorm(val & 0xFFFFU, 65535.F), PackUtils::fromUnorm(packedY >> 1U, 32767.F));
+		const std::array<float, 3> dir = PackUtils::decodeOctahedron(PackUtils::fromUnorm(val & 0xFFFFU, 65535.F), PackUtils::fromUnorm(packedY >> 1U, 32767.F));
 
 		return {dir[0], dir[1], dir[2], (packedY & 1U) != 0 ? -1.F : 1.F};
 	}
@@ -141,7 +141,7 @@ namespace rawrbox {
 	}
 
 	uint16_t PackUtils::toFP16(float half) {
-		auto bits = std::bit_cast<uint32_t>(half);
+		uint32_t bits = std::bit_cast<uint32_t>(half);
 
 		uint32_t sign = (bits >> 31) & 0x1;
 		int32_t exponent = ((bits >> 23) & 0xFF) - 127; // Exponent in float32 is biased by 127

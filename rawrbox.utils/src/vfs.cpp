@@ -28,7 +28,7 @@ namespace rawrbox {
 			if (!this->_entry->compressed) return this->_vpk->read(*this->_entry, this->_stream, offset, out, size);
 			if (offset >= this->_size) return 0;
 
-			const auto count = static_cast<size_t>(std::min<uint64_t>(size, this->_size - offset));
+			const size_t count = static_cast<size_t>(std::min<uint64_t>(size, this->_size - offset));
 			std::memcpy(out, this->_data.data() + offset, count);
 			return count;
 		}
@@ -61,13 +61,13 @@ namespace rawrbox {
 	}
 
 	std::pair<std::shared_ptr<rawrbox::VPK>, const rawrbox::VPKEntry*> VFS::find(const std::filesystem::path& path) {
-		const auto key = VFS::normalize(path);
+		const std::string key = VFS::normalize(path);
 
 		for (auto mount = VFS::_mounts.rbegin(); mount != VFS::_mounts.rend(); ++mount) {
-			const auto relative = VFS::getRelativePath(key, mount->mountPoint);
+			const std::optional<std::string> relative = VFS::getRelativePath(key, mount->mountPoint);
 			if (!relative.has_value()) continue;
 
-			const auto* entry = mount->vpk->getEntry(relative.value());
+			const rawrbox::VPKEntry* entry = mount->vpk->getEntry(relative.value());
 			if (entry != nullptr) return {mount->vpk, entry};
 		}
 
@@ -80,7 +80,7 @@ namespace rawrbox {
 			return false;
 		}
 
-		const auto canonical = std::filesystem::weakly_canonical(path);
+		const std::filesystem::path canonical = std::filesystem::weakly_canonical(path);
 
 		std::unique_lock lock(VFS::_lock);
 		if (std::ranges::any_of(VFS::_mounts, [&canonical](const auto& mount) { return mount.path == canonical; })) {
@@ -88,7 +88,7 @@ namespace rawrbox {
 			return false;
 		}
 
-		auto vpk = std::make_shared<rawrbox::VPK>(path);
+		std::shared_ptr<rawrbox::VPK> vpk = std::make_shared<rawrbox::VPK>(path);
 		VFS::_logger->info("Mounted '{}' on '{}' ({} files)", fmt::styled(path.generic_string(), fmt::fg(fmt::color::coral)), mountPoint, vpk->getEntries().size());
 
 		VFS::_mounts.push_back({.path = canonical,
@@ -99,14 +99,14 @@ namespace rawrbox {
 	}
 
 	bool VFS::unmount(const std::filesystem::path& path) {
-		const auto canonical = std::filesystem::weakly_canonical(path);
+		const std::filesystem::path canonical = std::filesystem::weakly_canonical(path);
 
 		std::unique_lock lock(VFS::_lock);
 		return std::erase_if(VFS::_mounts, [&canonical](const auto& mount) { return mount.path == canonical; }) > 0;
 	}
 
 	std::string VFS::normalize(const std::filesystem::path& path) {
-		auto str = path.generic_string();
+		std::string str = path.generic_string();
 		std::ranges::replace(str, '\\', '/');
 
 		str = std::filesystem::path(str).lexically_normal().generic_string();
@@ -119,11 +119,11 @@ namespace rawrbox {
 	bool VFS::contains(const std::filesystem::path& path) {
 		std::error_code err;
 		if (std::filesystem::exists(path, err)) return true;
-		const auto key = VFS::normalize(path);
+		const std::string key = VFS::normalize(path);
 
 		std::shared_lock lock(VFS::_lock);
-		for (const auto& mount : VFS::_mounts) {
-			const auto relative = VFS::getRelativePath(key, mount.mountPoint);
+		for (const rawrbox::VFSMount& mount : VFS::_mounts) {
+			const std::optional<std::string> relative = VFS::getRelativePath(key, mount.mountPoint);
 			if (!relative.has_value()) continue;
 
 			if (mount.vpk->getEntry(relative.value()) != nullptr || mount.vpk->hasFolder(relative.value())) return true;
@@ -170,11 +170,11 @@ namespace rawrbox {
 		std::error_code err;
 		if (std::filesystem::is_directory(folder, err)) {
 			if (recursive) {
-				for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
+				for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(folder)) {
 					if (entry.is_regular_file()) files.emplace(VFS::normalize(entry.path()), entry.path());
 				}
 			} else {
-				for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+				for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder)) {
 					if (entry.is_regular_file()) files.emplace(VFS::normalize(entry.path()), entry.path());
 				}
 			}
@@ -182,21 +182,21 @@ namespace rawrbox {
 		// --------
 
 		// PACKED ---
-		const auto key = VFS::normalize(folder);
+		const std::string key = VFS::normalize(folder);
 
 		std::shared_lock lock(VFS::_lock);
 		for (auto mount = VFS::_mounts.rbegin(); mount != VFS::_mounts.rend(); ++mount) {
-			const auto relative = VFS::getRelativePath(key, mount->mountPoint);
+			const std::optional<std::string> relative = VFS::getRelativePath(key, mount->mountPoint);
 			if (!relative.has_value()) continue;
 
-			const auto prefix = relative->empty() ? "" : relative.value() + "/";
-			for (const auto& entry : mount->vpk->getEntries()) {
+			const std::string prefix = relative->empty() ? "" : relative.value() + "/";
+			for (const std::pair<const std::string, rawrbox::VPKEntry>& entry : mount->vpk->getEntries()) {
 				if (!entry.first.starts_with(prefix)) continue;
 
-				const auto remaining = entry.first.substr(prefix.size());
+				const std::string remaining = entry.first.substr(prefix.size());
 				if (!recursive && remaining.find('/') != std::string::npos) continue;
 
-				const auto path = folder / remaining;
+				const std::filesystem::path path = folder / remaining;
 				files.emplace(VFS::normalize(path), path);
 			}
 		}
@@ -205,7 +205,7 @@ namespace rawrbox {
 		std::vector<std::filesystem::path> result = {};
 		result.reserve(files.size());
 
-		for (auto& file : files) {
+		for (std::pair<const std::string, std::filesystem::path>& file : files) {
 			result.push_back(std::move(file.second));
 		}
 

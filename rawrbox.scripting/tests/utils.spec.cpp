@@ -35,8 +35,8 @@ namespace rawrbox {
 
 	class LuaUtilsTestScripting : public rawrbox::SCRIPTING {
 	public:
-		static void add(std::unique_ptr<rawrbox::Mod> mod) { SCRIPTING::_mods.push_back(std::move(mod)); }
-		static void clear() { SCRIPTING::_mods.clear(); }
+		static void add(std::unique_ptr<rawrbox::Mod> mod) { rawrbox::SCRIPTING::_mods.push_back(std::move(mod)); }
+		static void clear() { rawrbox::SCRIPTING::_mods.clear(); }
 	};
 
 	static lua_State* newUtilsState() {
@@ -91,15 +91,15 @@ struct magic_enum::customize::enum_range<rawrbox::LuaUtilsTestFlags> {
 
 TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 	SECTION("rawrbox::LuaUtils::getContent") {
-		auto test1 = rawrbox::LuaUtils::getContent("./assets/bla.png", "my_mod/");
+		std::pair<std::string, std::filesystem::path> test1 = rawrbox::LuaUtils::getContent("./assets/bla.png", "my_mod/");
 		REQUIRE(test1.first.empty());
 		REQUIRE(test1.second == "my_mod/assets/bla.png");
 
-		auto test2 = rawrbox::LuaUtils::getContent("#/bla.png", "local_content/");
+		std::pair<std::string, std::filesystem::path> test2 = rawrbox::LuaUtils::getContent("#/bla.png", "local_content/");
 		REQUIRE(test2.first.empty());
 		REQUIRE(test2.second == "assets/bla.png");
 
-		auto test3 = rawrbox::LuaUtils::getContent("@mod_2/assets/bla.png", "my_mod/");
+		std::pair<std::string, std::filesystem::path> test3 = rawrbox::LuaUtils::getContent("@mod_2/assets/bla.png", "my_mod/");
 		REQUIRE(test3.first == "mod_2");
 		REQUIRE(test3.second == "assets/bla.png");
 
@@ -118,10 +118,10 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 	}
 
 	SECTION("rawrbox::LuaUtils::resolveContent") {
-		auto own = std::make_unique<rawrbox::Mod>("my_mod", "mods/my_mod", rawrbox::ModMetadata{});
-		auto other = std::make_unique<rawrbox::Mod>("other", "mods/other", rawrbox::ModMetadata{});
+		std::unique_ptr<rawrbox::Mod> own = std::make_unique<rawrbox::Mod>("my_mod", "mods/my_mod", rawrbox::ModMetadata{});
+		std::unique_ptr<rawrbox::Mod> other = std::make_unique<rawrbox::Mod>("other", "mods/other", rawrbox::ModMetadata{});
 
-		auto& mod = *own;
+		rawrbox::Mod& mod = *own;
 		rawrbox::LuaUtilsTestScripting::add(std::move(own));
 		rawrbox::LuaUtilsTestScripting::add(std::move(other));
 
@@ -169,7 +169,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 			lua_State* thread = rawrbox::LuaUtils::loadThread(L, "toMainThread", rawrbox::LuaUtils::compile("return function() return 2 end"));
 			REQUIRE(lua_resume(thread, L, 0) == LUA_OK);
 
-			const auto onThread = luabridge::LuaRef::fromStack(thread, -1);
+			const luabridge::LuaRef onThread = luabridge::LuaRef::fromStack(thread, -1);
 			REQUIRE(onThread.state() == thread);
 
 			rooted = rawrbox::LuaUtils::toMainThread(onThread);
@@ -179,7 +179,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		lua_pop(L, 1);
 		lua_gc(L, LUA_GCCOLLECT, 0);
 
-		const auto result = rooted->call<int>();
+		const luabridge::TypeResult<int> result = rooted->call<int>();
 		REQUIRE(result);
 		REQUIRE(result.value() == 2);
 
@@ -263,13 +263,13 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		rawrbox::runUtilsLua(L, "LIVE = {}; for i = 1, 40 do LIVE['k' .. i] = {n = i, [i % 2 == 0 and 'even' or 'odd'] = true} end; for i = 1, 40, 3 do LIVE['k' .. i] = nil end; LIVE.k1 = {n = 1, odd = true}");
 		rawrbox::runUtilsLua(L, "REBUILT = {}; for i = 40, 1, -1 do if i == 1 or i % 3 ~= 1 then REBUILT['k' .. i] = {[i % 2 == 0 and 'even' or 'odd'] = true, n = i} end end");
 
-		const auto live = rawrbox::LuaUtils::toJSON(luabridge::getGlobal(L, "LIVE"));
-		const auto rebuilt = rawrbox::LuaUtils::toJSON(luabridge::getGlobal(L, "REBUILT"));
+		const std::expected<glz::generic, std::string> live = rawrbox::LuaUtils::toJSON(luabridge::getGlobal(L, "LIVE"));
+		const std::expected<glz::generic, std::string> rebuilt = rawrbox::LuaUtils::toJSON(luabridge::getGlobal(L, "REBUILT"));
 		REQUIRE(rawrbox::writeUtilsJSON(live.value()) == rawrbox::writeUtilsJSON(rebuilt.value()));
 		REQUIRE(std::ranges::is_sorted(live.value().get_object(), {}, [](const auto& field) { return field.first; }));
 		REQUIRE(rawrbox::writeUtilsJSON(rawrbox::LuaUtils::toJSON(rawrbox::LuaUtils::fromJSON(L, live.value()).value()).value()) == rawrbox::writeUtilsJSON(live.value()));
 
-		const auto gaps = rawrbox::LuaUtils::toJSON(rawrbox::evalUtilsLua(L, "{list = {[1] = 1, [3] = 3}}"));
+		const std::expected<glz::generic, std::string> gaps = rawrbox::LuaUtils::toJSON(rawrbox::evalUtilsLua(L, "{list = {[1] = 1, [3] = 3}}"));
 		REQUIRE_FALSE(gaps.has_value());
 		REQUIRE(gaps.error() == "value.list invalid list");
 
@@ -283,7 +283,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		rawrbox::runUtilsLua(L, "CYCLE = {}; CYCLE.self = CYCLE");
 		REQUIRE_FALSE(rawrbox::LuaUtils::toJSON(luabridge::getGlobal(L, "CYCLE")).has_value());
 
-		auto loose = rawrbox::LuaUtils::toJSON(rawrbox::evalUtilsLua(L, "{1, 2, name = 'x', fn = print}"), {.strict = false});
+		std::expected<glz::generic, std::string> loose = rawrbox::LuaUtils::toJSON(rawrbox::evalUtilsLua(L, "{1, 2, name = 'x', fn = print}"), {.strict = false});
 		REQUIRE(loose.has_value());
 		REQUIRE(loose.value()["1"].get<double>() == 1.0);
 		REQUIRE(loose.value()["name"].get<std::string>() == "x");
@@ -297,7 +297,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		const int top = lua_gettop(L);
 
 		{
-			const auto value = rawrbox::LuaUtils::fromJSON(L, rawrbox::parseUtilsJSON(R"({"list": [1, 2, 3], "pos": {"Vector2i": [4, -2]}, "tint": {"Color": [1, 0.5, 0, 1]}, "empty": null})"));
+			const std::expected<luabridge::LuaRef, std::string> value = rawrbox::LuaUtils::fromJSON(L, rawrbox::parseUtilsJSON(R"({"list": [1, 2, 3], "pos": {"Vector2i": [4, -2]}, "tint": {"Color": [1, 0.5, 0, 1]}, "empty": null})"));
 			REQUIRE(value.has_value());
 			REQUIRE(lua_gettop(L) == top);
 
@@ -305,15 +305,15 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 			rawrbox::runUtilsLua(L, "OK = #DATA.list == 3 and DATA.list[3] == 3 and DATA.pos.x == 4 and DATA.pos.y == -2 and DATA.tint.g == 0.5 and DATA.empty == nil");
 			REQUIRE(luabridge::getGlobal(L, "OK").unsafe_cast<bool>());
 
-			const auto back = rawrbox::LuaUtils::toJSON(value.value());
+			const std::expected<glz::generic, std::string> back = rawrbox::LuaUtils::toJSON(value.value());
 			REQUIRE(rawrbox::writeUtilsJSON(back.value()) == R"({"list":[1,2,3],"pos":{"Vector2i":[4,-2]},"tint":{"Color":[1,0.5,0,1]}})");
 		}
 
 		{
-			const auto limit = rawrbox::LuaUtils::toJSON(rawrbox::evalUtilsLua(L, "{{1, 2}}"), {.maxDepth = 2});
+			const std::expected<glz::generic, std::string> limit = rawrbox::LuaUtils::toJSON(rawrbox::evalUtilsLua(L, "{{1, 2}}"), {.maxDepth = 2});
 			REQUIRE(limit.has_value());
 
-			const auto value = rawrbox::LuaUtils::fromJSON(L, limit.value(), {.maxDepth = 2});
+			const std::expected<luabridge::LuaRef, std::string> value = rawrbox::LuaUtils::fromJSON(L, limit.value(), {.maxDepth = 2});
 			REQUIRE(value.has_value());
 			REQUIRE(value.value()[1][2].unsafe_cast<int>() == 2);
 		}
@@ -350,7 +350,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		rawrbox::runUtilsLua(a, "BAD = {1, {fn = print}}");
 		lua_getglobal(a, "BAD");
 
-		const auto failed = rawrbox::LuaUtils::copy(a, -1, b);
+		const std::expected<void, std::string> failed = rawrbox::LuaUtils::copy(a, -1, b);
 		REQUIRE_FALSE(failed.has_value());
 		REQUIRE(failed.error() == "value[2].fn is a function. Cannot be copied");
 		REQUIRE(lua_gettop(b) == top);
@@ -414,18 +414,18 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 			const auto build = [&builds](lua_State* main) {
 				++builds;
 
-				auto table = luabridge::newTable(main);
+				luabridge::LuaRef table = luabridge::newTable(main);
 				table["builds"] = builds;
 
 				return table;
 			};
 
-			auto first = rawrbox::LuaUtils::cached(L, "test", uint64_t{1}, build);
-			auto again = rawrbox::LuaUtils::cached(L, "test", uint64_t{1}, build);
+			luabridge::LuaRef first = rawrbox::LuaUtils::cached(L, "test", uint64_t{1}, build);
+			luabridge::LuaRef again = rawrbox::LuaUtils::cached(L, "test", uint64_t{1}, build);
 			REQUIRE(builds == 1);
 			REQUIRE(first.rawequal(again));
 
-			auto next = rawrbox::LuaUtils::cached(L, "test", uint64_t{2}, build);
+			luabridge::LuaRef next = rawrbox::LuaUtils::cached(L, "test", uint64_t{2}, build);
 			REQUIRE(builds == 2);
 			REQUIRE(next["builds"].unsafe_cast<int>() == 2);
 
@@ -506,7 +506,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		const std::string folder = "./rawrbox-tests-lua";
 		std::filesystem::create_directories(folder);
 
-		const auto bytecode = rawrbox::LuaUtils::precompile("PRECOMPILED = 42");
+		const std::string bytecode = rawrbox::LuaUtils::precompile("PRECOMPILED = 42");
 		REQUIRE(bytecode.starts_with("\x1bLuau"));
 		REQUIRE_THROWS(rawrbox::LuaUtils::precompile("this is not lua"));
 

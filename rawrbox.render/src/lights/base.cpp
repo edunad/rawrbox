@@ -72,7 +72,7 @@ namespace rawrbox {
 	void LightBase::setDirection(const rawrbox::Vector3f& dir) {
 		const float length = dir.length();
 
-		const auto direction = length > 0.F ? dir / length : dir;
+		const rawrbox::Vector3f direction = length > 0.F ? dir / length : dir;
 		if (this->_direction == direction) return;
 
 		this->_direction = direction;

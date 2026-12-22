@@ -15,10 +15,10 @@ namespace rawrbox {
 			mesh.setLineMode(true);
 			mesh.setColor(rawrbox::Colors::Red());
 
-			const auto& min = bbox.min;
-			const auto& max = bbox.max;
+			const rawrbox::Vector3f& min = bbox.min;
+			const rawrbox::Vector3f& max = bbox.max;
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f{min.x, min.y, min.z}, rawrbox::Vector2f{}, {}, {}),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f{max.x, min.y, min.z}, rawrbox::Vector2f{}, {}, {}),
@@ -28,7 +28,7 @@ namespace rawrbox {
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f{max.x, min.y, max.z}, rawrbox::Vector2f{}, {}, {}),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f{max.x, max.y, max.z}, rawrbox::Vector2f{}, {}, {}),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f{min.x, max.y, max.z}, rawrbox::Vector2f{}, {}, {})};
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexUVData(pos + rawrbox::Vector3f{min.x, min.y, min.z}, rawrbox::Vector2f{}),
 				    rawrbox::VertexUVData(pos + rawrbox::Vector3f{max.x, min.y, min.z}, rawrbox::Vector2f{}),
@@ -72,12 +72,12 @@ namespace rawrbox {
 			mesh.lineMode = true;
 			mesh.setMergeable(false);
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexNormData(a, rawrbox::Vector2f{}, {}, {}),
 				    rawrbox::VertexNormData(b, rawrbox::Vector2f{}, {}, {}),
 				};
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexUVData(a, rawrbox::Vector2f{}),
 				    rawrbox::VertexUVData(b, rawrbox::Vector2f{}),
@@ -106,13 +106,13 @@ namespace rawrbox {
 			rawrbox::Mesh<typename M::vertexBufferType> mesh = {};
 
 			rawrbox::Vector3f norm = -rawrbox::Vector3f::forward();
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexNormData(pos + a, aUV, norm, norm),
 				    rawrbox::VertexNormData(pos + b, bUV, norm, norm),
 				    rawrbox::VertexNormData(pos + c, cUV, norm, norm),
 				};
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexUVData(pos + a, aUV),
 				    rawrbox::VertexUVData(pos + b, bUV),
@@ -156,14 +156,14 @@ namespace rawrbox {
 			rawrbox::Vector2f hSize = size / 2.F;
 			rawrbox::Vector3f norm = -rawrbox::Vector3f::forward();
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(-hSize.x, -hSize.y, 0), rawrbox::Vector2f(0, 1), norm, norm),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(hSize.x, hSize.y, 0), rawrbox::Vector2f(1, 0), norm, norm),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(-hSize.x, hSize.y, 0), rawrbox::Vector2f(0, 0), norm, norm),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(hSize.x, -hSize.y, 0), rawrbox::Vector2f(1, 1), norm, norm),
 				};
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    rawrbox::VertexUVData(pos + rawrbox::Vector3f(-hSize.x, -hSize.y, 0), rawrbox::Vector2f(0, 1)),
 				    rawrbox::VertexUVData(pos + rawrbox::Vector3f(hSize.x, hSize.y, 0), rawrbox::Vector2f(1, 0)),
@@ -205,14 +205,14 @@ namespace rawrbox {
 			rawrbox::Mesh<typename M::vertexBufferType> mesh = {};
 			rawrbox::Vector3f hSize = size / 2.F;
 
-			auto nmrlB = rawrbox::Vector3f(0, 0, 1);
-			auto nmrlF = rawrbox::Vector3f(0, 0, -1);
-			auto nmrlR = rawrbox::Vector3f(1, 0, 0);
-			auto nmrlL = rawrbox::Vector3f(-1, 0, 0);
-			auto nmrlT = rawrbox::Vector3f(0, 1, 0);
-			auto nmrlBT = rawrbox::Vector3f(0, -1, 0);
+			rawrbox::Vector3f nmrlB(0, 0, 1);
+			rawrbox::Vector3f nmrlF(0, 0, -1);
+			rawrbox::Vector3f nmrlR(1, 0, 0);
+			rawrbox::Vector3f nmrlL(-1, 0, 0);
+			rawrbox::Vector3f nmrlT(0, 1, 0);
+			rawrbox::Vector3f nmrlBT(0, -1, 0);
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    // Back
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(hSize.x, hSize.y, hSize.z), rawrbox::Vector2f(0, 0), nmrlB, nmrlB),   // A
@@ -250,7 +250,7 @@ namespace rawrbox {
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(hSize.x, -hSize.y, -hSize.z), rawrbox::Vector2f(1, 0), nmrlBT, nmrlBT),
 				    rawrbox::VertexNormData(pos + rawrbox::Vector3f(-hSize.x, -hSize.y, hSize.z), rawrbox::Vector2f(0, 1), nmrlBT, nmrlBT)};
 
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices = {
 				    // Back
 				    rawrbox::VertexUVData(pos + rawrbox::Vector3f(hSize.x, hSize.y, hSize.z), rawrbox::Vector2f(0, 0)),   // A
@@ -332,7 +332,7 @@ namespace rawrbox {
 			    0, 3, 1};
 
 			for (uint32_t v = 0; v < 24; v += 4) {
-				for (const auto& ind : cubeInd) {
+				for (const uint32_t ind : cubeInd) {
 					inds.push_back(ind + v);
 				}
 			}
@@ -359,7 +359,7 @@ namespace rawrbox {
 			rawrbox::Mesh<typename M::vertexBufferType> mesh = {};
 
 			float hSize = 0.5F;
-			auto offset = rawrbox::Vector3f(0, hSize / 2.F, 0) * size;
+			rawrbox::Vector3f offset = rawrbox::Vector3f(0, hSize / 2.F, 0) * size;
 
 			mesh.merge(MeshUtils::generateCone<M>(pos + offset, rawrbox::Vector3f(hSize, 1.F, hSize) * size, 6, cl));
 			mesh.merge(MeshUtils::generateCube<M>(pos - offset, rawrbox::Vector3f(0.15F, hSize, 0.15F) * size, cl));
@@ -384,10 +384,10 @@ namespace rawrbox {
 			const float radius = size.x / 2.F;
 			const float height = size.y / 4.F;
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices.push_back(rawrbox::VertexNormData(rawrbox::Vector3f(0, height, 0) + pos, rawrbox::Vector2f(0.5F, 0.5F), rawrbox::Vector3f(0, 1, 0)));
 				mesh.vertices.push_back(rawrbox::VertexNormData(rawrbox::Vector3f(0, -height, 0) + pos, rawrbox::Vector2f(0.5F, 0.5F), rawrbox::Vector3f(0, -1, 0)));
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices.push_back(rawrbox::VertexUVData(rawrbox::Vector3f(0, height, 0) + pos, rawrbox::Vector2f(0.5F, 0.5F)));
 				mesh.vertices.push_back(rawrbox::VertexUVData(rawrbox::Vector3f(0, -height, 0) + pos, rawrbox::Vector2f(0.5F, 0.5F)));
 			} else {
@@ -410,10 +410,10 @@ namespace rawrbox {
 				// Seamless UV mapping for the sides
 				float sideV = static_cast<float>(i) / ratio;
 
-				if constexpr (supportsNormals<typename M::vertexBufferType>) {
+				if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 					mesh.vertices.push_back(rawrbox::VertexNormData(bottomVertex, rawrbox::Vector2f(u, v), normal));
 					mesh.vertices.push_back(rawrbox::VertexNormData(bottomVertex, rawrbox::Vector2f(sideV, 0.0F), normal));
-				} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+				} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 					mesh.vertices.push_back(rawrbox::VertexUVData(bottomVertex, rawrbox::Vector2f(u, v)));
 					mesh.vertices.push_back(rawrbox::VertexUVData(bottomVertex, rawrbox::Vector2f(sideV, 0.0F)));
 				} else {
@@ -460,10 +460,10 @@ namespace rawrbox {
 			const float radius = size.x / 2.F;
 			const float halfHeight = size.y / 2.F;
 
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				mesh.vertices.push_back(rawrbox::VertexNormData(pos + rawrbox::Vector3f(0, halfHeight, 0), rawrbox::Vector2f(0.5F, 0.5F), rawrbox::Vector3f(0, 1, 0)));
 				mesh.vertices.push_back(rawrbox::VertexNormData(pos - rawrbox::Vector3f(0, halfHeight, 0), rawrbox::Vector2f(0.5F, 0.5F), rawrbox::Vector3f(0, -1, 0)));
-			} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+			} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 				mesh.vertices.push_back(rawrbox::VertexUVData(pos + rawrbox::Vector3f(0, halfHeight, 0), rawrbox::Vector2f(0.5F, 0.5F)));
 				mesh.vertices.push_back(rawrbox::VertexUVData(pos - rawrbox::Vector3f(0, halfHeight, 0), rawrbox::Vector2f(0.5F, 0.5F)));
 			} else {
@@ -487,12 +487,12 @@ namespace rawrbox {
 				// Linear UV mapping for sides
 				float sideU = static_cast<float>(i) / ratio;
 
-				if constexpr (supportsNormals<typename M::vertexBufferType>) {
+				if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 					mesh.vertices.push_back(rawrbox::VertexNormData(topVertex, rawrbox::Vector2f(u, v), normal));
 					mesh.vertices.push_back(rawrbox::VertexNormData(bottomVertex, rawrbox::Vector2f(u, v), normal));
 					mesh.vertices.push_back(rawrbox::VertexNormData(topVertex, rawrbox::Vector2f(sideU, 1.0F), normal));
 					mesh.vertices.push_back(rawrbox::VertexNormData(bottomVertex, rawrbox::Vector2f(sideU, 0.0F), normal));
-				} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+				} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 					mesh.vertices.push_back(rawrbox::VertexUVData(topVertex, rawrbox::Vector2f(u, v)));
 					mesh.vertices.push_back(rawrbox::VertexUVData(bottomVertex, rawrbox::Vector2f(u, v)));
 					mesh.vertices.push_back(rawrbox::VertexUVData(topVertex, rawrbox::Vector2f(sideU, 1.0F)));
@@ -547,10 +547,10 @@ namespace rawrbox {
 			if (ratio <= 0.F) throw std::runtime_error(fmt::format("[RawrBox-MeshUtils] 'generateSphere' ratio '{}' cannot be less than 0", ratio));
 
 			rawrbox::Mesh<typename M::vertexBufferType> mesh = {};
-			auto sphereSize = size / 2;
+			rawrbox::Vector3f sphereSize = size / 2;
 
-			const auto numSegments = static_cast<uint16_t>(18 * ratio);
-			const auto numParallels = static_cast<uint16_t>(9 * ratio);
+			const uint16_t numSegments = static_cast<uint16_t>(18 * ratio);
+			const uint16_t numParallels = static_cast<uint16_t>(9 * ratio);
 
 			mesh.vertices.reserve((numParallels + 1) * (numSegments + 1));
 
@@ -568,9 +568,9 @@ namespace rawrbox {
 
 					rawrbox::Vector3f vertexPos = {x, y, z};
 
-					if constexpr (supportsNormals<typename M::vertexBufferType>) {
+					if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 						mesh.vertices.push_back(rawrbox::VertexNormData(vertexPos + pos, rawrbox::Vector2f{u, v}, vertexPos.normalized()));
-					} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+					} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 						mesh.vertices.push_back(rawrbox::VertexUVData(vertexPos + pos, rawrbox::Vector2f{u, v}));
 					} else {
 						mesh.vertices.push_back(rawrbox::VertexData(vertexPos + pos));
@@ -617,28 +617,28 @@ namespace rawrbox {
 		static rawrbox::Mesh<typename M::vertexBufferType> generateMesh(const rawrbox::Vector3f& pos, const rawrbox::Vector2f& size, uint16_t subDivs = 1, const rawrbox::Colorf& cl = rawrbox::Colors::White()) {
 			rawrbox::Mesh<typename M::vertexBufferType> mesh = {};
 
-			auto uvScale = 1.0F / static_cast<float>(subDivs - 1);
+			float uvScale = 1.0F / static_cast<float>(subDivs - 1);
 			const uint32_t vertSize = subDivs * subDivs;
 
 			mesh.vertices.reserve(vertSize);
 
 			for (uint32_t y = 0; y < subDivs; y++) {
 				for (uint32_t x = 0; x < subDivs; x++) {
-					auto xF = static_cast<float>(x);
-					auto yF = static_cast<float>(y);
+					float xF = static_cast<float>(x);
+					float yF = static_cast<float>(y);
 
 					rawrbox::Vector2f posDiv = {xF, yF};
 					posDiv /= static_cast<float>(subDivs - 1);
 					posDiv *= size;
 					posDiv -= size / 2;
 
-					if constexpr (supportsNormals<typename M::vertexBufferType>) {
+					if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 						mesh.vertices.push_back(rawrbox::VertexNormData(
 						    rawrbox::Vector3f(posDiv.x + pos.x, pos.y, posDiv.y + pos.z),
 						    rawrbox::Vector2(uvScale * xF,
 							uvScale * yF),
 						    rawrbox::Vector3f(0, 1, 0), {}));
-					} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+					} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 						mesh.vertices.push_back(rawrbox::VertexUVData(
 						    pos + rawrbox::Vector3f(posDiv.x + pos.x, pos.y, posDiv.y + pos.z),
 						    rawrbox::Vector2(uvScale * xF,
@@ -654,7 +654,7 @@ namespace rawrbox {
 			mesh.indices.reserve(indcSize);
 
 			for (size_t y = 0; y < subDivs - 1; y++) {
-				auto yOffset = static_cast<uint32_t>(y * subDivs);
+				uint32_t yOffset = static_cast<uint32_t>(y * subDivs);
 
 				for (size_t x = 0; x < subDivs - 1; x++) {
 					uint32_t index = yOffset + static_cast<uint32_t>(x);
@@ -682,7 +682,7 @@ namespace rawrbox {
 		template <typename M = rawrbox::MaterialUnlit>
 			requires(std::derived_from<M, rawrbox::MaterialUnlit>)
 		static rawrbox::Mesh<typename M::vertexBufferType> generateGrid(uint16_t size, const rawrbox::Vector3f& pos, const rawrbox::Colorf& cl = rawrbox::Colors::Gray().strength(0.4F), const rawrbox::Colorf& borderCl = rawrbox::Colors::Transparent()) {
-			if constexpr (supportsNormals<typename M::vertexBufferType>) {
+			if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 				throw std::runtime_error("[RawrBox-MeshUtils] 'generateGrid' does not support normals");
 			}
 
@@ -699,11 +699,11 @@ namespace rawrbox {
 					float x = static_cast<float>(i) / static_cast<float>(step);
 					float y = 0;
 					float z = static_cast<float>(j) / static_cast<float>(step);
-					auto col = cl;
+					rawrbox::Colorf col = cl;
 
 					if (j == 0 || i == 0 || j >= size || i >= size) col = borderCl;
 
-					if constexpr (supportsUVs<typename M::vertexBufferType>) {
+					if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 						mesh.vertices.push_back(rawrbox::VertexUVData(pos + rawrbox::Vector3f(pos.x - static_cast<float>(size / 2), pos.y, pos.z - static_cast<float>(size / 2)) + rawrbox::Vector3f(x, y, z), rawrbox::Vector2f(0, 0)));
 					} else {
 						mesh.vertices.push_back(rawrbox::VertexData(pos + rawrbox::Vector3f(pos.x - static_cast<float>(size / 2), pos.y, pos.z - static_cast<float>(size / 2)) + rawrbox::Vector3f(x, y, z)));

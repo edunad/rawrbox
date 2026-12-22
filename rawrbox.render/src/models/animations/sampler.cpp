@@ -14,8 +14,8 @@ namespace rawrbox {
 		if (this->_animation == nullptr) RAWRBOX_CRITICAL("Invalid animation");
 		if (this->_animation->empty()) RAWRBOX_CRITICAL("Animation '{}' has no parts", this->_animation->name);
 
-		for (const auto& part : this->_animation->getParts()) {
-			auto state = std::make_unique<PartState>();
+		for (const rawrbox::AnimationPart& part : this->_animation->getParts()) {
+			std::unique_ptr<rawrbox::AnimationSampler::PartState> state = std::make_unique<PartState>();
 			state->context.Resize(part.animation->num_tracks());
 			state->locals.resize(part.animation->num_soa_tracks());
 
@@ -32,7 +32,7 @@ namespace rawrbox {
 	void AnimationSampler::complete() {
 		if (this->_onComplete == nullptr) return;
 
-		auto callback = std::move(this->_onComplete);
+		std::function<void(const std::string&)> callback = std::move(this->_onComplete);
 		this->_onComplete = nullptr;
 
 		if (rawrbox::RenderThreadPool::isRecording()) {
@@ -68,11 +68,11 @@ namespace rawrbox {
 	}
 
 	void AnimationSampler::sample() {
-		const auto& parts = this->_animation->getParts();
+		const std::vector<rawrbox::AnimationPart>& parts = this->_animation->getParts();
 
 		for (size_t i = 0; i < parts.size(); i++) {
-			const auto& part = parts[i];
-			const auto& state = this->_parts[i];
+			const rawrbox::AnimationPart& part = parts[i];
+			const std::unique_ptr<rawrbox::AnimationSampler::PartState>& state = this->_parts[i];
 
 			ozz::animation::SamplingJob job;
 			job.animation = part.animation.get();
@@ -120,19 +120,19 @@ namespace rawrbox {
 	bool AnimationSampler::setJointWeight(const std::string& id, float weight, bool children) {
 		bool found = false;
 
-		const auto& parts = this->_animation->getParts();
+		const std::vector<rawrbox::AnimationPart>& parts = this->_animation->getParts();
 		for (size_t i = 0; i < parts.size(); i++) {
-			const auto& part = parts[i];
+			const rawrbox::AnimationPart& part = parts[i];
 			if (part.type != rawrbox::AnimationType::SKELETON) continue;
 
-			const auto& skeleton = part.skeleton->getSkeleton();
+			const ozz::animation::Skeleton& skeleton = part.skeleton->getSkeleton();
 			const int index = ozz::animation::FindJoint(skeleton, id.c_str());
 			if (index < 0) continue;
 
-			auto& mask = this->_parts[i]->jointWeights;
+			ozz::vector<ozz::math::SimdFloat4>& mask = this->_parts[i]->jointWeights;
 			if (mask.empty()) mask.resize(skeleton.num_soa_joints(), ozz::math::simd_float4::one());
 
-			const auto value = ozz::math::simd_float4::Load1(std::clamp(weight, 0.F, 1.F));
+			const ozz::math::SimdFloat4 value = ozz::math::simd_float4::Load1(std::clamp(weight, 0.F, 1.F));
 			const auto apply = [&mask, &value](int j, int /*parent*/) { mask[j / 4] = ozz::math::SetI(mask[j / 4], value, j % 4); };
 
 			if (children) {
@@ -148,7 +148,7 @@ namespace rawrbox {
 	}
 
 	void AnimationSampler::clearJointWeights() {
-		for (const auto& part : this->_parts) {
+		for (const std::unique_ptr<rawrbox::AnimationSampler::PartState>& part : this->_parts) {
 			part->jointWeights.clear();
 		}
 	}

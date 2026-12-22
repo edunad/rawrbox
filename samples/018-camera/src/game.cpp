@@ -13,9 +13,9 @@
 namespace camera {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("CAMERA TEST");
@@ -29,10 +29,10 @@ namespace camera {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& camera, const rawrbox::DrawPass& pass) {
 			if (pass == rawrbox::DrawPass::PASS_OVERLAY) {
@@ -44,7 +44,7 @@ namespace camera {
 		// ---------------
 
 		// Setup main camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 6.F, -6.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-55), 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -96,26 +96,26 @@ namespace camera {
 	void Game::contentLoaded() {
 		if (this->_ready) return;
 
-		auto* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/fire1.gif")->get();
-		auto* texture2 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/screem.png")->get();
+		rawrbox::TextureBase* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/fire1.gif")->get();
+		rawrbox::TextureBase* texture2 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/screem.png")->get();
 
 		// SETUP MODELS ---
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({1.5F, 0, 0}, {1.0F, 1.0F, 1.0F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({1.5F, 0, 0}, {1.0F, 1.0F, 1.0F}, rawrbox::Colors::White());
 			mesh.setTexture(texture);
 			this->_model->addMesh(mesh);
 			this->_bboxes->addMesh(rawrbox::MeshUtils::generateBBOX({1.5F, 0, 0}, mesh.getBBOX()));
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generatePlane({0, 0, 0}, {1.0F, 1.0F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generatePlane({0, 0, 0}, {1.0F, 1.0F}, rawrbox::Colors::White());
 			mesh.setTexture(this->_camera->getRenderTarget());
 			this->_model->addMesh(mesh);
 			this->_bboxes->addMesh(rawrbox::MeshUtils::generateBBOX({0, 0, 0}, mesh.getBBOX()));
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({-1.5F, 0, 0}, {1.0F, 1.0F, 1.0F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({-1.5F, 0, 0}, {1.0F, 1.0F, 1.0F}, rawrbox::Colors::White());
 			mesh.setTexture(texture2);
 			this->_model2->addMesh(mesh);
 			this->_bboxes->addMesh(rawrbox::MeshUtils::generateBBOX({-1.5F, 0, 0}, mesh.getBBOX()));
@@ -177,7 +177,7 @@ namespace camera {
 	}
 
 	void Game::drawOverlay() {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 
 		if (!this->_ready) return;

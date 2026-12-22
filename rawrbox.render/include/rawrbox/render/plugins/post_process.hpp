@@ -35,9 +35,9 @@ namespace rawrbox {
 		template <class T = rawrbox::PostProcessBase, typename... CallbackArgs>
 			requires(std::derived_from<T, rawrbox::PostProcessBase>)
 		T* add(CallbackArgs&&... args) {
-			auto process = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
+			std::unique_ptr<T> process = std::make_unique<T>(std::forward<CallbackArgs>(args)...);
 
-			auto* pro = process.get();
+			T* pro = process.get();
 			this->_postProcesses.push_back(std::move(process));
 			return pro;
 		}

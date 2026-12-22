@@ -16,7 +16,7 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Colors") {
-		auto red = rawrbox::Colors::Red();
+		rawrbox::Colorf red = rawrbox::Colors::Red();
 
 		REQUIRE(red.r == 1.F);
 		REQUIRE(red.g == 0.32F);
@@ -25,9 +25,9 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Color::cast") {
-		auto red = rawrbox::Colors::Red().cast<int>();
+		rawrbox::Colori red = rawrbox::Colors::Red().cast<int>();
 		rawrbox::Colori col = rawrbox::Colori{255, 255, 0, 255};
-		auto clCast = col.cast<float>();
+		rawrbox::Colorf clCast = col.cast<float>();
 
 		REQUIRE(red.r == 255);
 		REQUIRE(red.g == 81);
@@ -41,7 +41,7 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Color::strength") {
-		auto red = rawrbox::Colors::Red().cast<int>().strength(0.5F);
+		rawrbox::Colori red = rawrbox::Colors::Red().cast<int>().strength(0.5F);
 
 		REQUIRE(red.r == 127);
 		REQUIRE(red.g == 40);
@@ -50,8 +50,8 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Color::debug") {
-		auto cl1 = rawrbox::Colori::debug(2);
-		auto cl2 = rawrbox::Colorf::debug(13);
+		rawrbox::Colori cl1 = rawrbox::Colori::debug(2);
+		rawrbox::Colorf cl2 = rawrbox::Colorf::debug(13);
 
 		REQUIRE(cl1.r == 52);
 		REQUIRE(cl1.g == 172);
@@ -96,9 +96,9 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Color::toHEX") {
-		auto col = rawrbox::Colori(255, 0, 255, 255).toHEX();
+		std::string col = rawrbox::Colori(255, 0, 255, 255).toHEX();
 
-		REQUIRE(col == "#ff00ff");
+		REQUIRE(col == "#ff00ffff");
 		REQUIRE(col.size() == 9);
 	}
 
@@ -108,7 +108,7 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Color::toLinear") {
-		auto col = rawrbox::Colors::Blue().toLinear();
+		rawrbox::Colorf col = rawrbox::Colors::Blue().toLinear();
 
 		REQUIRE_THAT(col.r, Catch::Matchers::WithinAbs(0.0331F, 0.0001F));
 		REQUIRE_THAT(col.g, Catch::Matchers::WithinAbs(0.40645F, 0.0001F));
@@ -117,8 +117,8 @@ TEST_CASE("Color should behave as expected", "[rawrbox::Color]") {
 	}
 
 	SECTION("rawrbox::Color::toLinear") {
-		auto col = rawrbox::Color(0.0331F, 0.40645F, 0.72935F, 1.F).toSRGB();
-		auto col2 = rawrbox::Colors::Blue();
+		rawrbox::Colorf col = rawrbox::Color(0.0331F, 0.40645F, 0.72935F, 1.F).toSRGB();
+		rawrbox::Colorf col2 = rawrbox::Colors::Blue();
 
 		REQUIRE_THAT(col.r, Catch::Matchers::WithinAbs(col2.r, 0.0001F));
 		REQUIRE_THAT(col.g, Catch::Matchers::WithinAbs(col2.g, 0.0001F));

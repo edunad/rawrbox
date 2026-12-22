@@ -15,13 +15,17 @@ namespace rawrbox {
 
 			luabridge::getGlobalNamespace(L)
 			    .beginNamespace("resources", {})
-			    .addFunction("preLoadFolder", [](const std::string& path, lua_State* L) {
+			    .addFunction("preLoadFolder", [](const std::string& path, std::optional<double> loadFlags, lua_State* L) {
 				    if (L == nullptr) throw std::runtime_error("Lua env not set");
+
+				    const double flags = loadFlags.value_or(0.0);
+				    if (flags < 0.0 || flags > static_cast<double>(std::numeric_limits<uint32_t>::max()))
+					    throw std::runtime_error(fmt::format("Invalid load flags '{}'", flags));
 
 				    const auto fixedPath = rawrbox::LuaUtils::resolveContent(path, L);
 				    if (!fixedPath) throw std::runtime_error(fixedPath.error());
 
-				    rawrbox::RESOURCES::preLoadFolder(fixedPath.value());
+				    rawrbox::RESOURCES::preLoadFolder(fixedPath.value(), static_cast<uint32_t>(flags));
 			    })
 			    .addFunction("preLoad", [](const std::string& path, std::optional<double> loadFlags, lua_State* L) {
 				    if (L == nullptr) throw std::runtime_error("Lua env not set");

@@ -13,10 +13,10 @@ namespace rawrbox {
 	Logger::Logger(const std::string& title) : _title(title) {
 		if (this->LOGGER != nullptr) return;
 
-		auto _spdConsole = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+		std::shared_ptr<spdlog::sinks::stdout_color_sink_mt> _spdConsole = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
 
 		if (this->ENABLE_FILE_LOGGING) {
-			auto _spdLogFile = std::make_shared<spdlog::sinks::basic_file_sink_mt>("logs.log", true);
+			std::shared_ptr<spdlog::sinks::basic_file_sink_mt> _spdLogFile = std::make_shared<spdlog::sinks::basic_file_sink_mt>("logs.log", true);
 			this->LOGGER = std::make_shared<spdlog::logger>("CONSOLE", spdlog::sinks_init_list{_spdConsole, _spdLogFile});
 		} else {
 			this->LOGGER = std::make_shared<spdlog::logger>("CONSOLE", spdlog::sinks_init_list{_spdConsole});

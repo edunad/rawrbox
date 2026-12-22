@@ -3,6 +3,8 @@
 #include <rawrbox/math/vector3.hpp>
 #include <rawrbox/scripting/utils/lua.hpp>
 
+#include <functional>
+
 namespace rawrbox {
 	class Vector3Wrapper {
 		template <typename T = int>
@@ -13,7 +15,7 @@ namespace rawrbox {
 			auto classDef = luabridge::getGlobalNamespace(L)
 					    .beginClass<VEC>(name.c_str());
 
-			classDef.template addConstructor<void(), void(VEC), void(T), void(T, T, T), void(const std::array<T, 3>&), void(rawrbox::Vector2_t<T>, T)>()
+			classDef.addStaticFunction("__call", &rawrbox::LuaUtils::construct<VEC, void(), void(VEC), void(T), void(T, T, T), void(const std::array<T, 3>&), void(rawrbox::Vector2_t<T>, T)>)
 
 			    .addProperty("x", &VEC::x)
 			    .addProperty("y", &VEC::y)
@@ -59,25 +61,11 @@ namespace rawrbox {
 			    .addFunction("min", &VEC::min)
 			    .addFunction("max", &VEC::max)
 
-			    .addFunction("__add",
-				luabridge::overload<T>(&VEC::operator+),
-				luabridge::overload<const VEC&>(&VEC::operator+))
-
-			    .addFunction("__sub",
-				luabridge::overload<T>(&VEC::operator-),
-				luabridge::overload<const VEC&>(&VEC::operator-))
-
-			    .addFunction("__mul",
-				luabridge::overload<T>(&VEC::operator*),
-				luabridge::overload<const VEC&>(&VEC::operator*))
-
-			    .addFunction("__div",
-				luabridge::overload<T>(&VEC::operator/),
-				luabridge::overload<const VEC&>(&VEC::operator/))
-
-			    .addFunction("__eq",
-				luabridge::overload<T>(&VEC::operator==),
-				luabridge::overload<const VEC&>(&VEC::operator==))
+			    .addFunction("__add", rawrbox::LuaUtils::binary<VEC, T>(std::plus<>{}))
+			    .addFunction("__sub", rawrbox::LuaUtils::binary<VEC, T>(std::minus<>{}))
+			    .addFunction("__mul", rawrbox::LuaUtils::binary<VEC, T>(std::multiplies<>{}))
+			    .addFunction("__div", rawrbox::LuaUtils::binary<VEC, T>(std::divides<>{}))
+			    .addFunction("__eq", rawrbox::LuaUtils::binary<VEC, T>(std::equal_to<>{}))
 
 			    .addFunction("__ne",
 				luabridge::overload<T>(&VEC::operator!=),

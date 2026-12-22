@@ -16,9 +16,9 @@
 namespace model {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("GENERATED MODEL TEST");
@@ -32,10 +32,10 @@ namespace model {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass == rawrbox::DrawPass::PASS_WORLD) {
@@ -47,7 +47,7 @@ namespace model {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 6.F, -6.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-55), 0.F, 0.F});
 		cam->canUseKeyboard([]() { return true; });
@@ -95,9 +95,9 @@ namespace model {
 	}
 
 	void Game::createModels() {
-		auto* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/meow3.gif")->get();
-		auto* texture2 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/screem.png")->get();
-		auto* texture3 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/UV.png")->get();
+		rawrbox::TextureBase* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/meow3.gif")->get();
+		rawrbox::TextureBase* texture2 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/screem.png")->get();
+		rawrbox::TextureBase* texture3 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/UV.png")->get();
 
 		// GRID ----
 		this->_model->addMesh(rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F}));
@@ -105,19 +105,19 @@ namespace model {
 
 		// CUBE ----
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({3.5F, 0, 2.5F}, {1.0F, 1.0F, 1.0F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({3.5F, 0, 2.5F}, {1.0F, 1.0F, 1.0F}, rawrbox::Colors::White());
 			this->_model->addMesh(mesh);
 			this->_bboxes.push_back({{3.5F, 0, 2.5F}, mesh.getBBOX()});
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({1.5F, 0, 2.5F}, {.5F, .5F, .5F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({1.5F, 0, 2.5F}, {.5F, .5F, .5F}, rawrbox::Colors::White());
 			this->_model->addMesh(mesh);
 			this->_bboxes.push_back({{1.5F, 0, 2.5F}, mesh.getBBOX()});
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({-2, 0, 0}, {0.5F, 0.5F, 0.5F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({-2, 0, 0}, {0.5F, 0.5F, 0.5F}, rawrbox::Colors::White());
 			mesh.setTexture(texture2);
 
 			this->_model->addMesh(mesh);
@@ -127,7 +127,7 @@ namespace model {
 
 		// PLANE -----
 		{
-			auto mesh = rawrbox::MeshUtils::generatePlane({2, 0, 0}, {0.5F, 0.5F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generatePlane({2, 0, 0}, {0.5F, 0.5F});
 			mesh.setTexture(texture);
 
 			this->_bboxes.push_back({{2, 0, 0}, mesh.getBBOX()});
@@ -140,7 +140,7 @@ namespace model {
 			rawrbox::Vector3f pos = {3.25F, -0.25F, 0};
 			rawrbox::Vector3f size = {0.5F, 0.5F, 0.F};
 
-			auto mesh = rawrbox::MeshUtils::generateTriangle(pos, rawrbox::Vector3f{0, 0, 0}, {0, 0}, rawrbox::Vector3f{size.x, size.y, 0}, {1, 0}, rawrbox::Vector3f{0, size.y, 0}, {0, 1});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateTriangle(pos, rawrbox::Vector3f{0, 0, 0}, {0, 0}, rawrbox::Vector3f{size.x, size.y, 0}, {1, 0}, rawrbox::Vector3f{0, size.y, 0}, {0, 1});
 			this->_bboxes.push_back({pos, mesh.getBBOX()});
 			this->_model->addMesh(mesh);
 		}
@@ -148,7 +148,7 @@ namespace model {
 
 		// VERTEX SNAP ------
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({-3, 0, 0}, {0.5F, 0.5F, 0.5F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({-3, 0, 0}, {0.5F, 0.5F, 0.5F}, rawrbox::Colors::White());
 			mesh.setTexture(texture);
 			mesh.setVertexSnap(24.F);
 
@@ -159,7 +159,7 @@ namespace model {
 
 		// ARROW ------
 		{
-			auto mesh = rawrbox::MeshUtils::generateArrow(0.5F, {-4.F, 0.F, 0.F}, rawrbox::Colors::White());
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateArrow(0.5F, {-4.F, 0.F, 0.F}, rawrbox::Colors::White());
 
 			this->_bboxes.push_back({{-4.F, 0.F, 0.F}, mesh.getBBOX()});
 			this->_model->addMesh(mesh);
@@ -168,7 +168,7 @@ namespace model {
 
 		// Sphere
 		{
-			auto mesh = rawrbox::MeshUtils::generateSphere({2.F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 0.25F);
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateSphere({2.F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 0.25F);
 			mesh.setTexture(texture3);
 
 			this->_bboxes.push_back({{2.F, 0.F, -2.F}, mesh.getBBOX()});
@@ -176,7 +176,7 @@ namespace model {
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateSphere({3.5F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 0.5F);
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateSphere({3.5F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 0.5F);
 			mesh.setTexture(texture3);
 
 			this->_bboxes.push_back({{3.5F, 0.F, -2.F}, mesh.getBBOX()});
@@ -184,7 +184,7 @@ namespace model {
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateSphere({5.F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 1.F);
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateSphere({5.F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 1.F);
 			mesh.setTexture(texture3);
 
 			this->_bboxes.push_back({{5.F, 0.F, -2.F}, mesh.getBBOX()});
@@ -194,7 +194,7 @@ namespace model {
 
 		// CYLINDER ------
 		{
-			auto mesh = rawrbox::MeshUtils::generateCylinder({-2.F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 12);
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCylinder({-2.F, 0.F, -2.F}, {0.5F, 0.5F, 0.5F}, 12);
 			mesh.setTexture(texture3);
 
 			this->_bboxes.push_back({{-2.F, 0.F, -2.F}, mesh.getBBOX()});
@@ -203,7 +203,7 @@ namespace model {
 
 		// CONE ------
 		{
-			auto mesh = rawrbox::MeshUtils::generateCone({-3.5F, 0.F, -2.F}, {0.5F, 1.F, 0.5F}, 12);
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCone({-3.5F, 0.F, -2.F}, {0.5F, 1.F, 0.5F}, 12);
 			mesh.setTexture(texture3);
 
 			this->_bboxes.push_back({{-3.5F, 0.F, -2.F}, mesh.getBBOX()});
@@ -211,7 +211,7 @@ namespace model {
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateCone({-5.F, 0.F, -2.F}, {0.5F, 1.F, 0.5F}, 3);
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCone({-5.F, 0.F, -2.F}, {0.5F, 1.F, 0.5F}, 3);
 			mesh.setTexture(texture3);
 
 			this->_bboxes.push_back({{-5.F, 0.F, -2.F}, mesh.getBBOX()});
@@ -222,7 +222,7 @@ namespace model {
 	}
 
 	void Game::createSpline() {
-		auto* texture4 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/spline_tex.png")->get();
+		rawrbox::TextureBase* texture4 = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/spline_tex.png")->get();
 
 		// Curve example
 		rawrbox::Mesh2DShape shape;
@@ -264,10 +264,10 @@ namespace model {
 	}
 
 	void Game::createDisplacement() {
-		auto* textureDisplacement = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/displacement.vertex.png")->get();
-		auto* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/displacement.png")->get();
+		rawrbox::TextureBase* textureDisplacement = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/displacement.vertex.png")->get();
+		rawrbox::TextureBase* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/displacement.png")->get();
 
-		auto mesh = rawrbox::MeshUtils::generateMesh({0, 0, -1.0F}, {2, 2}, 64, rawrbox::Colors::White());
+		rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateMesh({0, 0, -1.0F}, {2, 2}, 64, rawrbox::Colors::White());
 		mesh.setTexture(texture);
 		mesh.setDisplacementTexture(textureDisplacement, 0.5F);
 
@@ -276,10 +276,10 @@ namespace model {
 	}
 
 	void Game::createSprite() {
-		auto* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/fire1.gif")->get();
+		rawrbox::TextureBase* texture = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/fire1.gif")->get();
 
 		{
-			auto mesh = rawrbox::MeshUtils::generatePlane({0, 0, 0}, {0.5F, 0.5F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generatePlane({0, 0, 0}, {0.5F, 0.5F});
 			mesh.setTexture(texture);
 			mesh.setBillboard(rawrbox::MeshBilldboard::Y);
 
@@ -287,7 +287,7 @@ namespace model {
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generatePlane({0, 0, 0}, {0.5F, 0.5F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generatePlane({0, 0, 0}, {0.5F, 0.5F});
 			mesh.setTexture(texture);
 			mesh.setBillboard(rawrbox::MeshBilldboard::X);
 
@@ -431,7 +431,7 @@ namespace model {
 	}
 
 	void Game::drawOverlay() const {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 
 		if (!this->_ready) return;

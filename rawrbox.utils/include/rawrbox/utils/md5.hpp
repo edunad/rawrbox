@@ -152,7 +152,7 @@ namespace rawrbox {
 			std::string str = {};
 			str.reserve(32);
 
-			for (const auto byte : hash) {
+			for (const uint8_t byte : hash) {
 				str += HEX[byte >> 4U];
 				str += HEX[byte & 0x0FU];
 			}

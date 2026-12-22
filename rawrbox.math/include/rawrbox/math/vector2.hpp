@@ -36,7 +36,7 @@ namespace rawrbox {
 
 		[[nodiscard]] bool isNAN() const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
-		{ return std::isnan<NumberType>(this->x) && std::isnan<NumberType>(this->y); }
+		{ return std::isnan(this->x) && std::isnan(this->y); }
 
 		[[nodiscard]] std::string toString() const { return std::to_string(this->x) + "," + std::to_string(this->y); }
 		[[nodiscard]] int size() const { return 2; }
@@ -91,7 +91,7 @@ namespace rawrbox {
 		[[nodiscard]] VecType clampMagnitude(NumberType max) const {
 			NumberType mag = this->sqrMagnitude();
 			if (mag > max * max) {
-				auto m = static_cast<NumberType>(std::sqrt(mag));
+				NumberType m = static_cast<NumberType>(std::sqrt(mag));
 
 				NumberType _x = this->x / m;
 				NumberType _y = this->y / m;

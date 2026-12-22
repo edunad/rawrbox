@@ -51,7 +51,7 @@ namespace rawrbox {
 	// ----------
 
 	// DRAW ----
-	void UILabel::draw(Stencil& stencil) {
+	void UILabel::draw(rawrbox::Stencil& stencil) {
 		if (this->_font == nullptr) return;
 
 		stencil.drawText(*this->_font, this->_text, this->_shadow, this->_shadowColor);

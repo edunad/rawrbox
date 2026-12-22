@@ -70,7 +70,7 @@ TEST_CASE("BBOX should behave as expected", "[rawrbox::BBOX]") {
 	}
 
 	SECTION("rawrbox::BBOX::infinite") {
-		auto bbox = rawrbox::BBOX::infinite();
+		rawrbox::BBOX bbox = rawrbox::BBOX::infinite();
 		rawrbox::BBOX finite(rawrbox::Vector3f(0, 0, 0), rawrbox::Vector3f(1, 1, 1), rawrbox::Vector3f(1, 1, 1));
 
 		REQUIRE(bbox.isInfinite());
@@ -87,7 +87,7 @@ TEST_CASE("BBOX should behave as expected", "[rawrbox::BBOX]") {
 		rawrbox::Matrix4x4 translate;
 		translate.translate({10.F, 0.F, -5.F});
 
-		auto moved = bbox.transform(translate);
+		rawrbox::BBOX moved = bbox.transform(translate);
 		REQUIRE(moved.min == rawrbox::Vector3f(9, -1, -6));
 		REQUIRE(moved.max == rawrbox::Vector3f(11, 2, -2));
 		REQUIRE(moved.size == rawrbox::Vector3f(2, 3, 4));
@@ -95,7 +95,7 @@ TEST_CASE("BBOX should behave as expected", "[rawrbox::BBOX]") {
 		rawrbox::Matrix4x4 scale;
 		scale.scale({2.F, 2.F, 2.F});
 
-		auto scaled = bbox.transform(scale);
+		rawrbox::BBOX scaled = bbox.transform(scale);
 		REQUIRE(scaled.min == rawrbox::Vector3f(-2, -2, -2));
 		REQUIRE(scaled.max == rawrbox::Vector3f(2, 4, 6));
 		REQUIRE(scaled.size == rawrbox::Vector3f(4, 6, 8));
@@ -111,13 +111,21 @@ TEST_CASE("BBOX should behave as expected", "[rawrbox::BBOX]") {
 		REQUIRE_FALSE(rawrbox::BBOX({-0.5F, -0.5F, 1.5F}, {0.5F, 0.5F, 2}, {1, 1, 0.5F}).inFrustum(identity));
 		REQUIRE(rawrbox::BBOX::infinite().inFrustum(identity));
 
-		const auto proj = rawrbox::Matrix4x4::mtxProj(90.F, 1.F, 0.1F, 100.F);
+		const rawrbox::Matrix4x4 proj = rawrbox::Matrix4x4::mtxProj(90.F, 1.F, 0.1F, 100.F);
 		const float front = rawrbox::Matrix4x4::MTX_RIGHT_HANDED ? -1.F : 1.F;
 
 		REQUIRE(rawrbox::BBOX({-1, -1, front * 10.F - 1.F}, {1, 1, front * 10.F + 1.F}, {2, 2, 2}).inFrustum(proj));
 		REQUIRE_FALSE(rawrbox::BBOX({-1, -1, -front * 10.F - 1.F}, {1, 1, -front * 10.F + 1.F}, {2, 2, 2}).inFrustum(proj));
 		REQUIRE_FALSE(rawrbox::BBOX({30, -1, front * 10.F - 1.F}, {32, 1, front * 10.F + 1.F}, {2, 2, 2}).inFrustum(proj));
 		REQUIRE_FALSE(rawrbox::BBOX({-1, -1, front * 200.F - 1.F}, {1, 1, front * 200.F + 1.F}, {2, 2, 2}).inFrustum(proj));
+
+		const rawrbox::Matrix4x4 ortho = rawrbox::Matrix4x4::mtxOrtho(-10.F, 10.F, -10.F, 10.F, 0.F, 100.F);
+
+		REQUIRE(rawrbox::BBOX({-1, -1, front * 50.F - 1.F}, {1, 1, front * 50.F + 1.F}, {2, 2, 2}).inFrustum(ortho));
+		REQUIRE(rawrbox::BBOX({-1, -1, -1}, {1, 1, 1}, {2, 2, 2}).inFrustum(ortho));
+
+		REQUIRE_FALSE(rawrbox::BBOX({-1, -1, -front * 50.F - 1.F}, {1, 1, -front * 50.F + 1.F}, {2, 2, 2}).inFrustum(ortho));
+		REQUIRE_FALSE(rawrbox::BBOX({-1, -1, -0.5F}, {1, 1, -0.1F}, {2, 2, 0.4F}).inFrustum(identity));
 	}
 
 	SECTION("rawrbox::BBOX::inPlanes") {
@@ -135,8 +143,8 @@ TEST_CASE("BBOX should behave as expected", "[rawrbox::BBOX]") {
 
 		REQUIRE(rawrbox::BBOX::infinite().inPlanes(past));
 
-		const auto proj = rawrbox::Matrix4x4::mtxProj(90.F, 1.F, 0.1F, 100.F);
-		const auto planes = proj.getFrustumPlanes();
+		const rawrbox::Matrix4x4 proj = rawrbox::Matrix4x4::mtxProj(90.F, 1.F, 0.1F, 100.F);
+		const std::array<rawrbox::Vector4f, 6> planes = proj.getFrustumPlanes();
 		const float front = rawrbox::Matrix4x4::MTX_RIGHT_HANDED ? -1.F : 1.F;
 
 		const std::array<rawrbox::BBOX, 4> boxes = {
@@ -145,7 +153,7 @@ TEST_CASE("BBOX should behave as expected", "[rawrbox::BBOX]") {
 		    rawrbox::BBOX({30, -1, (front * 10.F) - 1.F}, {32, 1, (front * 10.F) + 1.F}),
 		    rawrbox::BBOX({-1, -1, (front * 200.F) - 1.F}, {1, 1, (front * 200.F) + 1.F})};
 
-		for (const auto& box : boxes) {
+		for (const rawrbox::BBOX& box : boxes) {
 			REQUIRE(box.inPlanes(planes) == box.inFrustum(proj));
 		}
 	}

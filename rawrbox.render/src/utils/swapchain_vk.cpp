@@ -20,10 +20,10 @@ namespace rawrbox {
 
 		if (loader == nullptr) return false;
 
-		auto getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(loader, "vkGetInstanceProcAddr"));
+		PFN_vkGetInstanceProcAddr getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(loader, "vkGetInstanceProcAddr"));
 		if (getInstanceProcAddr == nullptr) return false;
 
-		auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
+		PFN_vkGetDeviceProcAddr getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(getInstanceProcAddr(instance, "vkGetDeviceProcAddr"));
 		if (getDeviceProcAddr == nullptr) return false;
 
 		// Instance ---
@@ -112,7 +112,7 @@ namespace rawrbox {
 		surfaceInfo.hinstance = GetModuleHandleA(nullptr);
 		surfaceInfo.hwnd = this->_hwnd;
 
-		auto createWin32Surface = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(this->_vk.createWin32Surface);
+		PFN_vkCreateWin32SurfaceKHR createWin32Surface = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(this->_vk.createWin32Surface);
 		if (createWin32Surface(this->_device->GetVkInstance(), &surfaceInfo, nullptr, &this->_surface) != VK_SUCCESS) RAWRBOX_CRITICAL("Failed to create Vulkan window surface");
 	}
 
@@ -126,7 +126,7 @@ namespace rawrbox {
 	}
 
 	void SwapChainVk::queryCapabilities(VkSurfaceCapabilitiesKHR& caps) {
-		auto* physicalDevice = this->_device->GetVkPhysicalDevice();
+		VkPhysicalDevice physicalDevice = this->_device->GetVkPhysicalDevice();
 
 		VkResult result = this->_vk.getSurfaceCapabilities(physicalDevice, this->_surface, &caps);
 		if (result == VK_ERROR_SURFACE_LOST_KHR) {
@@ -138,7 +138,7 @@ namespace rawrbox {
 	}
 
 	VkSurfaceFormatKHR SwapChainVk::selectFormat() {
-		auto* physicalDevice = this->_device->GetVkPhysicalDevice();
+		VkPhysicalDevice physicalDevice = this->_device->GetVkPhysicalDevice();
 
 		uint32_t formatCount = 0;
 		if (this->_vk.getSurfaceFormats(physicalDevice, this->_surface, &formatCount, nullptr) != VK_SUCCESS) RAWRBOX_CRITICAL("Failed to query the Vulkan surface formats");
@@ -155,11 +155,11 @@ namespace rawrbox {
 			return fnd == formats.end() ? nullptr : std::to_address(fnd);
 		};
 
-		if (const auto* fnd = find(this->getBufferFormat(this->_desc.ColorBufferFormat)); fnd != nullptr) return *fnd;
+		if (const VkSurfaceFormatKHR* fnd = find(this->getBufferFormat(this->_desc.ColorBufferFormat)); fnd != nullptr) return *fnd;
 
-		const auto swapped = this->getSwappedFormat(this->_desc.ColorBufferFormat);
+		const Diligent::TEXTURE_FORMAT swapped = this->getSwappedFormat(this->_desc.ColorBufferFormat);
 		if (swapped != Diligent::TEX_FORMAT_UNKNOWN) {
-			if (const auto* fnd = find(this->getBufferFormat(swapped)); fnd != nullptr) {
+			if (const VkSurfaceFormatKHR* fnd = find(this->getBufferFormat(swapped)); fnd != nullptr) {
 				this->_desc.ColorBufferFormat = swapped;
 				return *fnd;
 			}
@@ -169,7 +169,7 @@ namespace rawrbox {
 	}
 
 	void SwapChainVk::createSwapChain(const VkSurfaceCapabilitiesKHR& caps) {
-		auto* physicalDevice = this->_device->GetVkPhysicalDevice();
+		VkPhysicalDevice physicalDevice = this->_device->GetVkPhysicalDevice();
 
 		// Size ---
 		if (caps.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
@@ -224,7 +224,7 @@ namespace rawrbox {
 		info.clipped = VK_TRUE;
 		info.oldSwapchain = oldSwapChain;
 
-		auto* device = this->_device->GetVkDevice();
+		VkDevice device = this->_device->GetVkDevice();
 		if (this->_vk.createSwapchain(device, &info, nullptr, &this->_swapChain) != VK_SUCCESS) RAWRBOX_CRITICAL("Failed to create transparent Vulkan swap chain");
 		if (oldSwapChain != VK_NULL_HANDLE) this->_vk.destroySwapchain(device, oldSwapChain, nullptr);
 
@@ -232,7 +232,7 @@ namespace rawrbox {
 	}
 
 	void SwapChainVk::createBuffers() {
-		auto* device = this->_device->GetVkDevice();
+		VkDevice device = this->_device->GetVkDevice();
 
 		uint32_t imageCount = 0;
 		this->_vk.getSwapchainImages(device, this->_swapChain, &imageCount, nullptr);
@@ -331,8 +331,8 @@ namespace rawrbox {
 		this->_device->IdleGPU();
 		this->_device->ReleaseStaleResources(true);
 
-		auto* device = this->_device->GetVkDevice();
-		for (auto* semaphore : this->_renderFinished) {
+		VkDevice device = this->_device->GetVkDevice();
+		for (VkSemaphore semaphore : this->_renderFinished) {
 			this->_vk.destroySemaphore(device, semaphore, nullptr);
 		}
 
@@ -352,7 +352,7 @@ namespace rawrbox {
 		this->_imageAcquired = false;
 		if (this->_swapChain == VK_NULL_HANDLE || this->_minimized) return false;
 
-		auto* device = this->_device->GetVkDevice();
+		VkDevice device = this->_device->GetVkDevice();
 
 		VkResult result = this->_vk.acquireNextImage(device, this->_swapChain, std::numeric_limits<uint64_t>::max(), VK_NULL_HANDLE, this->_acquireFence, &this->_imageIndex);
 		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_SURFACE_LOST_KHR) return false;
@@ -406,7 +406,7 @@ namespace rawrbox {
 	SwapChainVk::~SwapChainVk() {
 		this->destroySwapChain();
 
-		auto* device = this->_device->GetVkDevice();
+		VkDevice device = this->_device->GetVkDevice();
 		if (this->_acquireFence != VK_NULL_HANDLE) this->_vk.destroyFence(device, this->_acquireFence, nullptr);
 		if (this->_surface != VK_NULL_HANDLE) this->_vk.destroySurface(this->_device->GetVkInstance(), this->_surface, nullptr);
 
@@ -429,13 +429,13 @@ namespace rawrbox {
 		surfaceInfo.hwnd = hwnd;
 
 		VkSurfaceKHR surface = VK_NULL_HANDLE;
-		auto createWin32Surface = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(vk.createWin32Surface);
+		PFN_vkCreateWin32SurfaceKHR createWin32Surface = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(vk.createWin32Surface);
 		if (createWin32Surface(deviceVk->GetVkInstance(), &surfaceInfo, nullptr, &surface) != VK_SUCCESS) {
 			vk.unload();
 			return false;
 		}
 
-		auto* queue = static_cast<Diligent::ICommandQueueVk*>(context->LockCommandQueue());
+		Diligent::ICommandQueueVk* queue = static_cast<Diligent::ICommandQueueVk*>(context->LockCommandQueue());
 		const uint32_t queueFamily = queue->GetQueueFamilyIndex();
 		context->UnlockCommandQueue();
 
@@ -470,7 +470,7 @@ namespace rawrbox {
 
 		if (this->_imageAcquired) {
 			// Rendering done
-			auto* rtv = this->GetCurrentBackBufferRTV();
+			Diligent::ITextureView* rtv = this->GetCurrentBackBufferRTV();
 			this->_context->SetRenderTargets(0, nullptr, nullptr, Diligent::RESOURCE_STATE_TRANSITION_MODE_NONE);
 
 			Diligent::StateTransitionDesc barrier{rtv->GetTexture(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_PRESENT, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE};
@@ -478,7 +478,7 @@ namespace rawrbox {
 			this->_context->Flush();
 			// ----
 
-			auto* queue = static_cast<Diligent::ICommandQueueVk*>(this->_context->LockCommandQueue());
+			Diligent::ICommandQueueVk* queue = static_cast<Diligent::ICommandQueueVk*>(this->_context->LockCommandQueue());
 
 			VkSemaphore renderFinished = this->_renderFinished[this->_imageIndex];
 
@@ -550,10 +550,10 @@ namespace rawrbox {
 
 	// UTILS ---
 	bool SwapChainUtils::createVk(Diligent::IRenderDevice* device, Diligent::IDeviceContext* context, const Diligent::SwapChainDesc& desc, const Diligent::NativeWindow& window, bool vsync, Diligent::ISwapChain** swapChain) {
-		auto* hwnd = static_cast<HWND>(window.hWnd);
+		HWND hwnd = static_cast<HWND>(window.hWnd);
 		if (!SwapChainVk::isSupported(device, context, hwnd)) return false;
 
-		auto* chain = Diligent::MakeNewRCObj<SwapChainVk>()(device, context, desc, hwnd, vsync);
+		rawrbox::SwapChainVk* chain = Diligent::MakeNewRCObj<rawrbox::SwapChainVk>()(device, context, desc, hwnd, vsync);
 		chain->QueryInterface(Diligent::IID_SwapChain, reinterpret_cast<Diligent::IObject**>(swapChain));
 		return true;
 	}

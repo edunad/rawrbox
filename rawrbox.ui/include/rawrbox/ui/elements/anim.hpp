@@ -68,8 +68,8 @@ namespace rawrbox {
 			if (!json.contains("anim")) throw std::runtime_error("[RawrBox-UI] Missing 'anim' data");
 			if (!json["anim"].holds<glz::generic::array_t>()) throw std::runtime_error("[RawrBox-UI] Invalid 'anim' data");
 
-			auto jsonData = json["anim"].get<glz::generic::array_t>();
-			for (auto& data : jsonData) {
+			glz::generic::array_t jsonData = json["anim"].get<glz::generic::array_t>();
+			for (glz::generic& data : jsonData) {
 				rawrbox::UIAnimKeyframe key;
 
 				if (data.contains("time")) {
@@ -77,24 +77,24 @@ namespace rawrbox {
 				}
 
 				if (data.contains("pos")) {
-					auto x = data["pos"]["x"].as<float>();
-					auto y = data["pos"]["y"].as<float>();
+					float x = data["pos"]["x"].as<float>();
+					float y = data["pos"]["y"].as<float>();
 
 					key.pos = {x, y};
 				}
 
 				if (data.contains("size")) {
-					auto x = data["size"]["x"].as<float>();
-					auto y = data["size"]["y"].as<float>();
+					float x = data["size"]["x"].as<float>();
+					float y = data["size"]["y"].as<float>();
 
 					key.size = {x, y};
 				}
 
 				if (data.contains("color")) {
-					auto r = data["color"]["r"].as<int>();
-					auto g = data["color"]["g"].as<int>();
-					auto b = data["color"]["b"].as<int>();
-					auto a = data["color"]["a"].as<int>();
+					int r = data["color"]["r"].as<int>();
+					int g = data["color"]["g"].as<int>();
+					int b = data["color"]["b"].as<int>();
+					int a = data["color"]["a"].as<int>();
 
 					key.color = rawrbox::Colori(r, g, b, a).cast<float>();
 				}
@@ -168,7 +168,7 @@ namespace rawrbox {
 
 			if (prevKey.color.has_value() && newKey.color.has_value()) {
 				if constexpr (isColorable<T>) {
-					auto cl = prevKey.color.value().lerp(newKey.color.value(), time);
+					rawrbox::Colorf cl = prevKey.color.value().lerp(newKey.color.value(), time);
 					this->_element->setColor(cl);
 				}
 			}
@@ -184,8 +184,8 @@ namespace rawrbox {
 				return;
 			}
 
-			auto currentFrame = this->_keyframes[this->_index];
-			auto nextFrame = this->_keyframes[nextIndx];
+			rawrbox::UIAnimKeyframe currentFrame = this->_keyframes[this->_index];
+			rawrbox::UIAnimKeyframe nextFrame = this->_keyframes[nextIndx];
 
 			float lerpVal = this->_timeElapsed / currentFrame.time;
 

@@ -15,15 +15,15 @@ namespace rawrbox {
 		    "find", [this](const std::vector<std::string>& args) {
 			    if (args.empty() || args.size() <= 1) return std::make_pair<bool, std::string>(false, "Missing command argument");
 
-			    std::unordered_map<std::string, ConsoleCommand> cmds = this->findCommand(args[1]);
+			    std::unordered_map<std::string, rawrbox::ConsoleCommand> cmds = this->findCommand(args[1]);
 			    if (cmds.empty()) return std::make_pair<bool, std::string>(false, fmt::format("Failed to find commmand {}", args[1]));
 
 			    std::string helper;
-			    for (auto& cmd : cmds) {
+			    for (std::pair<const std::string, rawrbox::ConsoleCommand>& cmd : cmds) {
 				    helper += fmt::format("[#1abc9c] **{}** [/][#ffffff]-> {}[/]\n", cmd.first, cmd.second.description);
 			    }
 
-			    this->print(helper, PrintType::LOG);
+			    this->print(helper, rawrbox::PrintType::LOG);
 			    return std::make_pair<bool, std::string>(true, "");
 		    },
 		    "Finds the given command and prints the description");
@@ -37,9 +37,9 @@ namespace rawrbox {
 
 		this->registerCommand(
 		    "list", [this](const std::vector<std::string>& /*args*/) {
-			    for (const auto& cmd : this->getCommands()) {
+			    for (const std::pair<const std::string, rawrbox::ConsoleCommand>& cmd : this->getCommands()) {
 				    if (!cmd.second.variable()) continue;
-				    this->print(fmt::format("{}: [#ffffff]{}[/] ", cmd.first, this->getCommandValue(cmd.second)), PrintType::LOG);
+				    this->print(fmt::format("{}: [#ffffff]{}[/] ", cmd.first, this->getCommandValue(cmd.second)), rawrbox::PrintType::LOG);
 			    }
 
 			    return std::make_pair<bool, std::string>(true, "");
@@ -53,7 +53,7 @@ namespace rawrbox {
 			    std::vector<std::string> cleanArgs = args;
 			    cleanArgs.erase(cleanArgs.begin());
 
-			    this->print(fmt::format("{}", fmt::join(cleanArgs, " ")), PrintType::ECHO);
+			    this->print(fmt::format("{}", fmt::join(cleanArgs, " ")), rawrbox::PrintType::ECHO);
 			    return std::make_pair<bool, std::string>(true, "");
 		    },
 		    "Prints on the console");
@@ -63,7 +63,7 @@ namespace rawrbox {
 	size_t Console::executeLaunchArgs(const std::span<const std::string> args) {
 		std::vector<std::vector<std::string>> commands = {};
 
-		for (const auto& arg : args) {
+		for (const std::string& arg : args) {
 			if (arg.starts_with('+')) {
 				if (arg.size() > 1) commands.push_back({arg.substr(1)});
 				continue;
@@ -72,7 +72,7 @@ namespace rawrbox {
 			if (!commands.empty() && !arg.empty()) commands.back().push_back(arg);
 		}
 
-		for (const auto& command : commands) {
+		for (const std::vector<std::string>& command : commands) {
 			this->printExecuteCommand(command);
 		}
 
@@ -82,7 +82,7 @@ namespace rawrbox {
 
 	// CFG ----
 	bool Console::executeCFG(const std::string& id) {
-		auto p = std::filesystem::path(fmt::format("cfg/{}.cfg", id));
+		std::filesystem::path p(fmt::format("cfg/{}.cfg", id));
 		if (!rawrbox::VFS::contains(p)) return false;
 
 		// Load
@@ -107,9 +107,9 @@ namespace rawrbox {
 	}
 	// -------------
 
-	std::unordered_map<std::string, ConsoleCommand> Console::findCommand(const std::string& findCmd, unsigned int limit) {
-		std::unordered_map<std::string, ConsoleCommand> foundCmds;
-		for (auto& cmd : this->_commands) {
+	std::unordered_map<std::string, rawrbox::ConsoleCommand> Console::findCommand(const std::string& findCmd, unsigned int limit) {
+		std::unordered_map<std::string, rawrbox::ConsoleCommand> foundCmds;
+		for (std::pair<const std::string, rawrbox::ConsoleCommand>& cmd : this->_commands) {
 			if (limit > 0 && foundCmds.size() >= limit) return foundCmds;
 			if (cmd.first.find(findCmd) == std::string::npos) continue;
 
@@ -119,10 +119,10 @@ namespace rawrbox {
 		return foundCmds;
 	}
 
-	std::string Console::getCommandValue(const ConsoleCommand& cmd) const {
+	std::string Console::getCommandValue(const rawrbox::ConsoleCommand& cmd) const {
 		if (!cmd.variable()) return "function";
 
-		const auto& var = cmd.var.value();
+		const rawrbox::ConsoleVariable& var = cmd.var.value();
 		if (std::holds_alternative<int>(var)) return fmt::format("{}", std::get<int>(var));
 		if (std::holds_alternative<int*>(var)) return fmt::format("{}", *std::get<int*>(var));
 
@@ -141,7 +141,7 @@ namespace rawrbox {
 		throw std::runtime_error("Unknown command value");
 	}
 
-	const std::unordered_map<std::string, ConsoleCommand>& Console::getCommands() const {
+	const std::unordered_map<std::string, rawrbox::ConsoleCommand>& Console::getCommands() const {
 		return this->_commands;
 	}
 
@@ -149,14 +149,14 @@ namespace rawrbox {
 		std::vector<std::string> cmds;
 		cmds.reserve(this->_commands.size());
 
-		for (const auto& pair : this->_commands) {
+		for (const std::pair<const std::string, rawrbox::ConsoleCommand>& pair : this->_commands) {
 			cmds.push_back(pair.first);
 		}
 
 		return cmds;
 	}
 
-	void Console::print(const std::string& message, PrintType type) {
+	void Console::print(const std::string& message, rawrbox::PrintType type) {
 		if (message.empty()) return;
 
 		// encase in scope for the lock only to be there while printing to std::out and appending the log vector
@@ -167,16 +167,16 @@ namespace rawrbox {
 			if (this->_log.size() > 30) this->_log.erase(this->_log.begin());
 
 			switch (type) {
-				case PrintType::WARNING:
+				case rawrbox::PrintType::WARNING:
 					fmt::print("[WARNING] {}\n", message);
 					break;
-				case PrintType::ERR:
+				case rawrbox::PrintType::ERR:
 					fmt::print("[ERROR] {}\n", message);
 					break;
-				case PrintType::EXECUTE:
+				case rawrbox::PrintType::EXECUTE:
 					fmt::print("[COMMAND] {}\n", message);
 					break;
-				case PrintType::ECHO:
+				case rawrbox::PrintType::ECHO:
 					fmt::print("[ECHO] {}\n", message);
 					break;
 				default:
@@ -197,7 +197,7 @@ namespace rawrbox {
 		this->onPrint();
 	}
 
-	std::vector<ConsoleLog> Console::getLogs() {
+	std::vector<rawrbox::ConsoleLog> Console::getLogs() {
 		const std::lock_guard<std::mutex> lock(this->_logLock);
 		return this->_log;
 	}
@@ -214,8 +214,8 @@ namespace rawrbox {
 	}
 
 	std::pair<bool, std::string> Console::run(const std::vector<std::string>& args) {
-		const auto& cmd = args[0];
-		auto& command = this->_commands[cmd];
+		const std::string& cmd = args[0];
+		rawrbox::ConsoleCommand& command = this->_commands[cmd];
 
 		// easiest flow
 		if (command.method.has_value()) {
@@ -225,7 +225,7 @@ namespace rawrbox {
 
 		// set variable
 		if (command.var.has_value() && args.size() > 1) {
-			auto& var = command.var.value();
+			rawrbox::ConsoleVariable& var = command.var.value();
 
 			try {
 				if (std::holds_alternative<int>(var)) var = std::stoi(args[1]);
@@ -258,14 +258,14 @@ namespace rawrbox {
 		if (args.empty()) return;
 		if (args[0] != "echo") this->print(fmt::format("> {}", fmt::join(args, " ")), rawrbox::PrintType::EXECUTE);
 
-		auto resp = this->executeCommand(args);
+		std::pair<bool, std::string> resp = this->executeCommand(args);
 		this->print(resp.second, resp.first ? rawrbox::PrintType::LOG : rawrbox::PrintType::ERR);
 	}
 
 	std::pair<bool, std::string> Console::executeCommand(const std::vector<std::string>& args) {
 		if (args.empty()) return {false, "Command not found"};
 
-		const auto& cmd = args[0];
+		const std::string& cmd = args[0];
 		if (cmd.empty() || !this->hasCommand(cmd)) return {false, "Command not found"};
 
 		if (this->validate != nullptr) {

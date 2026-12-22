@@ -7,11 +7,11 @@ namespace rawrbox {
 		luabridge::getGlobalNamespace(L)
 		    .beginNamespace("decals", {})
 
-		    .addFunction("get", &DECALS::get)
-		    .addFunction("count", &DECALS::count)
-		    .addFunction("add", &DECALS::add)
-		    .addFunction("clear", &DECALS::clear)
-		    .addFunction("remove", &DECALS::remove)
+		    .addFunction("get", &rawrbox::DECALS::get)
+		    .addFunction("count", &rawrbox::DECALS::count)
+		    .addFunction("add", &rawrbox::DECALS::add)
+		    .addFunction("clear", &rawrbox::DECALS::clear)
+		    .addFunction("remove", &rawrbox::DECALS::remove)
 
 		    .endNamespace();
 	}

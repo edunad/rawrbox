@@ -49,7 +49,7 @@ namespace rawrbox {
 			if (this->_full) return this->_ranges;
 
 			// Clamp to the buffer (ranges may predate a shrink)
-			for (auto& range : this->_ranges) {
+			for (rawrbox::DirtyRanges::Range& range : this->_ranges) {
 				if (range.offset >= bufferSize) {
 					range.size = 0;
 					continue;
@@ -68,8 +68,8 @@ namespace rawrbox {
 			merged.push_back(this->_ranges.front());
 
 			for (size_t i = 1; i < this->_ranges.size(); i++) {
-				const auto& range = this->_ranges[i];
-				auto& last = merged.back();
+				const rawrbox::DirtyRanges::Range& range = this->_ranges[i];
+				rawrbox::DirtyRanges::Range& last = merged.back();
 
 				if (range.offset <= last.end() + this->MERGE_GAP) {
 					last.size = std::max(last.end(), range.end()) - last.offset;
@@ -81,7 +81,7 @@ namespace rawrbox {
 			this->_ranges = std::move(merged);
 
 			uint64_t total = 0;
-			for (const auto& range : this->_ranges) {
+			for (const rawrbox::DirtyRanges::Range& range : this->_ranges) {
 				total += range.size;
 			}
 

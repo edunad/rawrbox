@@ -34,9 +34,9 @@
 namespace scripting_test {
 	void Game::setupGLFW() {
 #if defined(_DEBUG) && defined(RAWRBOX_SUPPORT_DX12)
-		auto* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
+		rawrbox::Window* window = rawrbox::Window::createWindow(Diligent::RENDER_DEVICE_TYPE_D3D12); // DX12 is faster on DEBUG than Vulkan, due to vulkan having extra check steps to prevent you from doing bad things
 #else
-		auto* window = rawrbox::Window::createWindow();
+		rawrbox::Window* window = rawrbox::Window::createWindow();
 #endif
 		window->setMonitor(-1);
 		window->setTitle("SCRIPTING TEST");
@@ -50,10 +50,10 @@ namespace scripting_test {
 	}
 
 	void Game::init() {
-		auto* window = rawrbox::Window::getWindow();
+		rawrbox::Window* window = rawrbox::Window::getWindow();
 
 		// Setup renderer
-		auto* render = window->createRenderer();
+		rawrbox::RendererBase* render = window->createRenderer();
 		render->onIntroCompleted = [this]() { this->loadContent(); };
 		render->setDrawCall([this](const rawrbox::CameraBase& /*camera*/, const rawrbox::DrawPass& pass) {
 			if (pass == rawrbox::DrawPass::PASS_WORLD) {
@@ -65,7 +65,7 @@ namespace scripting_test {
 		// ---------------
 
 		// Setup camera
-		auto* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
+		rawrbox::CameraOrbit* cam = render->createCamera<rawrbox::CameraOrbit>(*window);
 		cam->setPos({0.F, 5.F, -5.F});
 		cam->setAngle({0.F, rawrbox::MathUtils::toRad(-45), 0.F, 0.F});
 #ifdef RAWRBOX_IMGUI
@@ -111,7 +111,7 @@ namespace scripting_test {
 		// Custom non-plugin ---
 		rawrbox::SCRIPTING::registerPlugin<rawrbox::TestPlugin>();
 		rawrbox::SCRIPTING::onRegisterGlobals += [this](rawrbox::Mod& mod) {
-			auto* L = mod.getEnvironment();
+			lua_State* L = mod.getEnvironment();
 
 			luabridge::getGlobalNamespace(L)
 			    .addFunction("test_model", [this]() {
@@ -155,7 +155,7 @@ namespace scripting_test {
 #ifdef RAWRBOX_UI
 		initialContentFiles.insert(initialContentFiles.begin(), rawrbox::UI_RESOURCES.begin(), rawrbox::UI_RESOURCES.end()); // Insert the UI resources
 #endif
-		for (auto& f : initialContentFiles) {
+		for (std::pair<std::string, uint32_t>& f : initialContentFiles) {
 			rawrbox::RESOURCES::preLoadFile(f.first, f.second);
 		}
 
@@ -174,17 +174,17 @@ namespace scripting_test {
 
 	void Game::contentLoaded() {
 		if (this->_ready) return;
-		auto* tex = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/crate_hl1.png")->get();
+		rawrbox::TextureBase* tex = rawrbox::RESOURCES::getFile<rawrbox::ResourceTexture>("./assets/textures/crate_hl1.png")->get();
 		this->_model->setMergeable(false);
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateCube({0.F, 1.0F, 0.F}, {1.F, 1.F, 1.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateCube({0.F, 1.0F, 0.F}, {1.F, 1.F, 1.F});
 			mesh.setTexture(tex);
 			this->_model->addMesh(mesh);
 		}
 
 		{
-			auto mesh = rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F});
+			rawrbox::Mesh<> mesh = rawrbox::MeshUtils::generateGrid(12, {0.F, 0.F, 0.F});
 			this->_model->addMesh(mesh);
 		}
 		// ----
@@ -257,7 +257,7 @@ namespace scripting_test {
 	}
 
 	void Game::drawOverlay() {
-		auto* stencil = rawrbox::RENDERER->stencil();
+		rawrbox::Stencil* stencil = rawrbox::RENDERER->stencil();
 		stencil->drawText(fmt::format("FPS: {}", this->getCurrentFPS()), {static_cast<float>(stencil->getSize().x) - 15.F, 15.F}, rawrbox::Colors::White(), rawrbox::Colors::Black(), rawrbox::Alignment::Right);
 
 		if (!this->_ready) return;

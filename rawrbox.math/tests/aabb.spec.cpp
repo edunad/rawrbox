@@ -59,7 +59,7 @@ TEST_CASE("AABB should behave as expected", "[rawrbox::AABB]") {
 	}
 
 	SECTION("rawrbox::AABB::mask") {
-		auto mask = aabb.mask({2, 2, 5, 5});
+		rawrbox::AABBf mask = aabb.mask({2, 2, 5, 5});
 
 		REQUIRE(mask.contains(rawrbox::Vector2f(-1.F, -1.F)) == false);
 		REQUIRE(mask.contains(rawrbox::Vector2f(1.5F, 1.5F)) == false);

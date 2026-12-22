@@ -5,7 +5,7 @@ namespace rawrbox {
 		this->_direction = direction.normalized();
 	};
 
-	rawrbox::LightType SpotLight::getType() const { return LightType::SPOT; };
+	rawrbox::LightType SpotLight::getType() const { return rawrbox::LightType::SPOT; };
 	rawrbox::Vector4f SpotLight::getData() const { return {this->_penumbra, this->_umbra, 0, 0}; }
 
 	float SpotLight::getUmbra() const { return this->_umbra; };

@@ -350,7 +350,7 @@ namespace rawrbox {
 	}
 
 	int IMGUIConsole::onInputCallback(ImGuiInputTextCallbackData* data) {
-		IMGUIConsole* console = static_cast<IMGUIConsole*>(data->UserData);
+		rawrbox::IMGUIConsole* console = static_cast<rawrbox::IMGUIConsole*>(data->UserData);
 
 		switch (data->EventFlag) {
 			case ImGuiInputTextFlags_CallbackResize:

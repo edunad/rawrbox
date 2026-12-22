@@ -61,7 +61,7 @@ namespace rawrbox {
 			this->_archives[chunk.archiveIndex].chunks.push_back(chunk);
 		}
 
-		for (auto& val : this->_archives | std::views::values) {
+		for (rawrbox::VPKArchive& val : this->_archives | std::views::values) {
 			std::ranges::sort(val.chunks, {}, &rawrbox::VPKArchiveMD5::offset);
 			val.verified.resize(val.chunks.size(), false);
 		}
@@ -75,8 +75,8 @@ namespace rawrbox {
 		this->_fileDataOffset = end;
 
 		const auto readString = [this, &pos, end]() -> std::string {
-			const auto* begin = this->_data.data() + pos;
-			const auto* terminator = static_cast<const uint8_t*>(std::memchr(begin, 0, end - std::min(pos, end)));
+			const uint8_t* begin = this->_data.data() + pos;
+			const uint8_t* terminator = static_cast<const uint8_t*>(std::memchr(begin, 0, end - std::min(pos, end)));
 			if (terminator == nullptr) RAWRBOX_CRITICAL("Invalid VPK '{}'! Corrupted file tree", this->_path.generic_string());
 
 			std::string str(std::bit_cast<const char*>(begin), static_cast<size_t>(terminator - begin));
@@ -87,15 +87,15 @@ namespace rawrbox {
 
 		// Read tree
 		while (true) {
-			const auto extension = readString();
+			const std::string extension = readString();
 			if (extension.empty()) break;
 
 			while (true) {
-				const auto folder = readString();
+				const std::string folder = readString();
 				if (folder.empty()) break;
 
 				while (true) {
-					const auto name = readString();
+					const std::string name = readString();
 					if (name.empty()) break;
 
 					if (pos + sizeof(rawrbox::VPKDirectoryEntry) > end)
@@ -136,7 +136,7 @@ namespace rawrbox {
 					if (extension != " ") path += "." + extension;
 
 					path = rawrbox::StrUtils::toLower(path);
-					for (auto slash = path.rfind('/'); slash != std::string::npos; slash = path.rfind('/', slash - 1)) {
+					for (size_t slash = path.rfind('/'); slash != std::string::npos; slash = path.rfind('/', slash - 1)) {
 						if (!this->_folders.insert(path.substr(0, slash)).second || slash == 0) break;
 					}
 
@@ -150,7 +150,7 @@ namespace rawrbox {
 		const auto& archiveIt = this->_archives.find(archive);
 		if (archiveIt == this->_archives.end()) RAWRBOX_CRITICAL("Invalid VPK '{}'! Missing checksums for {}", this->_path.generic_string(), archive);
 
-		auto& vpkArchive = archiveIt->second;
+		rawrbox::VPKArchive& vpkArchive = archiveIt->second;
 		const uint64_t end = offset + size;
 
 		std::ifstream stream = {};
@@ -159,8 +159,8 @@ namespace rawrbox {
 		auto first = std::ranges::upper_bound(vpkArchive.chunks, offset, {}, &rawrbox::VPKArchiveMD5::offset);
 		if (first != vpkArchive.chunks.begin()) --first;
 
-		for (auto i = static_cast<size_t>(first - vpkArchive.chunks.begin()); i < vpkArchive.chunks.size(); i++) {
-			const auto& chunk = vpkArchive.chunks[i];
+		for (size_t i = static_cast<size_t>(first - vpkArchive.chunks.begin()); i < vpkArchive.chunks.size(); i++) {
+			const rawrbox::VPKArchiveMD5& chunk = vpkArchive.chunks[i];
 			if (static_cast<uint64_t>(chunk.offset) + chunk.size <= offset) continue;
 			if (chunk.offset >= end) break;
 
@@ -212,7 +212,7 @@ namespace rawrbox {
 	}
 
 	std::filesystem::path VPK::getArchivePath(const std::filesystem::path& dirPath, uint16_t archive) {
-		const auto stem = dirPath.stem().generic_string();
+		const std::string stem = dirPath.stem().generic_string();
 		if (!stem.ends_with("_dir")) RAWRBOX_CRITICAL("Invalid VPK '{}'! Archive name must end with '_dir.vpk'", dirPath.generic_string());
 
 		return dirPath.parent_path() / fmt::format("{}{:03}.vpk", stem.substr(0, stem.size() - 3), archive); // 000, 001, etc
@@ -226,11 +226,11 @@ namespace rawrbox {
 		if (!entry.compressed) return data;
 
 		// ZSTD ---
-		const auto size = ZSTD_getFrameContentSize(data.data(), data.size());
+		const uint64_t size = ZSTD_getFrameContentSize(data.data(), data.size());
 		if (size == ZSTD_CONTENTSIZE_UNKNOWN || size == ZSTD_CONTENTSIZE_ERROR) RAWRBOX_CRITICAL("Invalid VPK '{}'! Corrupted compressed entry", this->_path.generic_string());
 
 		std::vector<uint8_t> out(static_cast<size_t>(size));
-		const auto written = ZSTD_decompress(out.data(), out.size(), data.data(), data.size());
+		const size_t written = ZSTD_decompress(out.data(), out.size(), data.data(), data.size());
 		if (ZSTD_isError(written) != 0U || written != out.size()) RAWRBOX_CRITICAL("Invalid VPK '{}'! Failed to decompress entry ──> {}", this->_path.generic_string(), ZSTD_getErrorName(written));
 		// --------
 

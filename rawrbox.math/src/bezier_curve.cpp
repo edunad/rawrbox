@@ -37,7 +37,7 @@ namespace rawrbox {
 	// -----
 	[[nodiscard]] const std::array<rawrbox::Vector3f, 4>& BezierCurve::getPoints() const { return this->_points; }
 
-	rawrbox::Vector3f BezierCurve::getNormal(float t, Vector3 up) {
+	rawrbox::Vector3f BezierCurve::getNormal(float t, rawrbox::Vector3 up) {
 		return rawrbox::BezierCurve::calculateNormal(this->getTangent(t), up);
 	}
 
@@ -122,7 +122,7 @@ namespace rawrbox {
 		rawrbox::Vector3f normal = {};
 		rawrbox::Vector4f orientation = {};
 
-		Vector3 point = this->getPoint(t, tangent, normal, orientation);
+		rawrbox::Vector3 point = this->getPoint(t, tangent, normal, orientation);
 		return {point, orientation, rawrbox::MathUtils::sample(this->_sampleLenghts, t)};
 	}
 

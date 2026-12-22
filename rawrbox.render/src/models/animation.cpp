@@ -11,7 +11,7 @@ namespace rawrbox {
 	void Animation::addPart(rawrbox::AnimationPart part) {
 		if (part.animation == nullptr) RAWRBOX_CRITICAL("Animation '{}' has no ozz animation", this->name);
 
-		const auto tracks = static_cast<size_t>(part.animation->num_tracks());
+		const size_t tracks = static_cast<size_t>(part.animation->num_tracks());
 		switch (part.type) {
 			case rawrbox::AnimationType::SKELETON:
 				if (part.skeleton == nullptr) RAWRBOX_CRITICAL("Animation '{}' is missing skeleton", this->name);

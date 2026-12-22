@@ -46,10 +46,10 @@ namespace rawrbox {
 			ZoneTransientN(zone, fnd->first.c_str(), true);
 
 			const HookList hooks = fnd->second;
-			for (const auto& hook : *hooks) {
+			for (const rawrbox::Hook& hook : *hooks) {
 				ZoneTransientN(hookZone, hook.name.c_str(), true);
 
-				auto result = rawrbox::LuaUtils::call(hook.func, args...);
+				rawrbox::LuaResult result = rawrbox::LuaUtils::call(hook.func, args...);
 				if (result.hasFailed()) {
 					Hooks::_logger->error("Hook '{}' handler '{}' failed\n  └── {}", id, hook.name, result.errorMessage());
 					continue;

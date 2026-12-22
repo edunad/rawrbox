@@ -13,7 +13,7 @@ namespace rawrbox {
 	int IMGUIWrapper::resizeText(ImGuiInputTextCallbackData* data) {
 		if (data->EventFlag != ImGuiInputTextFlags_CallbackResize) return 0;
 
-		auto* text = static_cast<std::string*>(data->UserData);
+		std::string* text = static_cast<std::string*>(data->UserData);
 		text->resize(static_cast<size_t>(data->BufTextLen));
 		data->Buf = text->data();
 		return 0;
@@ -485,7 +485,7 @@ namespace rawrbox {
 		    .addFunction("addPolyline", +[](ImDrawList* list, const std::vector<rawrbox::Vector2f>& points, const rawrbox::Colorf& color, std::optional<int> flags, std::optional<float> thickness) {
 			    std::vector<ImVec2> path = {};
 			    path.reserve(points.size());
-			    for (const auto& point : points) {
+			    for (const rawrbox::Vector2f& point : points) {
 				    path.emplace_back(point.x, point.y);
 			    }
 
@@ -493,7 +493,7 @@ namespace rawrbox {
 		    .addFunction("addConvexPolyFilled", +[](ImDrawList* list, const std::vector<rawrbox::Vector2f>& points, const rawrbox::Colorf& color) {
 			    std::vector<ImVec2> path = {};
 			    path.reserve(points.size());
-			    for (const auto& point : points) {
+			    for (const rawrbox::Vector2f& point : points) {
 				    path.emplace_back(point.x, point.y);
 			    }
 

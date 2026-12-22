@@ -35,14 +35,14 @@ namespace rawrbox {
 		if (this->_postProcesses.empty()) return;
 
 		// SWAP TEXTURE ----
-		const auto* cameraTarget = rawrbox::MAIN_CAMERA->getRenderTarget();
+		const rawrbox::TextureRender* cameraTarget = rawrbox::MAIN_CAMERA->getRenderTarget();
 
 		this->_swapTexture = std::make_unique<rawrbox::TextureRender>(cameraTarget->getSize(), false);
 		this->_swapTexture->setName("PostProcess::Swap");
 		this->_swapTexture->upload(cameraTarget->getTexture()->GetDesc().Format);
 		// ----------
 
-		for (const auto& postProcess : this->_postProcesses) {
+		for (const std::unique_ptr<rawrbox::PostProcessBase>& postProcess : this->_postProcesses) {
 			postProcess->init();
 		}
 	}
@@ -59,9 +59,9 @@ namespace rawrbox {
 		if (&camera != rawrbox::MAIN_CAMERA) return; // Only apply on the main camera
 		if (std::ranges::none_of(this->_postProcesses, [](const auto& process) { return process->isEnabled(); })) return;
 
-		auto* context = rawrbox::RENDERER->context();
-		auto* renderTarget = camera.getRenderTarget();
-		auto* depth = renderTarget->getDepthHandle();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
+		rawrbox::TextureRender* renderTarget = camera.getRenderTarget();
+		Diligent::ITexture* depth = renderTarget->getDepthHandle();
 
 		if (renderTarget->getSize() != this->_swapTexture->getSize()) RAWRBOX_CRITICAL("Main camera render target size changed, post process swap texture no longer matches!");
 
@@ -76,7 +76,7 @@ namespace rawrbox {
 		    this->_swapTexture.get()};
 
 		size_t read = 0;
-		for (const auto& process : this->_postProcesses) {
+		for (const std::unique_ptr<rawrbox::PostProcessBase>& process : this->_postProcesses) {
 			if (!process->isEnabled()) continue;
 
 			process->applyEffect(*targets[read], *targets[1 - read], renderTarget->getDepthTextureID());
@@ -86,8 +86,8 @@ namespace rawrbox {
 
 		// COPY BACK ---
 		if (read == 1) {
-			auto* swapTex = this->_swapTexture->getTexture();
-			auto* cameraTex = renderTarget->getTexture();
+			Diligent::ITexture* swapTex = this->_swapTexture->getTexture();
+			Diligent::ITexture* cameraTex = renderTarget->getTexture();
 
 			rawrbox::BarrierUtils::barrier({
 			    {swapTex, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_COPY_SOURCE, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE},
@@ -105,7 +105,7 @@ namespace rawrbox {
 		// ----------
 
 		// RESTORE ---
-		auto* pRTV = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
+		Diligent::ITextureView* pRTV = rawrbox::RENDERER->swapChain()->GetCurrentBackBufferRTV();
 		context->SetRenderTargets(1, &pRTV, rawrbox::RENDERER->swapChain()->GetDepthBufferDSV(), Diligent::RESOURCE_STATE_TRANSITION_MODE_VERIFY);
 
 		if (depth != nullptr) rawrbox::BarrierUtils::barrier({{depth, Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_DEPTH_READ, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE}});

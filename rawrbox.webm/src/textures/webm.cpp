@@ -31,7 +31,7 @@ namespace rawrbox {
 			this->_webm->setSpeed(this->_speed);
 			this->_webm->onEnd += [this]() { this->onEnd(); };
 
-			const auto& image = this->_webm->getImage();
+			const rawrbox::WEBMImage& image = this->_webm->getImage();
 
 			this->_data.channels = 4;
 			this->_data.size = image.valid() ? image.size : this->_webm->getSize();
@@ -55,7 +55,7 @@ namespace rawrbox {
 	}
 
 	void TextureWEBM::internalUpdate(const rawrbox::WEBMImage& image) {
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
 		Diligent::Box UpdateBox;
 		UpdateBox.MinX = 0;
@@ -94,7 +94,7 @@ namespace rawrbox {
 
 		if (!this->_webm->update(rawrbox::DELTA_TIME)) return;
 
-		const auto& image = this->_webm->getImage();
+		const rawrbox::WEBMImage& image = this->_webm->getImage();
 		if (!image.valid()) return;
 
 		if (image.size != this->_data.size) {

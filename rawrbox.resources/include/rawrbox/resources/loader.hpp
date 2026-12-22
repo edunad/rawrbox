@@ -3,7 +3,6 @@
 #include <rawrbox/utils/logger.hpp>
 #include <rawrbox/utils/vfs.hpp>
 
-#include <algorithm>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -25,6 +24,7 @@ namespace rawrbox {
 
 		std::unordered_map<std::string, std::unique_ptr<rawrbox::Resource>> _files = {};
 		std::vector<std::pair<std::filesystem::path, uint32_t>> _preLoadFiles = {};
+		std::unordered_map<std::string, uint32_t> _preLoadFlags = {};
 
 		// LOGGER ------
 		std::unique_ptr<rawrbox::Logger> _logger = std::make_unique<rawrbox::Logger>("RawrBox-Loader");
@@ -45,8 +45,8 @@ namespace rawrbox {
 			const auto key = rawrbox::VFS::normalize(path);
 			const std::lock_guard<std::mutex> mutexGuard(this->_threadLock);
 
-			const auto& queued = std::ranges::find_if(this->_preLoadFiles, [&key](const auto& file) { return rawrbox::VFS::normalize(file.first) == key; });
-			if (queued != this->_preLoadFiles.end()) {
+			const auto [queued, added] = this->_preLoadFlags.try_emplace(key, loadFlags);
+			if (!added) {
 				if (queued->second != loadFlags) this->_logger->warn("Content `{}` already marked for pre-loading with flags {}, ignoring flags {}", path.generic_string(), queued->second, loadFlags);
 				return;
 			}
@@ -57,6 +57,8 @@ namespace rawrbox {
 
 		[[nodiscard]] virtual std::vector<std::pair<std::filesystem::path, uint32_t>> processPreload() {
 			const std::lock_guard<std::mutex> mutexGuard(this->_threadLock);
+			this->_preLoadFlags.clear();
+
 			return std::exchange(this->_preLoadFiles, {});
 		}
 

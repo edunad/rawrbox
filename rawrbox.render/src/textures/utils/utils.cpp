@@ -23,10 +23,10 @@ namespace rawrbox {
 
 		uint32_t spriteId = std::clamp<uint32_t>(id, 0, (totalSprites.x * totalSprites.y));
 
-		auto Y = static_cast<uint32_t>(std::floor(spriteId / totalSprites.x));
-		auto X = spriteId - Y * totalSprites.x;
+		uint32_t Y = static_cast<uint32_t>(std::floor(spriteId / totalSprites.x));
+		uint32_t X = spriteId - Y * totalSprites.x;
 
-		rawrbox::Vector2f uvS = spriteSizeInUV * Vector2f(static_cast<float>(X), static_cast<float>(Y));
+		rawrbox::Vector2f uvS = spriteSizeInUV * rawrbox::Vector2f(static_cast<float>(X), static_cast<float>(Y));
 		rawrbox::Vector2f uvE = uvS + spriteSizeInUV;
 
 		// -----------
@@ -45,8 +45,8 @@ namespace rawrbox {
 
 		pixels.resize(width * height * 4);
 
-		auto cl1 = color1.cast<uint8_t>();
-		auto cl2 = color2.cast<uint8_t>();
+		rawrbox::Color_t<uint8_t> cl1 = color1.cast<uint8_t>();
+		rawrbox::Color_t<uint8_t> cl2 = color2.cast<uint8_t>();
 
 		uint32_t i = 0;
 		for (uint32_t x = 0; x < width; x++) {
@@ -104,7 +104,7 @@ namespace rawrbox {
 	}
 
 	float TextureUtils::srgbToLinear(uint8_t value) {
-		static const auto table = []() {
+		static const std::array<float, 256> table = []() {
 			std::array<float, 256> result = {};
 			for (size_t i = 0; i < result.size(); i++) {
 				const float c = static_cast<float>(i) / 255.F;
@@ -118,7 +118,7 @@ namespace rawrbox {
 	}
 
 	uint8_t TextureUtils::linearToSRGB(float value) {
-		static const auto table = []() {
+		static const std::array<uint8_t, 4096> table = []() {
 			std::array<uint8_t, 4096> result = {};
 			for (size_t i = 0; i < result.size(); i++) {
 				const float c = static_cast<float>(i) / 4095.F;
@@ -167,7 +167,7 @@ namespace rawrbox {
 				std::array<float, 3> plain = {};
 				float weight = 0.F;
 
-				for (const auto* tap : taps) {
+				for (const uint8_t* tap : taps) {
 					const float a = alpha ? static_cast<float>(tap[3]) / 255.F : 1.F;
 					weight += a;
 

@@ -11,7 +11,7 @@ namespace rawrbox {
 	}
 
 	void Packet::read(std::string& ret) {
-		auto len = this->readLength<size_t>();
+		size_t len = this->readLength<size_t>();
 		auto start = this->buffer.begin() + this->pos;
 
 		ret.assign(start, start + len);
@@ -19,7 +19,7 @@ namespace rawrbox {
 	}
 
 	std::string Packet::readAllString() {
-		auto len = this->size() - this->pos;
+		size_t len = this->size() - this->pos;
 		this->pos += len;
 		return {this->buffer.end() - len, this->buffer.end()};
 	}

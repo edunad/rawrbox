@@ -11,13 +11,13 @@ namespace rawrbox {
 		if (!callback.isCallable()) throw std::runtime_error("Invalid callback");
 		ZoneTransientN(luaZone, name.c_str(), true);
 
-		auto result = rawrbox::LuaUtils::call(callback);
+		rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback);
 		if (result.hasFailed()) throw std::runtime_error(result.errorMessage());
 	}
 
 	void ProfilerWrapper::plot([[maybe_unused]] const std::string& name, [[maybe_unused]] double value) {
 #ifdef TRACY_ENABLE
-		const auto& id = *_traces.insert(name).first;
+		const std::string& id = *ProfilerWrapper::_traces.insert(name).first;
 		TracyPlot(id.c_str(), value);
 #endif
 	}

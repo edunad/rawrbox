@@ -42,12 +42,12 @@ namespace rawrbox {
 			if (!this->_controlsEnabled || !this->isEnabled()) return;
 			if (!this->_looking && !this->_panning) return;
 
-			const auto deltaX = static_cast<float>(mousePos.x - this->_oldMousePos.x);
-			const auto deltaY = static_cast<float>(mousePos.y - this->_oldMousePos.y);
+			const float deltaX = static_cast<float>(mousePos.x - this->_oldMousePos.x);
+			const float deltaY = static_cast<float>(mousePos.y - this->_oldMousePos.y);
 			this->_oldMousePos = mousePos;
 
 			if (this->_looking) {
-				auto ang = this->getAngle();
+				rawrbox::Vector4f ang = this->getAngle();
 
 				ang.x += this->_mouseSpeed * deltaX;
 				ang.y = std::clamp(ang.y - this->_mouseSpeed * deltaY, -PITCH_LIMIT, PITCH_LIMIT);
@@ -109,8 +109,8 @@ namespace rawrbox {
 		if (this->_window == nullptr || !this->_controlsEnabled || !this->isEnabled()) return;
 		if (this->_keyboardCheck != nullptr && !this->_keyboardCheck()) return; // For example, if we are typing on console or something else.
 
-		const auto forward = this->getForward();
-		const auto right = this->getRight();
+		const rawrbox::Vector3f forward = this->getForward();
+		const rawrbox::Vector3f right = this->getRight();
 
 		float speed = this->_moveSpeed;
 		if (this->_window->isKeyDown(rawrbox::KEY_LEFT_SHIFT)) speed *= 2.F;

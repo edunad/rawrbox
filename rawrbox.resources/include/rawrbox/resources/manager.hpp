@@ -258,9 +258,9 @@ namespace rawrbox {
 			return fl;
 		}
 
-		static void preLoadFolder(const std::filesystem::path& folderPath) {
+		static void preLoadFolder(const std::filesystem::path& folderPath, uint32_t loadFlags = 0) {
 			for (const auto& p : rawrbox::VFS::list(folderPath, true)) {
-				RESOURCES::preLoadFile(p);
+				RESOURCES::preLoadFile(p, loadFlags);
 			}
 		}
 

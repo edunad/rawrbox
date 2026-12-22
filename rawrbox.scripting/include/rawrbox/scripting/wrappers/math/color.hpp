@@ -3,6 +3,7 @@
 #include <rawrbox/scripting/utils/lua.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 
@@ -21,7 +22,7 @@ namespace rawrbox {
 
 			luabridge::getGlobalNamespace(L)
 			    .beginClass<CL>(name.c_str())
-			    .template addConstructor<void(), void(CL), void(T, T, T, T)>()
+			    .addStaticFunction("__call", &rawrbox::LuaUtils::construct<CL, void(), void(CL), void(T, T, T, T)>)
 			    .addProperty("r", &CL::r)
 			    .addProperty("g", &CL::g)
 			    .addProperty("b", &CL::b)
@@ -40,10 +41,10 @@ namespace rawrbox {
 			    .addFunction("bgr", &CL::bgr)
 			    .addFunction("bgra", &CL::bgra)
 
-			    .addFunction("__add", luabridge::overload<T>(&CL::operator+), luabridge::overload<const CL&>(&CL::operator+))
-			    .addFunction("__sub", luabridge::overload<T>(&CL::operator-), luabridge::overload<const CL&>(&CL::operator-))
-			    .addFunction("__mul", luabridge::overload<T>(&CL::operator*), luabridge::overload<const CL&>(&CL::operator*))
-			    .addFunction("__div", luabridge::overload<T>(&CL::operator/), luabridge::overload<const CL&>(&CL::operator/))
+			    .addFunction("__add", rawrbox::LuaUtils::binary<CL, T>(std::plus<>{}))
+			    .addFunction("__sub", rawrbox::LuaUtils::binary<CL, T>(std::minus<>{}))
+			    .addFunction("__mul", rawrbox::LuaUtils::binary<CL, T>(std::multiplies<>{}))
+			    .addFunction("__div", rawrbox::LuaUtils::binary<CL, T>(std::divides<>{}))
 			    .addFunction("__eq", &CL::operator==)
 			    .addFunction("__ne", &CL::operator!=)
 			    .addFunction("__unm", [](CL& color) { return -color; })

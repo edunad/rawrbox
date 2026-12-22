@@ -120,7 +120,7 @@ namespace rawrbox {
 
 		Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1;
 
-		auto* queue = static_cast<Diligent::ICommandQueueD3D12*>(this->_context->LockCommandQueue());
+		Diligent::ICommandQueueD3D12* queue = static_cast<Diligent::ICommandQueueD3D12*>(this->_context->LockCommandQueue());
 		HRESULT hr = factory->CreateSwapChainForComposition(queue->GetD3D12CommandQueue(), &scDesc, nullptr, &swapChain1);
 		this->_context->UnlockCommandQueue();
 
@@ -158,7 +158,7 @@ namespace rawrbox {
 	}
 
 	void SwapChainDCompD3D12::Present(Diligent::Uint32 SyncInterval) {
-		auto* rtv = this->GetCurrentBackBufferRTV();
+		Diligent::ITextureView* rtv = this->GetCurrentBackBufferRTV();
 		this->_context->SetRenderTargets(0, nullptr, nullptr, Diligent::RESOURCE_STATE_TRANSITION_MODE_NONE);
 
 		Diligent::StateTransitionDesc barrier{rtv->GetTexture(), Diligent::RESOURCE_STATE_UNKNOWN, Diligent::RESOURCE_STATE_PRESENT, Diligent::STATE_TRANSITION_FLAG_UPDATE_STATE};
@@ -197,7 +197,7 @@ namespace rawrbox {
 
 	// UTILS ---
 	void SwapChainUtils::create(Diligent::IRenderDevice* device, Diligent::IDeviceContext* context, const Diligent::SwapChainDesc& desc, const Diligent::NativeWindow& window, Diligent::ISwapChain** swapChain) {
-		auto* chain = Diligent::MakeNewRCObj<SwapChainDCompD3D12>()(device, context, desc, static_cast<HWND>(window.hWnd));
+		rawrbox::SwapChainDCompD3D12* chain = Diligent::MakeNewRCObj<rawrbox::SwapChainDCompD3D12>()(device, context, desc, static_cast<HWND>(window.hWnd));
 		chain->QueryInterface(Diligent::IID_SwapChain, reinterpret_cast<Diligent::IObject**>(swapChain));
 	}
 	// ---------

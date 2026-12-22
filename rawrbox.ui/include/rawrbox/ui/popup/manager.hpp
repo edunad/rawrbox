@@ -32,8 +32,8 @@ namespace rawrbox {
 		static void shutdown();
 
 		// CREATE ----
-		static rawrbox::UIFrame* create(const std::string& title, const std::string& message, rawrbox::PopupType type = PopupType::GENERIC, const std::function<void(bool)>& callback = nullptr);
-		static rawrbox::UIFrame* create(const std::string& id, const std::string& title, const std::string& message, rawrbox::PopupType type = PopupType::GENERIC, const std::function<void(bool)>& callback = nullptr);
+		static rawrbox::UIFrame* create(const std::string& title, const std::string& message, rawrbox::PopupType type = rawrbox::PopupType::GENERIC, const std::function<void(bool)>& callback = nullptr);
+		static rawrbox::UIFrame* create(const std::string& id, const std::string& title, const std::string& message, rawrbox::PopupType type = rawrbox::PopupType::GENERIC, const std::function<void(bool)>& callback = nullptr);
 
 		static bool destroy();
 		static bool destroy(const std::string& id);

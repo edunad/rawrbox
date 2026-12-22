@@ -202,6 +202,7 @@ namespace rawrbox {
 		std::vector<rawrbox::Vector4u> _cullData = {};
 
 		uint32_t _revision = 0;
+		bool _cameraCut = false;
 		rawrbox::Vector2u _drawView = {};
 		// ---------
 
@@ -334,6 +335,7 @@ namespace rawrbox {
 
 		[[nodiscard]] static bool requestShadow(const rawrbox::LightBase& light);
 		[[nodiscard]] static bool sphereIntersects(const rawrbox::BBOX& bounds, const rawrbox::ShadowSlot& slot);
+		[[nodiscard]] static bool canCullInstances(const rawrbox::BBOX& bounds, const rawrbox::ShadowSlot& slot);
 		// ---------
 
 	public:

@@ -61,7 +61,7 @@ namespace rawrbox {
 				return true;
 			}
 
-			auto copy = std::make_unique<T>(ik);
+			std::unique_ptr<T> copy = std::make_unique<T>(ik);
 			if (!copy->setup(*this, static_cast<uint32_t>(index))) return false;
 
 			this->_ik[index] = std::move(copy);

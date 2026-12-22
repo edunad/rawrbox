@@ -63,7 +63,7 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 
 	// PACK ---
 	rawrbox::VPKWriter writer(256 * 1024, 64 * 1024);
-	for (const auto& file : files) {
+	for (const std::pair<const std::string, std::vector<uint8_t>>& file : files) {
 		rawrbox::writeVPKFile(folder + "/source/" + file.first, file.second);
 		writer.add(file.first, folder + "/source/" + file.first, file.first.starts_with("shaders/") || file.first.starts_with("fonts/"));
 	}
@@ -91,11 +91,11 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 		rawrbox::VPK vpk(pack);
 		REQUIRE(vpk.getEntries().size() == files.size());
 
-		for (const auto& file : files) {
-			const auto* entry = vpk.getEntry(rawrbox::VFS::normalize(file.first));
+		for (const std::pair<const std::string, std::vector<uint8_t>>& file : files) {
+			const rawrbox::VPKEntry* entry = vpk.getEntry(rawrbox::VFS::normalize(file.first));
 			REQUIRE(entry != nullptr);
 
-			const auto data = vpk.read(*entry);
+			const std::vector<uint8_t> data = vpk.read(*entry);
 			REQUIRE(data == file.second);
 			REQUIRE(entry->crc == CRC::Calculate(file.second.data(), file.second.size(), CRC::CRC_32()));
 		}
@@ -106,17 +106,17 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 	SECTION("rawrbox::VPK::read (layout)") {
 		rawrbox::VPK vpk(pack);
 
-		const auto* shader = vpk.getEntry("shaders/include/common.fxh");
+		const rawrbox::VPKEntry* shader = vpk.getEntry("shaders/include/common.fxh");
 		REQUIRE(shader->archive == 0x7FFF);
 		REQUIRE(shader->preloadSize == 2000);
 		REQUIRE(shader->size == 0);
 
-		const auto* font = vpk.getEntry("fonts/debug.ttf");
+		const rawrbox::VPKEntry* font = vpk.getEntry("fonts/debug.ttf");
 		REQUIRE(font->archive == 0x7FFF);
 		REQUIRE(font->preloadSize == 0);
 		REQUIRE(font->size == 100000);
 
-		const auto* house = vpk.getEntry("models/house.glb");
+		const rawrbox::VPKEntry* house = vpk.getEntry("models/house.glb");
 		REQUIRE(house->archive != 0x7FFF);
 		REQUIRE(house->size == 600000);
 	}
@@ -124,8 +124,8 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 	SECTION("rawrbox::VPK::read (range)") {
 		rawrbox::VPK vpk(pack);
 
-		const auto* house = vpk.getEntry("models/house.glb");
-		const auto& expected = files.at("models/house.glb");
+		const rawrbox::VPKEntry* house = vpk.getEntry("models/house.glb");
+		const std::vector<uint8_t>& expected = files.at("models/house.glb");
 
 		std::ifstream stream = {};
 		std::vector<uint8_t> data(100);
@@ -143,7 +143,7 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 		std::filesystem::last_write_time(archive, oldTime);
 
 		rawrbox::VPKWriter rewriter(256 * 1024, 64 * 1024);
-		for (const auto& file : files) {
+		for (const std::pair<const std::string, std::vector<uint8_t>>& file : files) {
 			rewriter.add(file.first, folder + "/source/" + file.first, file.first.starts_with("shaders/") || file.first.starts_with("fonts/"));
 		}
 
@@ -219,7 +219,7 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 
 		std::mt19937 rng(1);
 		std::vector<uint8_t> noise(20000);
-		for (auto& byte : noise) {
+		for (uint8_t& byte : noise) {
 			byte = static_cast<uint8_t>(rng());
 		}
 
@@ -236,19 +236,19 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 
 		rawrbox::VPK vpk(folder + "/compress/test_dir.vpk");
 
-		const auto* textEntry = vpk.getEntry("text.txt");
+		const rawrbox::VPKEntry* textEntry = vpk.getEntry("text.txt");
 		REQUIRE(textEntry->compressed);
 		REQUIRE(textEntry->size < textData.size() / 10);
 		REQUIRE(vpk.read(*textEntry) == textData);
 		REQUIRE(textEntry->crc == CRC::Calculate(textData.data(), textData.size(), CRC::CRC_32()));
 
-		const auto* preloadEntry = vpk.getEntry("preload.txt");
+		const rawrbox::VPKEntry* preloadEntry = vpk.getEntry("preload.txt");
 		REQUIRE(preloadEntry->compressed);
 		REQUIRE(preloadEntry->preloadSize > 0);
 		REQUIRE(vpk.read(*preloadEntry) == textData);
 
 		// Duplicated, points to the same data ---
-		const auto* copyEntry = vpk.getEntry("copy.txt");
+		const rawrbox::VPKEntry* copyEntry = vpk.getEntry("copy.txt");
 		REQUIRE(copyEntry->archive == textEntry->archive);
 		REQUIRE(copyEntry->offset == textEntry->offset);
 		REQUIRE(vpk.read(*copyEntry) == textData);
@@ -265,7 +265,7 @@ TEST_CASE("VPK should behave as expected", "[rawrbox::VPK]") {
 		// VFS streams ---
 		REQUIRE(rawrbox::VFS::mount(folder + "/compress/test_dir.vpk", "rawrbox-tests-vpk-mount"));
 
-		auto file = rawrbox::VFS::open("rawrbox-tests-vpk-mount/text.txt");
+		std::unique_ptr<rawrbox::VFSStream> file = rawrbox::VFS::open("rawrbox-tests-vpk-mount/text.txt");
 		REQUIRE(file != nullptr);
 		REQUIRE(file->size() == textData.size());
 		REQUIRE(file->read(textData.size() - 7, part.data(), part.size()) == 7);

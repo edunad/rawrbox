@@ -7,13 +7,13 @@ namespace rawrbox {
 		if (!callback.isCallable()) throw std::runtime_error("Invalid callback");
 		if (onComplete.has_value() && !onComplete->isCallable()) throw std::runtime_error("Invalid onComplete callback");
 
-		auto* timer = rawrbox::TIMER::create(
+		rawrbox::TIMER* timer = rawrbox::TIMER::create(
 		    id, reps, delay, [callback]() {
-				auto result = rawrbox::LuaUtils::call(callback);
+				rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback);
 				if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage()); },
 		    [onComplete]() {
 			    if (!onComplete.has_value()) return;
-			    auto result = rawrbox::LuaUtils::call(onComplete.value());
+			    rawrbox::LuaResult result = rawrbox::LuaUtils::call(onComplete.value());
 			    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 		    });
 
@@ -24,13 +24,13 @@ namespace rawrbox {
 		if (!callback.isCallable()) throw std::runtime_error("Invalid callback");
 		if (onComplete.has_value() && !onComplete->isCallable()) throw std::runtime_error("Invalid onComplete callback");
 
-		auto* timer = rawrbox::TIMER::simple(
+		rawrbox::TIMER* timer = rawrbox::TIMER::simple(
 		    id, delay, [callback]() {
-				auto result = rawrbox::LuaUtils::call(callback);
+				rawrbox::LuaResult result = rawrbox::LuaUtils::call(callback);
 			    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage()); },
 		    [onComplete]() {
 			    if (!onComplete.has_value()) return;
-			    auto result = rawrbox::LuaUtils::call(onComplete.value());
+			    rawrbox::LuaResult result = rawrbox::LuaUtils::call(onComplete.value());
 			    if (result.hasFailed()) fmt::print("Lua error\n  └── {}\n", result.errorMessage());
 		    });
 

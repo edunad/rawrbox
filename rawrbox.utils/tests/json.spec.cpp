@@ -11,7 +11,7 @@ TEST_CASE("JSONUtils should behave as expected", "[rawrbox::JSONUtils]") {
 	REQUIRE(glz::read_json(tr2, R"({"test":"ola", "data": {"knife": false, "keep": true}, "data2": [{"g": 5}, {"d": 2}]})") == glz::error_code::none);
 
 	SECTION("rawrbox::JSONUtils::diff") {
-		auto diff = rawrbox::JSONUtils::diff(tr1, tr2);
+		std::vector<rawrbox::JSONDiff> diff = rawrbox::JSONUtils::diff(tr1, tr2);
 		REQUIRE(diff.size() == 5);
 
 		REQUIRE(diff[0].op == rawrbox::JSONDiffOp::REPLACE);
@@ -34,7 +34,7 @@ TEST_CASE("JSONUtils should behave as expected", "[rawrbox::JSONUtils]") {
 	}
 
 	SECTION("rawrbox::JSONUtils::patch") {
-		auto diff = rawrbox::JSONUtils::diff(tr1, tr2);
+		std::vector<rawrbox::JSONDiff> diff = rawrbox::JSONUtils::diff(tr1, tr2);
 		REQUIRE(diff.size() == 5);
 
 		glz::generic tr3 = tr1;

@@ -12,16 +12,16 @@ namespace rawrbox {
 	thread_local uint32_t RenderThreadPool::CONTEXT_INDEX = 0;
 
 	RenderThreadPool::RecordingScope::RecordingScope(Diligent::IDeviceContext& context, uint32_t index) {
-		RECORDING = true;
+		RenderThreadPool::RECORDING = true;
 
-		CONTEXT = &context;
-		CONTEXT_INDEX = index;
+		RenderThreadPool::CONTEXT = &context;
+		RenderThreadPool::CONTEXT_INDEX = index;
 	}
 
 	RenderThreadPool::RecordingScope::~RecordingScope() {
-		RECORDING = false;
-		CONTEXT = nullptr;
-		CONTEXT_INDEX = 0;
+		RenderThreadPool::RECORDING = false;
+		RenderThreadPool::CONTEXT = nullptr;
+		RenderThreadPool::CONTEXT_INDEX = 0;
 	}
 
 	RenderThreadPool::RenderThreadPool(Diligent::IDeviceContext& immediate, std::vector<Diligent::RefCntAutoPtr<Diligent::IDeviceContext>> deferred) : _immediate(&immediate), _owner(std::this_thread::get_id()) {
@@ -29,7 +29,7 @@ namespace rawrbox {
 
 		this->_slots.resize(deferred.size());
 		for (size_t i = 0; i < deferred.size(); i++) {
-			auto& context = deferred[i];
+			Diligent::RefCntAutoPtr<Diligent::IDeviceContext>& context = deferred[i];
 			if (context == nullptr || !context->GetDesc().IsDeferred) RAWRBOX_CRITICAL("Context #{} is not a deferred", i);
 
 			this->_slots[i].context = std::move(context);
@@ -51,7 +51,7 @@ namespace rawrbox {
 			}
 
 			this->_wake.notify_all();
-			for (auto& worker : this->_workers) {
+			for (std::thread& worker : this->_workers) {
 				if (worker.joinable()) worker.join();
 			}
 
@@ -70,19 +70,23 @@ namespace rawrbox {
 		}
 
 		this->_wake.notify_all();
-		for (auto& worker : this->_workers) {
+		for (std::thread& worker : this->_workers) {
 			if (worker.joinable()) worker.join();
+		}
+
+		for (rawrbox::RenderThreadPool::Slot& slot : this->_slots) {
+			if (slot.dirty) slot.context->FinishFrame();
 		}
 	}
 
 	void RenderThreadPool::workerMain(size_t slotIndex) {
 		rawrbox::ThreadUtils::setName(fmt::format("rawrbox:render_worker_{}", slotIndex));
 
-		auto& slot = this->_slots[slotIndex];
+		rawrbox::RenderThreadPool::Slot& slot = this->_slots[slotIndex];
 		uint64_t seen = 0;
 
 		while (true) {
-			Job job = {};
+			rawrbox::RenderThreadPool::Job job = {};
 
 			{
 				std::unique_lock<std::mutex> lock(this->_mutex);
@@ -93,25 +97,23 @@ namespace rawrbox {
 				job = this->_job;
 			}
 
-			this->runSlot(slot, job);
+			if (slotIndex + 1 >= job.parts) continue;
+			this->runJob(slot, job);
 
 			{
 				std::lock_guard<std::mutex> lock(this->_mutex);
 				if (--this->_pending == 0) this->_done.notify_one();
 			}
 		}
-
-		if (slot.dirty != this->NO_FRAME) slot.context->FinishFrame();
 	}
 
-	void RenderThreadPool::runSlot(Slot& slot, const Job& job) const {
+	void RenderThreadPool::runJob(rawrbox::RenderThreadPool::Slot& slot, const rawrbox::RenderThreadPool::Job& job) const {
 		if (slot.begin >= slot.end) return;
 
-		auto& context = *slot.context;
+		Diligent::IDeviceContext& context = *slot.context;
 		const RecordingScope scope(context, slot.index);
 
 		try {
-			if (slot.dirty != this->NO_FRAME && slot.dirty != job.frame) context.FinishFrame();
 			context.Begin(this->_immediate->GetDesc().ContextId);
 			context.InsertDebugLabel(slot.label.c_str());
 		} catch (...) {
@@ -119,7 +121,7 @@ namespace rawrbox {
 			return;
 		}
 
-		slot.dirty = job.frame;
+		slot.dirty = true;
 
 		try {
 			if (job.setup != nullptr && *job.setup) (*job.setup)(context);
@@ -135,9 +137,9 @@ namespace rawrbox {
 		}
 	}
 
-	void RenderThreadPool::split(uint32_t count, uint32_t parts, std::span<const uint32_t> weights) {
-		this->_bounds.assign(parts + 1, count);
-		this->_bounds.front() = 0;
+	uint32_t RenderThreadPool::split(std::vector<uint32_t>& bounds, uint32_t count, uint32_t parts, std::span<const uint32_t> weights) {
+		bounds.assign(parts + 1, count);
+		bounds.front() = 0;
 
 		uint64_t total = 0;
 		uint64_t heaviest = 0;
@@ -149,10 +151,10 @@ namespace rawrbox {
 
 		if (total == 0) {
 			for (uint32_t i = 1; i < parts; i++) {
-				this->_bounds[i] = static_cast<uint32_t>(static_cast<uint64_t>(count) * i / parts);
+				bounds[i] = static_cast<uint32_t>(static_cast<uint64_t>(count) * i / parts);
 			}
 
-			return;
+			return std::min(parts, count);
 		}
 
 		const auto fits = [&weights, parts](uint64_t capacity) {
@@ -189,15 +191,17 @@ namespace rawrbox {
 
 		for (uint32_t i = 0; i < count && part < parts; i++) {
 			if (load + weights[i] > capacity) {
-				this->_bounds[part++] = i;
+				bounds[part++] = i;
 				load = 0;
 			}
 
 			load += weights[i];
 		}
+
+		return part;
 	}
 
-	bool RenderThreadPool::record(uint32_t count, const RecordFunc& record, const SetupFunc& setup, std::span<const uint32_t> weights) {
+	bool RenderThreadPool::record(uint32_t count, const rawrbox::RenderThreadPool::RecordFunc& record, const rawrbox::RenderThreadPool::SetupFunc& setup, std::span<const uint32_t> weights, uint32_t grain) {
 		if (std::this_thread::get_id() != this->_owner) RAWRBOX_CRITICAL("'record' must be called from the owner thread");
 
 		if (this->RECORDING) RAWRBOX_CRITICAL("'record' cannot be called from inside a render job");
@@ -206,42 +210,37 @@ namespace rawrbox {
 
 		if (count == 0) return false;
 
-		const uint32_t parts = std::min(this->slots(), count);
-		if (parts > 1) this->split(count, parts, weights);
+		uint32_t parts = std::min(this->slots(), std::max(count / std::max(grain, 1U), 1U));
+		if (parts > 1) parts = this->split(this->_bounds, count, parts, weights);
 
-		if (parts <= 1 || this->_bounds[1] >= count) {
+		if (parts <= 1) {
 			const RecordingScope scope(*this->_immediate, 0);
 			record(*this->_immediate, 0, count);
 
 			return false;
 		}
 
-		for (uint32_t i = 0; i < static_cast<uint32_t>(this->_slots.size()); i++) {
-			auto& slot = this->_slots[i];
+		for (uint32_t i = 0; i + 1 < parts; i++) {
+			rawrbox::RenderThreadPool::Slot& slot = this->_slots[i];
 
 			slot.commandList.Release();
 			slot.error = nullptr;
 
-			if (i + 1 < parts) {
-				slot.begin = this->_bounds[i + 1];
-				slot.end = this->_bounds[i + 2];
-			} else {
-				slot.begin = 0;
-				slot.end = 0;
-			}
+			slot.begin = this->_bounds[i + 1];
+			slot.end = this->_bounds[i + 2];
 		}
 
-		const Job job = {
+		const rawrbox::RenderThreadPool::Job job = {
 		    .record = &record,
 		    .setup = &setup,
 
-		    .frame = this->_frame};
+		    .parts = parts};
 
 		{
 			std::lock_guard<std::mutex> lock(this->_mutex);
 
 			this->_job = job;
-			this->_pending = static_cast<uint32_t>(this->_workers.size());
+			this->_pending = parts - 1;
 
 			++this->_generation;
 		}
@@ -249,7 +248,7 @@ namespace rawrbox {
 		this->_wake.notify_all();
 
 		std::exception_ptr error = nullptr;
-		if (this->_bounds[0] < this->_bounds[1]) {
+		{
 			const RecordingScope scope(*this->_immediate, 0);
 
 			try {
@@ -267,7 +266,7 @@ namespace rawrbox {
 
 		this->_executeList.clear();
 
-		for (auto& slot : this->_slots) {
+		for (rawrbox::RenderThreadPool::Slot& slot : this->_slots) {
 			if (slot.error != nullptr && error == nullptr) error = slot.error;
 			slot.error = nullptr;
 
@@ -278,7 +277,7 @@ namespace rawrbox {
 		if (executed) this->_immediate->ExecuteCommandLists(static_cast<uint32_t>(this->_executeList.size()), this->_executeList.data());
 
 		this->_executeList.clear();
-		for (auto& slot : this->_slots) {
+		for (rawrbox::RenderThreadPool::Slot& slot : this->_slots) {
 			slot.commandList.Release();
 		}
 
@@ -290,7 +289,12 @@ namespace rawrbox {
 		if (std::this_thread::get_id() != this->_owner) RAWRBOX_CRITICAL("'finishFrame' must be called inside the owner thread");
 		if (this->RECORDING) RAWRBOX_CRITICAL("'finishFrame' cannot be called from inside a render job");
 
-		++this->_frame;
+		for (rawrbox::RenderThreadPool::Slot& slot : this->_slots) {
+			if (!slot.dirty) continue;
+
+			slot.context->FinishFrame();
+			slot.dirty = false;
+		}
 	}
 
 	uint32_t RenderThreadPool::slots() const {

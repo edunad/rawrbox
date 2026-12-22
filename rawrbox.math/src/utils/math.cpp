@@ -107,7 +107,7 @@ namespace rawrbox {
 		if (B >= 180) B = -180.F + std::fmod(B + 180, 360.F);
 		if (B <= -180) B = 180.F + std::fmod(B + 180, -360.F);
 
-		auto diff = std::abs(A - B);
+		float diff = std::abs(A - B);
 		return std::min(diff, 360.F - diff);
 	}
 
@@ -125,7 +125,7 @@ namespace rawrbox {
 		rawrbox::Matrix4x4 mul = translationMatrix * rotationMatrix * reverseTranslationMatrix;
 
 		rawrbox::Vector4f v = {vert.x, vert.y, vert.z, -1.0F};
-		auto res = mul.mulVec(v);
+		rawrbox::Vector4f res = mul.mulVec(v);
 
 		rawrbox::Vector3f out;
 		out.x = res.x;
@@ -135,19 +135,19 @@ namespace rawrbox {
 		return out;
 	}
 
-	Vector2f MathUtils::toRad(const Vector2f& vec) {
+	rawrbox::Vector2f MathUtils::toRad(const rawrbox::Vector2f& vec) {
 		return {MathUtils::toRad(vec.x), MathUtils::toRad(vec.y)};
 	}
 
-	Vector2f MathUtils::toDeg(const Vector2f& vec) {
+	rawrbox::Vector2f MathUtils::toDeg(const rawrbox::Vector2f& vec) {
 		return {MathUtils::toDeg(vec.x), MathUtils::toDeg(vec.y)};
 	}
 
-	Vector3f MathUtils::toRad(const Vector3f& vec) {
+	rawrbox::Vector3f MathUtils::toRad(const rawrbox::Vector3f& vec) {
 		return {MathUtils::toRad(vec.x), MathUtils::toRad(vec.y), MathUtils::toRad(vec.z)};
 	}
 
-	Vector3f MathUtils::toDeg(const Vector3f& vec) {
+	rawrbox::Vector3f MathUtils::toDeg(const rawrbox::Vector3f& vec) {
 		return {MathUtils::toDeg(vec.x), MathUtils::toDeg(vec.y), MathUtils::toDeg(vec.z)};
 	}
 } // namespace rawrbox

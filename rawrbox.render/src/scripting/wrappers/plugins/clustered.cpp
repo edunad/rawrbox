@@ -13,9 +13,9 @@ namespace rawrbox {
 		    .beginClass<rawrbox::ClusteredPlugin>("ClusteredPlugin")
 
 		    // CAMERAS ----
-		    .addFunction("addCamera", &ClusteredPlugin::addCamera)
-		    .addFunction("removeCamera", &ClusteredPlugin::removeCamera)
-		    .addFunction("isBinned", &ClusteredPlugin::isBinned)
+		    .addFunction("addCamera", &rawrbox::ClusteredPlugin::addCamera)
+		    .addFunction("removeCamera", &rawrbox::ClusteredPlugin::removeCamera)
+		    .addFunction("isBinned", &rawrbox::ClusteredPlugin::isBinned)
 		    // ----------------
 
 		    .endClass();

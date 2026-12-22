@@ -44,12 +44,12 @@ namespace rawrbox {
 
 	// UTIL
 	rawrbox::UIContainer* UIRoot::findElement(const rawrbox::Vector2i& mousePos, rawrbox::Vector2i& offsetOut) {
-		auto& children = this->getChildren();
+		std::vector<std::shared_ptr<rawrbox::UIContainer>>& children = this->getChildren();
 		for (size_t i = children.size(); i > 0; i--) {
-			auto* base = children[i - 1].get();
+			rawrbox::UIContainer* base = children[i - 1].get();
 			if (base == nullptr) continue;
 
-			auto* elm = this->findElement(base, mousePos, {0, 0}, offsetOut);
+			rawrbox::UIContainer* elm = this->findElement(base, mousePos, {0, 0}, offsetOut);
 			if (elm != nullptr) return elm;
 		}
 
@@ -59,14 +59,14 @@ namespace rawrbox {
 	rawrbox::UIContainer* UIRoot::findElement(rawrbox::UIContainer* elmPtr, const rawrbox::Vector2i& mousePos, const rawrbox::Vector2i& offset, rawrbox::Vector2i& offsetOut) {
 		if (elmPtr == nullptr || !elmPtr->visible() || !elmPtr->hitTest(mousePos.cast<float>())) return nullptr;
 
-		auto pos = (elmPtr->getPos() + elmPtr->getDrawOffset()).cast<int>();
-		auto& elms = elmPtr->getChildren();
+		rawrbox::Vector2i pos = (elmPtr->getPos() + elmPtr->getDrawOffset()).cast<int>();
+		std::vector<std::shared_ptr<rawrbox::UIContainer>>& elms = elmPtr->getChildren();
 
 		for (size_t i = elms.size(); i > 0; i--) {
-			auto* base = elms[i - 1].get();
+			rawrbox::UIContainer* base = elms[i - 1].get();
 			if (base == nullptr) continue;
 
-			auto* found = this->findElement(base, mousePos - pos, offset + pos, offsetOut);
+			rawrbox::UIContainer* found = this->findElement(base, mousePos - pos, offset + pos, offsetOut);
 			if (found != nullptr) return found;
 		}
 
@@ -84,7 +84,7 @@ namespace rawrbox {
 
 	// CHILDREN
 	void UIRoot::removeChildren() {
-		for (auto& ch : this->_children) {
+		for (std::shared_ptr<rawrbox::UIContainer>& ch : this->_children) {
 			ch->remove();
 		}
 
@@ -121,7 +121,7 @@ namespace rawrbox {
 
 		// Check new focus target ----
 		rawrbox::Vector2i offsetOut = {};
-		auto* target = this->findElement(location, offsetOut);
+		rawrbox::UIContainer* target = this->findElement(location, offsetOut);
 
 		// Clicked outside, reset focus ---
 		if (target == nullptr) {
@@ -142,7 +142,7 @@ namespace rawrbox {
 
 	void UIRoot::onMouseMove(const rawrbox::Vector2i& location) {
 		rawrbox::Vector2i offsetOut = {};
-		auto* target = this->findElement(location, offsetOut);
+		rawrbox::UIContainer* target = this->findElement(location, offsetOut);
 
 		// were holding our mouse on something, like dragging?
 		rawrbox::UIContainer* focused = nullptr;
@@ -158,7 +158,7 @@ namespace rawrbox {
 			}
 
 			if (focused != nullptr) {
-				auto absPos = focused->getPosAbsolute().cast<int>();
+				rawrbox::Vector2i absPos = focused->getPosAbsolute().cast<int>();
 				focused->mouseMove(location - absPos);
 			}
 
@@ -182,7 +182,7 @@ namespace rawrbox {
 
 		// also send it to the dragged element if relevant
 		if (focused != nullptr) {
-			auto absPos = focused->getPosAbsolute().cast<int>();
+			rawrbox::Vector2i absPos = focused->getPosAbsolute().cast<int>();
 			focused->mouseMove(location - absPos);
 		}
 	}
@@ -211,10 +211,10 @@ namespace rawrbox {
 	void UIRoot::render() {
 		if (this->_window == nullptr) return;
 		RAWRBOX_RENDER_ZONE("UIRoot::render");
-		auto& renderer = this->_window->getRenderer();
-		auto* sten = renderer.stencil();
+		rawrbox::RendererBase& renderer = this->_window->getRenderer();
+		rawrbox::Stencil* sten = renderer.stencil();
 
-		for (auto& ch : this->_children) {
+		for (std::shared_ptr<rawrbox::UIContainer>& ch : this->_children) {
 			ch->drawChildren(*sten);
 		}
 
@@ -224,7 +224,7 @@ namespace rawrbox {
 	void UIRoot::update() {
 		if (this->_window == nullptr) return;
 		ZoneScopedN("UIRoot::update");
-		for (auto& ch : this->_children) {
+		for (std::shared_ptr<rawrbox::UIContainer>& ch : this->_children) {
 			ch->updateChildren();
 		}
 	}

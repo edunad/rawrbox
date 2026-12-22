@@ -41,7 +41,7 @@ namespace rawrbox {
 	void TextureStreaming::setImage(const rawrbox::ImageData& data) {
 		if (data.frames.empty()) RAWRBOX_CRITICAL("Cannot set empty data");
 
-		auto frame = data.pixels();
+		std::vector<uint8_t> frame = data.pixels();
 		if (frame.empty()) RAWRBOX_CRITICAL("Cannot set empty pixels");
 
 		if (data.channels != this->_data.channels) frame = rawrbox::ColorUtils::setChannels(data.channels, this->_data.channels, data.size.x, data.size.y, frame);
@@ -62,7 +62,7 @@ namespace rawrbox {
 	void TextureStreaming::markDirty(std::optional<rawrbox::AABBu> rect) {
 		if (this->_data.empty()) RAWRBOX_CRITICAL("Cannot update empty data");
 
-		const auto& size = this->_data.size;
+		const rawrbox::Vector2u& size = this->_data.size;
 		this->_hasData = true;
 
 		if (!rect.has_value()) {
@@ -99,8 +99,8 @@ namespace rawrbox {
 			this->_dirty.push_back(area);
 
 			if (this->_dirty.size() > this->MAX_DIRTY) {
-				auto all = this->_dirty.front();
-				for (const auto& dirty : this->_dirty) {
+				rawrbox::AABBu all = this->_dirty.front();
+				for (const rawrbox::AABBu& dirty : this->_dirty) {
 					all.combine(dirty);
 				}
 
@@ -121,10 +121,10 @@ namespace rawrbox {
 		if (!this->_pendingUpdate || this->_tex == nullptr) return;
 		if (this->_data.empty()) RAWRBOX_CRITICAL("Cannot update empty data");
 
-		auto* context = rawrbox::RENDERER->context();
+		Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 
-		const auto& size = this->_data.size;
-		const auto* pixels = this->_data.pixels().data();
+		const rawrbox::Vector2u& size = this->_data.size;
+		const uint8_t* pixels = this->_data.pixels().data();
 		const size_t stride = static_cast<size_t>(size.x) * this->_data.channels;
 
 		const auto upload = [&](const rawrbox::AABBu& rect) {
@@ -143,7 +143,7 @@ namespace rawrbox {
 		if (this->_dirtyAll || this->_dirty.empty()) {
 			upload({0U, 0U, size.x, size.y});
 		} else {
-			for (const auto& rect : this->_dirty) {
+			for (const rawrbox::AABBu& rect : this->_dirty) {
 				upload(rect);
 			}
 		}

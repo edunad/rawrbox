@@ -71,8 +71,8 @@ namespace rawrbox {
 		}
 
 		virtual void addPoint(const rawrbox::Vector4f& start, const rawrbox::Vector4f& end, float distance = 0.5F) {
-			auto axisS = Vector3f::forward().rotateAroundOrigin(rawrbox::Vector3f::up(), rawrbox::MathUtils::toRad(start.w)) * distance;
-			auto axisE = (-Vector3f::forward()).rotateAroundOrigin(rawrbox::Vector3f::up(), rawrbox::MathUtils::toRad(end.w)) * distance;
+			const rawrbox::Vector3f axisS = rawrbox::Vector3f::forward().rotateAroundOrigin(rawrbox::Vector3f::up(), rawrbox::MathUtils::toRad(start.w)) * distance;
+			const rawrbox::Vector3f axisE = (-rawrbox::Vector3f::forward()).rotateAroundOrigin(rawrbox::Vector3f::up(), rawrbox::MathUtils::toRad(end.w)) * distance;
 
 			this->addBezier({start.xyz(), start.xyz() + axisS, end.xyz() + axisE, end.xyz()});
 		}
@@ -83,8 +83,8 @@ namespace rawrbox {
 			this->_mesh->clear();
 			std::vector<int> shapeSegments = this->_shape->getLineSegments();
 
-			for (auto& curve : this->_curves) {
-				auto path = curve->generatePath();
+			for (std::unique_ptr<rawrbox::BezierCurve>& curve : this->_curves) {
+				std::vector<rawrbox::OrientedPoint> path = curve->generatePath();
 				if (path.empty()) return;
 
 				int vertsInShape = static_cast<int>(this->_shape->vertex.size());
@@ -105,13 +105,13 @@ namespace rawrbox {
 					for (int j = 0; j < vertsInShape; j++) {
 						int id = offset + j;
 
-						auto pos = rawrbox::Vector3f(this->_shape->vertex[j].x, this->_shape->vertex[j].y, 0.F);
-						auto norm = rawrbox::Vector3f(this->_shape->normal[j].x, this->_shape->normal[j].y, 0.F);
-						auto uv = rawrbox::Vector2f(this->_shape->u[j], path[i].vCoordinate);
+						rawrbox::Vector3f pos(this->_shape->vertex[j].x, this->_shape->vertex[j].y, 0.F);
+						rawrbox::Vector3f norm(this->_shape->normal[j].x, this->_shape->normal[j].y, 0.F);
+						rawrbox::Vector2f uv(this->_shape->u[j], path[i].vCoordinate);
 
-						if constexpr (supportsNormals<typename M::vertexBufferType>) {
+						if constexpr (rawrbox::supportsNormals<typename M::vertexBufferType>) {
 							buff[id] = rawrbox::VertexNormData(path[i].LocalToWorld(pos), uv, norm, {});
-						} else if constexpr (supportsUVs<typename M::vertexBufferType>) {
+						} else if constexpr (rawrbox::supportsUVs<typename M::vertexBufferType>) {
 							buff[id] = rawrbox::VertexUVData(path[i].LocalToWorld(pos), uv);
 						} else {
 							buff[id] = rawrbox::VertexData(path[i].LocalToWorld(pos));
@@ -123,10 +123,10 @@ namespace rawrbox {
 				for (int i = 0; i < segments; i++) {
 					int offset = i * vertsInShape;
 					for (int l = 0; l < static_cast<int>(shapeSegments.size()); l += 2) {
-						auto a = static_cast<uint32_t>(offset + shapeSegments[l]);
-						auto b = static_cast<uint32_t>(offset + shapeSegments[l] + vertsInShape);
-						auto c = static_cast<uint32_t>(offset + shapeSegments[l + 1] + vertsInShape);
-						auto d = static_cast<uint32_t>(offset + shapeSegments[l + 1]);
+						uint32_t a = static_cast<uint32_t>(offset + shapeSegments[l]);
+						uint32_t b = static_cast<uint32_t>(offset + shapeSegments[l] + vertsInShape);
+						uint32_t c = static_cast<uint32_t>(offset + shapeSegments[l + 1] + vertsInShape);
+						uint32_t d = static_cast<uint32_t>(offset + shapeSegments[l + 1]);
 
 						triangleIndices[ti++] = a; // 0
 						triangleIndices[ti++] = b; // 1

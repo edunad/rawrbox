@@ -16,7 +16,7 @@ namespace rawrbox {
 		static std::vector<T> getRawData(const std::filesystem::path& filePath) {
 			if (!rawrbox::VFS::contains(filePath)) return {};
 
-			auto data = rawrbox::VFS::read(filePath);
+			std::vector<uint8_t> data = rawrbox::VFS::read(filePath);
 
 			if constexpr (std::is_same_v<T, uint8_t>) {
 				data.push_back('\0'); // Add null terminator
@@ -32,8 +32,8 @@ namespace rawrbox {
 		static bool saveData(const std::filesystem::path& filePath, const std::vector<T>& data) {
 			if (data.empty()) return false;
 
-			const auto oflags = std::ios::out | std::ios::binary;
-			if (auto ofs = std::ofstream(filePath.generic_string(), oflags)) {
+			const std::ios::openmode oflags = std::ios::out | std::ios::binary;
+			if (std::ofstream ofs = std::ofstream(filePath.generic_string(), oflags)) {
 				ofs.write(std::bit_cast<const char*>(data.data()), data.size());
 				return true;
 			}
