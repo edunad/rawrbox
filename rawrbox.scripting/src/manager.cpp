@@ -343,7 +343,7 @@ namespace rawrbox {
 	void SCRIPTING::hotReload(const std::filesystem::path& filePath) {
 		// Find the owner
 		for (std::pair<const std::string, std::vector<std::filesystem::path>>& pt : SCRIPTING::_loadedLuaFiles) {
-			const bool& fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
+			const bool fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
 			if (!fnd) continue;
 
 			rawrbox::Mod* mod = SCRIPTING::getMod(pt.first);
@@ -594,7 +594,7 @@ namespace rawrbox {
 		const std::filesystem::path filePath = path;
 
 		for (std::pair<const std::string, std::vector<std::filesystem::path>>& pt : SCRIPTING::_loadedLuaFiles) {
-			const bool& fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
+			const bool fnd = std::ranges::find(pt.second, filePath) != pt.second.end();
 			if (fnd) return true;
 		};
 

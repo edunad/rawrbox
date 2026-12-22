@@ -32,7 +32,7 @@ namespace rawrbox {
 		static bool saveData(const std::filesystem::path& filePath, const std::vector<T>& data) {
 			if (data.empty()) return false;
 
-			const int oflags = std::ios::out | std::ios::binary;
+			const std::ios::openmode oflags = std::ios::out | std::ios::binary;
 			if (std::ofstream ofs = std::ofstream(filePath.generic_string(), oflags)) {
 				ofs.write(std::bit_cast<const char*>(data.data()), data.size());
 				return true;
