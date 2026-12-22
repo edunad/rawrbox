@@ -48,7 +48,7 @@ namespace rawrbox {
 
 		[[nodiscard]] bool isNAN() const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
-		{ return std::isnan<NumberType>(this->x) && std::isnan<NumberType>(this->y) && std::isnan<NumberType>(this->z); }
+		{ return std::isnan(this->x) && std::isnan(this->y) && std::isnan(this->z); }
 
 		static VecType mad(const VecType& a, const VecType& b, const VecType& c) { return (a * b) + c; }
 		static VecType mad(const VecType& a, const NumberType b, const VecType& c) { return (a * b) + c; }

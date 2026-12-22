@@ -314,7 +314,7 @@ namespace rawrbox {
 			this->_draws.clear();
 			this->_batched.clear();
 
-			if (!this->isDirty()) this->createMeshBuffers();
+			if (this->isDirty()) this->createMeshBuffers();
 
 			Diligent::IDeviceContext* context = rawrbox::RENDERER->context();
 			if (context == nullptr) RAWRBOX_CRITICAL("Invalid renderer context");
