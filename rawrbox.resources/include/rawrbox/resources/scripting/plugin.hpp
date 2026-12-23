@@ -51,7 +51,7 @@ namespace rawrbox {
 				    const auto modFolder = rawrbox::LuaUtils::getLuaENVVar<std::string>(L, "__mod_folder");
 				    if (modFolder.empty()) throw std::runtime_error("Mod folder not set in Lua env");
 
-				    return rawrbox::LuaUtils::getContent(path.value_or(""), modFolder);
+				    return rawrbox::LuaUtils::getContent(path.value_or("."), modFolder);
 			    })
 			    .endNamespace();
 		}

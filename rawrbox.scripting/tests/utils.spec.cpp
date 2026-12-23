@@ -380,6 +380,35 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		lua_close(b);
 	}
 
+	SECTION("rawrbox::LuaUtils::registerHandleType") {
+		struct TestHandle {
+			int id = 0;
+		};
+
+		lua_State* a = rawrbox::newUtilsState();
+		lua_State* b = rawrbox::newUtilsState();
+		for (lua_State* L : {a, b}) {
+			luabridge::getGlobalNamespace(L).beginClass<TestHandle>("TestHandle").addProperty("id", &TestHandle::id).endClass();
+		}
+
+		rawrbox::LuaUtils::registerHandleType<TestHandle>();
+		rawrbox::LuaUtils::registerHandleType<TestHandle>();
+
+		luabridge::setGlobal(a, TestHandle{.id = 7}, "HANDLE");
+		rawrbox::runUtilsLua(a, "DATA = {HANDLE}");
+		lua_getglobal(a, "DATA");
+
+		REQUIRE_FALSE(rawrbox::LuaUtils::copy(a, -1, b).has_value());
+		REQUIRE(rawrbox::LuaUtils::copy(a, -1, b, {.handles = true}).has_value());
+		lua_setglobal(b, "COPY");
+
+		rawrbox::runUtilsLua(b, "OK = COPY[1].id == 7");
+		REQUIRE(luabridge::getGlobal(b, "OK").unsafe_cast<bool>());
+
+		lua_close(a);
+		lua_close(b);
+	}
+
 	SECTION("rawrbox::LuaUtils::freeze") {
 		lua_State* L = rawrbox::newUtilsState();
 

@@ -13,6 +13,7 @@
 namespace rawrbox {
 	// PROTECTED ---
 	std::vector<rawrbox::LuaJSONType> LuaUtils::_jsonTypes = {};
+	std::vector<rawrbox::LuaHandleType> LuaUtils::_handleTypes = {};
 	char LuaUtils::_cacheKey = 0;
 #ifdef _DEBUG
 	rawrbox::LuaDebugLevel LuaUtils::_debugLevel = rawrbox::LuaDebugLevel::LINES;
@@ -33,6 +34,14 @@ namespace rawrbox {
 	const rawrbox::LuaJSONType* LuaUtils::findJSONType(std::string_view tag) {
 		const auto& fnd = std::ranges::find(LuaUtils::_jsonTypes, tag, &rawrbox::LuaJSONType::tag);
 		return fnd == LuaUtils::_jsonTypes.end() ? nullptr : std::to_address(fnd);
+	}
+
+	const rawrbox::LuaHandleType* LuaUtils::findHandleType(lua_State* L, int index) {
+		for (const rawrbox::LuaHandleType& type : LuaUtils::_handleTypes) {
+			if (type.is(L, index)) return &type;
+		}
+
+		return nullptr;
 	}
 	// ---------
 
@@ -324,6 +333,12 @@ namespace rawrbox {
 					const rawrbox::LuaJSONType* type = LuaUtils::findJSONType(from, index);
 					if (type != nullptr) {
 						if (!type->copy(from, index, to)) return LuaUtils::valueError("failed to copy different types");
+						return {};
+					}
+
+					const rawrbox::LuaHandleType* handle = options.handles ? LuaUtils::findHandleType(from, index) : nullptr;
+					if (handle != nullptr) {
+						if (!handle->copy(from, index, to)) return LuaUtils::valueError("failed to copy different types");
 						return {};
 					}
 

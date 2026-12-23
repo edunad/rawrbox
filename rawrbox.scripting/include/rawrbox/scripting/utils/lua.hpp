@@ -16,6 +16,7 @@
 #include <Luau/CodeGen.h>
 #include <Luau/Compiler.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <expected>
@@ -38,6 +39,7 @@ namespace rawrbox {
 	struct LuaJSONOptions {
 		uint32_t maxDepth = 32;
 		bool strict = true;
+		bool handles = false;
 
 		std::string_view root = "value";
 	};
@@ -48,6 +50,13 @@ namespace rawrbox {
 		std::function<bool(lua_State*, int)> is = nullptr;
 		std::function<std::optional<glz::generic>(lua_State*, int)> encode = nullptr;
 		std::function<bool(lua_State*, const glz::generic&)> decode = nullptr;
+		std::function<bool(lua_State*, int, lua_State*)> copy = nullptr;
+	};
+
+	struct LuaHandleType {
+		const void* key = nullptr;
+
+		std::function<bool(lua_State*, int)> is = nullptr;
 		std::function<bool(lua_State*, int, lua_State*)> copy = nullptr;
 	};
 
@@ -95,6 +104,7 @@ namespace rawrbox {
 		};
 
 		static std::vector<rawrbox::LuaJSONType> _jsonTypes;
+		static std::vector<rawrbox::LuaHandleType> _handleTypes;
 		static char _cacheKey;
 
 		static rawrbox::LuaDebugLevel _debugLevel;
@@ -103,6 +113,7 @@ namespace rawrbox {
 		static void registerJSONType(rawrbox::LuaJSONType type);
 		static const rawrbox::LuaJSONType* findJSONType(lua_State* L, int index);
 		static const rawrbox::LuaJSONType* findJSONType(std::string_view tag);
+		static const rawrbox::LuaHandleType* findHandleType(lua_State* L, int index);
 
 		static std::unexpected<JSONError> valueError(std::string reason);
 
@@ -218,6 +229,23 @@ namespace rawrbox {
 		[[nodiscard]] static std::expected<luabridge::LuaRef, std::string> fromJSON(lua_State* L, const glz::generic& json, const rawrbox::LuaJSONOptions& options = {});
 
 		[[nodiscard]] static std::expected<void, std::string> copy(lua_State* from, int index, lua_State* to, const rawrbox::LuaJSONOptions& options = {});
+
+		template <typename T>
+		static void registerHandleType() {
+			const void* key = luabridge::detail::getClassRegistryKey<T>();
+			if (std::ranges::contains(LuaUtils::_handleTypes, key, &rawrbox::LuaHandleType::key)) return;
+
+			LuaUtils::_handleTypes.push_back({
+			    .key = key,
+			    .is = [](lua_State* L, int index) { return luabridge::isInstance<T>(L, index); },
+			    .copy = [](lua_State* from, int index, lua_State* to) {
+				    auto value = luabridge::Stack<T>::get(from, index);
+				    if (!value) return false;
+
+				    const T& source = *value;
+				    return static_cast<bool>(luabridge::Stack<T>::push(to, T(source))); },
+			});
+		}
 
 		template <typename T>
 		static void registerJSONType(const std::string& tag, std::function<glz::generic(const T&)> encode, std::function<std::optional<T>(const glz::generic&)> decode) {
