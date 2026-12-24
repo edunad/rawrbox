@@ -2,8 +2,9 @@
 #include <rawrbox/physics/manager.hpp>
 #include <rawrbox/utils/thread_utils.hpp>
 
-#include <fmt/format.h>
 #include <tracy/Tracy.hpp>
+
+#include <fmt/format.h>
 
 #include <cstring>
 #include <new>
@@ -93,8 +94,6 @@ namespace rawrbox {
 
 	void PHYSICS::shutdown() {
 		if (PHYSICS::physicsSystem == nullptr) return;
-
-		PHYSICS::rayBoxShape->Release();
 		PHYSICS::rayBoxShape = nullptr;
 
 		JPH::UnregisterTypes();
