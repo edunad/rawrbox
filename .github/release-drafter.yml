@@ -1,40 +1,50 @@
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
-exclude-labels:
-  - "dependencies"
-  - "github_actions"
-  - "🧪 TESTS"
-  - "TODO"
-  - "⚠️ SKIP_LINTER ⚠️"
-  - "⚠️ SKIP_TESTS ⚠️"
-  - "⚠️ UPLOAD ⚠️"
-change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
-change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
-version-resolver:
-  major:
-    labels:
-      - "FEATURE"
-  minor:
-    labels:
-      - "IMPROVEMENTS"
-      - "🧙‍♂️ GLTF"
-      - "🎺 BASS"
-      - "💽 ENGINE"
-      - "🧮 MATH"
-      - "🛰 NETWORK"
-      - "📷 RENDERER"
-      - "💼 RESOURCES"
-      - "📜 SCRIPTING"
-      - "🖼️ UI"
-      - "⚒️ UTILS"
-      - "🎞 WEBM"
-      - "🏀 2D PHYSICS"
-      - "🧱 3D PHYSICS"
-      - "💨 STEAMWORKS"
-  patch:
-    labels:
-      - "BUG"
-  default: patch
+categories:
+  - type: "pre-exclude"
+    when:
+      labels:
+        - "dependencies"
+        - "github_actions"
+        - "🧪 TESTS"
+        - "TODO"
+        - "⚠️ SKIP_LINTER ⚠️"
+        - "⚠️ SKIP_TESTS ⚠️"
+        - "⚠️ UPLOAD ⚠️"
+  - type: "version-resolver"
+    semver-increment: "major"
+    when:
+      labels:
+        - "FEATURE"
+  - type: "version-resolver"
+    semver-increment: "minor"
+    when:
+      labels:
+        - "IMPROVEMENTS"
+        - "🧙‍♂️ GLTF"
+        - "🎺 BASS"
+        - "💽 ENGINE"
+        - "🧮 MATH"
+        - "🛰 NETWORK"
+        - "📷 RENDERER"
+        - "💼 RESOURCES"
+        - "📜 SCRIPTING"
+        - "🖼️ UI"
+        - "⚒️ UTILS"
+        - "🎞 WEBM"
+        - "🏀 2D PHYSICS"
+        - "🧱 3D PHYSICS"
+        - "💨 STEAMWORKS"
+  - type: "version-resolver"
+    semver-increment: "patch"
+    when:
+      labels:
+        - "BUG"
+  # Fallback when no other label matches
+  - type: "version-resolver"
+    semver-increment: "patch"
+change-template: "- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)"
+change-title-escapes: '\<*_&'
 template: |
   ## What’s Changed
 

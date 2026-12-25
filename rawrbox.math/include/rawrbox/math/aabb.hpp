@@ -86,11 +86,11 @@ namespace rawrbox {
 			if (masked.left() > other.right()) masked = {other.left(), other.top(), 0, 0};
 
 			if (masked.left() < other.left()) {
-				masked.size.x -= other.left() - std::abs(masked.left());
+				masked.size.x -= other.left() - masked.left();
 				masked.pos.x = other.left();
 			}
 			if (masked.top() < other.top()) {
-				masked.size.y -= other.top() - std::abs(masked.top());
+				masked.size.y -= other.top() - masked.top();
 				masked.pos.y = other.top();
 			}
 
