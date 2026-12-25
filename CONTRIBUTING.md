@@ -19,8 +19,27 @@ Thank you for your interest in contributing to RawrBox ♥!
 - Keep each pull request focused on a single bug fix or feature.
 - Make sure your files are formated, using clang-format 16.
 
+## AI / LLM Usage
+
+I want to keep AI out of RawrBox engine as much as possible! So please, only use it when really needed.
+
+If you used any kind of AI / LLM to help you with an issue or pull request, please disclose it.
+
+- Mention which AI / LLM you used and what you used it for (code, tests, docs, bug finding, etc).
+- Keep assisted pull requests contained to small features or fixes. So it's easier to review.
+- Pull request descriptions and bug reports must be written by you, not by AI.
+
+For example:
+
+> I used ChatGPT / DeepSeek to write the tests, the fix was written by me.
+
+Important:
+
+You are not allowed to train AI / LLM on the RawrBox engine without written permission from me.
+
 ## Reporting Issues
 
-If you encounter bugs or have suggestions, please open an issue. Include clear steps to reproduce the issue if applicable.
+If you encounter bugs or have suggestions, please open an issue. Include clear steps to reproduce the issue if
+applicable.
 
 Thank you for your contribution!
