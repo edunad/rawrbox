@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace rawrbox {
 	enum class LuaUtilsTestEnum : uint8_t {
@@ -222,7 +223,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		lua_close(L);
 	}
 
-	SECTION("rawrbox::LuaUtils::loadBytecode keeps the stack") {
+	SECTION("rawrbox::LuaUtils::loadBytecode") {
 		lua_State* L = luaL_newstate();
 		luaL_openlibs(L);
 
@@ -248,6 +249,17 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		}
 
 		REQUIRE(lua_gettop(L) == top);
+
+		Luau::CodeGen::create(L);
+		REQUIRE_NOTHROW(rawrbox::LuaUtils::compileAndLoadScript(L, "native", "function SUM(n) local s = 0 for i = 1, n do s += i end return s end"));
+
+		lua_getglobal(L, "SUM");
+		REQUIRE(Luau::CodeGen::compile(L, -1, 0).result == Luau::CodeGen::CodeGenCompilationResult::NothingToCompile);
+
+		lua_pushnumber(L, 10);
+		lua_call(L, 1, 1);
+		REQUIRE(lua_tonumber(L, -1) == 55);
+
 		lua_close(L);
 	}
 
@@ -531,6 +543,38 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		lua_close(L);
 	}
 
+	SECTION("rawrbox::LuaUtils::setTimeLimit") {
+		const uint32_t previous = rawrbox::LuaUtils::getTimeLimit();
+		const std::vector<std::string> scripts = {
+		    "while true do end",
+		    "while true do pcall(function() while true do end end) end",
+		    "while true do coroutine.wrap(function() while true do end end)() end"};
+
+		lua_State* L = luaL_newstate();
+		luaL_openlibs(L);
+
+		rawrbox::runUtilsLua(L, "function COUNT() local count = 0 for i = 1, 1000 do count += i end return count end");
+		rawrbox::runUtilsLua(L, "function LOOP() while true do end end");
+
+		rawrbox::LuaUtils::setTimeLimit(50);
+		REQUIRE(rawrbox::LuaUtils::getTimeLimit() == 50);
+
+		for (const std::string& script : scripts) {
+			try {
+				rawrbox::LuaUtils::compileAndLoadScript(L, "script", script);
+				FAIL("The script should fail");
+			} catch (const std::runtime_error& err) {
+				REQUIRE(std::string(err.what()).find("script:1: Code took too long to execute") != std::string::npos);
+			}
+		}
+
+		REQUIRE(rawrbox::LuaUtils::call(luabridge::getGlobal(L, "LOOP")).hasFailed());
+		REQUIRE(rawrbox::LuaUtils::call(luabridge::getGlobal(L, "COUNT")).wasOk());
+
+		rawrbox::LuaUtils::setTimeLimit(previous);
+		lua_close(L);
+	}
+
 	SECTION("rawrbox::LuaUtils::precompile") {
 		const std::string folder = "./rawrbox-tests-lua";
 		std::filesystem::create_directories(folder);
@@ -555,22 +599,5 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 
 		lua_close(L);
 		std::filesystem::remove_all(folder);
-	}
-
-	SECTION("rawrbox::LuaUtils::loadBytecode") {
-		lua_State* L = luaL_newstate();
-		luaL_openlibs(L);
-		Luau::CodeGen::create(L);
-
-		REQUIRE_NOTHROW(rawrbox::LuaUtils::compileAndLoadScript(L, "native", "function SUM(n) local s = 0 for i = 1, n do s += i end return s end"));
-
-		lua_getglobal(L, "SUM");
-		REQUIRE(Luau::CodeGen::compile(L, -1, 0).result == Luau::CodeGen::CodeGenCompilationResult::NothingToCompile);
-
-		lua_pushnumber(L, 10);
-		lua_call(L, 1, 1);
-		REQUIRE(lua_tonumber(L, -1) == 55);
-
-		lua_close(L);
 	}
 }

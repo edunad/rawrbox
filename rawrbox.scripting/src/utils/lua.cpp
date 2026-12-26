@@ -2,6 +2,7 @@
 #include <rawrbox/scripting/mod.hpp>
 #include <rawrbox/scripting/utils/lua.hpp>
 #include <rawrbox/utils/string.hpp>
+#include <rawrbox/utils/time.hpp>
 #include <rawrbox/utils/vfs.hpp>
 
 #include <fmt/format.h>
@@ -14,12 +15,18 @@ namespace rawrbox {
 	// PROTECTED ---
 	std::vector<rawrbox::LuaJSONType> LuaUtils::_jsonTypes = {};
 	std::vector<rawrbox::LuaHandleType> LuaUtils::_handleTypes = {};
+
 	char LuaUtils::_cacheKey = 0;
+
 #ifdef _DEBUG
 	rawrbox::LuaDebugLevel LuaUtils::_debugLevel = rawrbox::LuaDebugLevel::LINES;
 #else
 	rawrbox::LuaDebugLevel LuaUtils::_debugLevel = rawrbox::LuaDebugLevel::NONE;
 #endif
+	uint32_t LuaUtils::_timeLimit = 0;
+
+	uint64_t LuaUtils::TimeLimit::_timeout = 0;
+	uint32_t LuaUtils::TimeLimit::_ticks = 0;
 	// -------------
 
 	// JSON TYPES ---
@@ -465,6 +472,40 @@ namespace rawrbox {
 	void LuaUtils::setDebugLevel(rawrbox::LuaDebugLevel level) { LuaUtils::_debugLevel = level; }
 	rawrbox::LuaDebugLevel LuaUtils::getDebugLevel() { return LuaUtils::_debugLevel; }
 
+	void LuaUtils::setTimeLimit(uint32_t ms) {
+		LuaUtils::_timeLimit = ms;
+	}
+
+	uint32_t LuaUtils::getTimeLimit() {
+		return LuaUtils::_timeLimit;
+	}
+
+	// TIME LIMIT ---
+	void LuaUtils::TimeLimit::onInterrupt(lua_State* /*L*/, int gc) {
+		if (gc >= 0 || TimeLimit::_timeout == 0) return;
+
+		++TimeLimit::_ticks;
+		if (TimeLimit::_ticks < 128) return;
+
+		if (rawrbox::TimeUtils::time() >= TimeLimit::_timeout)
+			throw std::runtime_error("Code took too long to execute");
+
+		TimeLimit::_ticks = 0;
+	}
+
+	LuaUtils::TimeLimit::TimeLimit(lua_State* L) : _prevTick(TimeLimit::_timeout) {
+		if (LuaUtils::_timeLimit == 0) return;
+		lua_callbacks(L)->interrupt = &TimeLimit::onInterrupt;
+
+		if (this->_prevTick == 0)
+			this->_timeout = rawrbox::TimeUtils::time() + LuaUtils::_timeLimit;
+	}
+
+	LuaUtils::TimeLimit::~TimeLimit() {
+		this->_timeout = this->_prevTick;
+	}
+	// ---------
+
 	std::string LuaUtils::compile(const std::string& script) {
 		Luau::CompileOptions options = {};
 #ifndef _DEBUG
@@ -524,6 +565,8 @@ namespace rawrbox {
 
 	void LuaUtils::resume(lua_State* L, lua_State* from) {
 		if (L == nullptr) throw std::runtime_error("Invalid lua state");
+
+		const rawrbox::LuaUtils::TimeLimit limit(L);
 		if (lua_resume(L, from, 0) != 0) {
 			throw std::runtime_error(rawrbox::LuaUtils::getError(L));
 		}
@@ -531,6 +574,8 @@ namespace rawrbox {
 
 	void LuaUtils::run(lua_State* L) {
 		if (L == nullptr) throw std::runtime_error("Invalid lua state");
+
+		const rawrbox::LuaUtils::TimeLimit limit(L);
 		if (lua_pcall(L, 0, 0, 0) != 0) {
 			throw std::runtime_error(rawrbox::LuaUtils::getError(L));
 		}

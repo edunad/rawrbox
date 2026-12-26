@@ -108,6 +108,7 @@ namespace rawrbox {
 		static char _cacheKey;
 
 		static rawrbox::LuaDebugLevel _debugLevel;
+		static uint32_t _timeLimit;
 
 		// JSON ---
 		static void registerJSONType(rawrbox::LuaJSONType type);
@@ -139,6 +140,26 @@ namespace rawrbox {
 		// ---
 
 	public:
+		// Based on roblox https://luau.org/sandbox/#interrupts
+		// TODO: OPS based like Expression2?
+
+		class TimeLimit {
+		protected:
+			static uint64_t _timeout;
+			static uint32_t _ticks;
+			uint64_t _prevTick = 0;
+
+			static void onInterrupt(lua_State* L, int gc);
+
+		public:
+			explicit TimeLimit(lua_State* L);
+			TimeLimit(const TimeLimit&) = delete;
+			TimeLimit(TimeLimit&&) = delete;
+			TimeLimit& operator=(const TimeLimit&) = delete;
+			TimeLimit& operator=(TimeLimit&&) = delete;
+			~TimeLimit();
+		};
+
 		template <typename... CallbackArgs>
 		static rawrbox::LuaResult call(const luabridge::LuaRef& func, CallbackArgs&&... args) {
 			lua_State* L = func.state();
@@ -156,6 +177,7 @@ namespace rawrbox {
 			}
 			// ----
 
+			const rawrbox::LuaUtils::TimeLimit limit(L);
 			if (lua_pcall(L, static_cast<int>(sizeof...(CallbackArgs)), LUA_MULTRET, 0) != LUA_OK) {
 				std::string error = LuaUtils::getError(L);
 				lua_settop(L, top);
@@ -206,6 +228,9 @@ namespace rawrbox {
 
 		static void setDebugLevel(rawrbox::LuaDebugLevel level);
 		[[nodiscard]] static rawrbox::LuaDebugLevel getDebugLevel();
+
+		static void setTimeLimit(uint32_t ms);
+		[[nodiscard]] static uint32_t getTimeLimit();
 
 		static std::string compile(const std::string& script);
 		static std::string precompile(const std::string& script); // Bytecode with the '\x1bLuau' header

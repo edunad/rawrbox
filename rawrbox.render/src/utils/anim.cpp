@@ -10,7 +10,7 @@ namespace rawrbox {
 
 		rawrbox::Vector4f aiStart = {a.second.x, a.second.y, a.second.z, a.second.w};
 		rawrbox::Vector4f aiEnd = {b.second.x, b.second.y, b.second.z, b.second.w};
-		rawrbox::Vector4f aiIntrp = aiStart.interpolate(aiEnd, norm);
+		rawrbox::Vector4f aiIntrp = aiStart.slerp(aiEnd, norm);
 
 		rawrbox::Vector4f out = aiIntrp.normalized();
 		return {out.x, out.y, out.z, out.w};

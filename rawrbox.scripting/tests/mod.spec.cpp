@@ -167,10 +167,12 @@ TEST_CASE("Mod should behave as expected", "[rawrbox::Mod]") {
 	SECTION("rawrbox::SCRIPTING::init") {
 		const rawrbox::LuaDebugLevel previous = rawrbox::LuaUtils::getDebugLevel();
 
-		rawrbox::SCRIPTING::init({.debugLevel = rawrbox::LuaDebugLevel::FULL});
+		rawrbox::SCRIPTING::init({.timeLimitMs = 50, .debugLevel = rawrbox::LuaDebugLevel::FULL});
+		REQUIRE(rawrbox::LuaUtils::getTimeLimit() == 50);
 		REQUIRE(rawrbox::LuaUtils::getDebugLevel() == rawrbox::LuaDebugLevel::FULL);
 
 		rawrbox::SCRIPTING::init({});
+		REQUIRE(rawrbox::LuaUtils::getTimeLimit() == 0);
 		REQUIRE(rawrbox::LuaUtils::getDebugLevel() == rawrbox::LuaDebugLevel::LINES);
 
 		rawrbox::SCRIPTING::init({.debugLevel = previous});

@@ -45,6 +45,8 @@ namespace rawrbox {
 
 	struct ScriptingSettings {
 		uint32_t hotReloadMs = 0; // 0 = disabled
+		uint32_t timeLimitMs = 0; // 0 = disabled
+
 		bool typeCheck = false;
 		bool safeEnv = true; // Luau safeenv
 

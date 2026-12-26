@@ -51,7 +51,7 @@ namespace rawrbox {
 			    .addFunction("lerp", &VEC::lerp)
 
 			    .addFunction("inverse", &VEC::inverse)
-			    .addFunction("interpolate", &VEC::interpolate)
+			    .addFunction("slerp", &VEC::slerp)
 			    .addFunction("min", &VEC::min)
 			    .addFunction("max", &VEC::max)
 

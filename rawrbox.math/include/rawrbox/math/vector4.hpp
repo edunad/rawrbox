@@ -109,7 +109,7 @@ namespace rawrbox {
 			return ret;
 		}
 
-		VecType slerp(const VecType& other, NumberType timestep) const
+		[[nodiscard]] VecType angleRadLerp(const VecType& other, NumberType timestep) const
 			requires(!std::is_same_v<NumberType, uint16_t>)
 		{
 			VecType ret;
@@ -156,23 +156,32 @@ namespace rawrbox {
 		}
 		// ----------
 
-		rawrbox::Vector3_t<NumberType> toEuler() const
+		[[nodiscard]] rawrbox::Vector3_t<NumberType> toEuler() const
 			requires(std::is_same_v<NumberType, float> || std::is_same_v<NumberType, double>)
 		{
-			// roll
-			NumberType sinr_cosp = rawrbox::TWO<NumberType> * (this->w * this->x + this->y * this->z);
-			NumberType cosr_cosp = rawrbox::ONE<NumberType> - rawrbox::TWO<NumberType> * (this->x * this->x + this->y * this->y);
-
 			// pitch
-			NumberType sinp = rawrbox::TWO<NumberType> * (this->w * this->y - this->z * this->x);
+			NumberType sinp = rawrbox::TWO<NumberType> * (this->w * this->x - this->y * this->z);
 			sinp = sinp > rawrbox::ONE<NumberType> ? rawrbox::ONE<NumberType> : sinp;
 			sinp = sinp < -rawrbox::ONE<NumberType> ? -rawrbox::ONE<NumberType> : sinp;
 
 			// yaw
-			NumberType siny_cosp = rawrbox::TWO<NumberType> * (this->w * this->z + this->x * this->y);
-			NumberType cosy_cosp = rawrbox::ONE<NumberType> - rawrbox::TWO<NumberType> * (this->y * this->y + this->z * this->z);
+			NumberType siny_cosp = rawrbox::TWO<NumberType> * (this->w * this->y + this->x * this->z);
+			NumberType cosy_cosp = rawrbox::ONE<NumberType> - rawrbox::TWO<NumberType> * (this->x * this->x + this->y * this->y);
 
-			return {std::atan2(sinr_cosp, cosr_cosp), std::asin(sinp), std::atan2(siny_cosp, cosy_cosp)};
+			// roll
+			NumberType sinr_cosp = rawrbox::TWO<NumberType> * (this->w * this->z + this->x * this->y);
+			NumberType cosr_cosp = rawrbox::ONE<NumberType> - rawrbox::TWO<NumberType> * (this->x * this->x + this->z * this->z);
+
+			// straight up or down breaks it
+			if (std::abs(sinp) > static_cast<NumberType>(0.99999F)) {
+				siny_cosp = rawrbox::TWO<NumberType> * (this->w * this->y - this->x * this->z);
+				cosy_cosp = rawrbox::ONE<NumberType> - rawrbox::TWO<NumberType> * (this->y * this->y + this->z * this->z);
+
+				sinr_cosp = rawrbox::ZERO<NumberType>;
+				cosr_cosp = rawrbox::ONE<NumberType>;
+			}
+
+			return {std::asin(sinp), -std::atan2(siny_cosp, cosy_cosp), std::atan2(sinr_cosp, cosr_cosp)};
 		}
 
 		rawrbox::Vector3_t<NumberType> toAxis()
@@ -290,7 +299,7 @@ namespace rawrbox {
 			return VecType(this->xyz() * -i, this->w * i);
 		}
 
-		VecType interpolate(const VecType& pEnd, NumberType pFactor) {
+		[[nodiscard]] VecType slerp(const VecType& pEnd, NumberType pFactor) const {
 			// calc cosine theta
 			auto cosom = this->x * pEnd.x + this->y * pEnd.y + this->z * pEnd.z + this->w * pEnd.w;
 

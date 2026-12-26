@@ -6,6 +6,9 @@
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <array>
+#include <cmath>
+
 TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 	rawrbox::Vector4 q = rawrbox::Vector4{3.F, 1.F, 7.F, 10.F};
 
@@ -62,23 +65,60 @@ TEST_CASE("Vector4 should behave as expected", "[rawrbox::Vector4]") {
 		REQUIRE_THAT(n.w, Catch::Matchers::WithinAbs(10.F, 0.0001F));
 	}
 
-	SECTION("rawrbox::Vector4::slerp") {
-		rawrbox::Vector4f start = rawrbox::Vector4f{1.F, 0.F, 0.F, 0.F};
-		rawrbox::Vector4f end = rawrbox::Vector4f{0.F, 1.F, 0.F, 0.F};
-		rawrbox::Vector4f n = start.slerp(end, 0.5F);
+	SECTION("rawrbox::Vector4::angleRadLerp") {
+		const rawrbox::Vector4f start = rawrbox::Vector4f{1.F, 0.F, 3.F, 0.F};
+		const rawrbox::Vector4f end = rawrbox::Vector4f{0.F, 1.F, -3.F, 0.F};
+		const rawrbox::Vector4f n = start.angleRadLerp(end, 0.5F);
 
 		REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(0.5F, 0.0001F));
 		REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(0.5F, 0.0001F));
-		REQUIRE_THAT(n.z, Catch::Matchers::WithinAbs(0.F, 0.0001F));
+		REQUIRE_THAT(n.z, Catch::Matchers::WithinAbs(rawrbox::pi<float>, 0.0001F));
 		REQUIRE_THAT(n.w, Catch::Matchers::WithinAbs(0.F, 0.0001F));
 	}
 
-	SECTION("rawrbox::Vector4::toEuler") {
-		rawrbox::Vector3f n = q.toEuler();
+	SECTION("rawrbox::Vector4::slerp") {
+		const rawrbox::Vector4f start = rawrbox::Vector4f::toQuat({0.F, 2.F, 0.F});
+		const rawrbox::Vector4f end = rawrbox::Vector4f::toQuat({0.F, 4.F, 0.F});
 
-		REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(1.82212F, 0.0001F));
-		REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(-1.5708F, 0.0001F));
-		REQUIRE_THAT(n.z, Catch::Matchers::WithinAbs(2.16666F, 0.0001F));
+		for (const rawrbox::Vector4f& other : {end, -end}) {
+			const rawrbox::Vector4f n = start.slerp(other, 0.5F);
+			const rawrbox::Vector3f forward = n * rawrbox::Vector3f{0.F, 0.F, 1.F};
+
+			REQUIRE_THAT(n.length(), Catch::Matchers::WithinAbs(1.F, 0.0001F));
+
+			REQUIRE_THAT(forward.x, Catch::Matchers::WithinAbs(-std::sin(3.F), 0.0001F));
+			REQUIRE_THAT(forward.y, Catch::Matchers::WithinAbs(0.F, 0.0001F));
+			REQUIRE_THAT(forward.z, Catch::Matchers::WithinAbs(std::cos(3.F), 0.0001F));
+		}
+	}
+
+	SECTION("rawrbox::Vector4::toEuler") {
+		const std::array<rawrbox::Vector3f, 6> angles = {
+		    {{0.F, 0.5F, 0.F},
+			{0.F, 2.F, 0.F}, {0.F, -3.F, 0.F},
+			{0.4F, 0.12F, 0.8F},
+			{-1.5F, 3.F, -2.F},
+			{1.2F, -1.F, 3.F}}};
+
+		for (const rawrbox::Vector3f& angle : angles) {
+			const rawrbox::Vector3f n = rawrbox::Vector4f::toQuat(angle).toEuler();
+
+			REQUIRE_THAT(n.x, Catch::Matchers::WithinAbs(angle.x, 0.001F));
+			REQUIRE_THAT(n.y, Catch::Matchers::WithinAbs(angle.y, 0.001F));
+			REQUIRE_THAT(n.z, Catch::Matchers::WithinAbs(angle.z, 0.001F));
+		}
+
+		constexpr std::array<float, 2> pitches = {rawrbox::piHalf<float>, -rawrbox::piHalf<float>};
+		constexpr std::array<rawrbox::Vector3f, 2> axes = {{{0.F, 0.F, 1.F}, {1.F, 0.F, 0.F}}};
+
+		for (const float pitch : pitches) {
+			const rawrbox::Vector4f rotation = rawrbox::Vector4f::toQuat({pitch, 1.F, 0.5F});
+			const rawrbox::Vector4f n = rawrbox::Vector4f::toQuat(rotation.toEuler());
+
+			for (const rawrbox::Vector3f& axis : axes) {
+				REQUIRE_THAT((n * axis).distance(rotation * axis), Catch::Matchers::WithinAbs(0.F, 0.001F));
+			}
+		}
 	}
 
 	SECTION("rawrbox::Vector4::min and max") {

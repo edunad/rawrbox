@@ -49,6 +49,8 @@ namespace rawrbox {
 				continue;
 			}
 
+			const rawrbox::LuaUtils::TimeLimit limit(target);
+
 			if (lua_pcall(target, args, 1, 0) != LUA_OK) {
 				Hooks::_logger->error("Hook '{}' handler '{}' failed\n  └── {}", id, hook.name, rawrbox::LuaUtils::getError(target));
 				lua_settop(target, top);

@@ -374,6 +374,7 @@ namespace rawrbox {
 
 	void SCRIPTING::init(const rawrbox::ScriptingSettings& settings) {
 		rawrbox::LuaUtils::setDebugLevel(settings.debugLevel);
+		rawrbox::LuaUtils::setTimeLimit(settings.timeLimitMs);
 
 		SCRIPTING::_safeEnv = settings.safeEnv;
 		SCRIPTING::_libraries = settings.libraries;
@@ -390,6 +391,9 @@ namespace rawrbox {
 			    std::chrono::milliseconds(settings.hotReloadMs));
 			SCRIPTING::_watcher->start();
 		}
+
+		if (settings.timeLimitMs > 0)
+			SCRIPTING::_logger->info("Enabled lua time limit\n  └── Limit: {}ms", fmt::styled(settings.timeLimitMs, fmt::fg(fmt::color::gold)));
 
 		if (settings.typeCheck) {
 			try {
