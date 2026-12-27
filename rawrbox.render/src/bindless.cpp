@@ -348,9 +348,10 @@ namespace rawrbox {
 
 		// Cleanup  ----
 		BindlessManager::unregisterUpdateTexture(texture);
-		handler[id] = nullptr;
 
-		if (depthId != 0) handler[depthId] = nullptr;
+		// Fix shader vulkan warning of unused texture on a shader :P
+		handler[id] = id != 0 ? handler.front() : nullptr;
+		if (depthId != 0) handler[depthId] = handler.front();
 		// --------------------
 
 		// No need to update signature, it will be overriden by another texture
@@ -379,8 +380,8 @@ namespace rawrbox {
 		int id = -1;
 
 		// First find a empty slot -----------
-		for (int i = 0; i < size; i++) {
-			if (handler[i] == nullptr) {
+		for (int i = 1; i < size; i++) {
+			if (handler[i] == handler.front()) {
 				id = i;
 				break;
 			}
