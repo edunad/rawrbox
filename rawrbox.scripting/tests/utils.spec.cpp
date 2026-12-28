@@ -449,9 +449,8 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 	SECTION("rawrbox::LuaUtils::cached") {
 		lua_State* L = rawrbox::newUtilsState();
 
-		int builds = 0;
-
 		{
+			int builds = 0;
 			const auto build = [&builds](lua_State* main) {
 				++builds;
 
@@ -556,8 +555,8 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		rawrbox::runUtilsLua(L, "function COUNT() local count = 0 for i = 1, 1000 do count += i end return count end");
 		rawrbox::runUtilsLua(L, "function LOOP() while true do end end");
 
-		rawrbox::LuaUtils::setTimeLimit(50);
-		REQUIRE(rawrbox::LuaUtils::getTimeLimit() == 50);
+		rawrbox::LuaUtils::setTimeLimit(2);
+		REQUIRE(rawrbox::LuaUtils::getTimeLimit() == 2);
 
 		for (const std::string& script : scripts) {
 			try {
