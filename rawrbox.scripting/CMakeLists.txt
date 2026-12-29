@@ -10,7 +10,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         kunitoki/LuaBridge3
         GIT_TAG
-        7b5bd5c909b391bbbbead7c94f58f807460b540a
+        9825b29a6400fa6bc4b5f02b7628a74a6c01ec90
         OPTIONS
         "LUABRIDGE_TESTING OFF"
         "LUABRIDGE_COVERAGE OFF"
@@ -26,7 +26,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         luau-lang/luau
         GIT_TAG
-        0.748
+        0.751
         OPTIONS
         "LUAU_BUILD_CLI OFF"
         "LUAU_BUILD_TESTS OFF"

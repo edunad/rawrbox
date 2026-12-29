@@ -65,51 +65,27 @@ if(NOT BASSSDK_FOUND AND NOT TARGET BASS::BASS)
     # ---------------------------------------------------
     # ---------------------------------------------------
 
-    if("${CMAKE_SIZEOF_VOID_P}" STREQUAL "4")
-        if(APPLE)
-            set(BASS_LIB_PATH "")
-            set(BASS_LIB_FX_PATH "${BASS_LIB_PATH}") # Same path as bass
+    if(APPLE)
+        set(BASS_LIB_PATH "")
+        set(BASS_LIB_FX_PATH "${BASS_LIB_PATH}") # Same path as bass
 
-            set(BASS_BINARY "${BASS_DIR}/libbass.dylib")
-            set(BASS_BINARY_FX "${BASS_FX_DIR}/libbass_fx.dylib")
-        elseif(WIN32)
-            set(BASS_LIB_PATH "c")
-            set(BASS_LIB_FX_PATH "C")
+        set(BASS_BINARY "${BASS_DIR}/libbass.dylib")
+        set(BASS_BINARY_FX "${BASS_FX_DIR}/libbass_fx.dylib")
+    elseif(WIN32)
+        set(BASS_LIB_PATH "c/x64")
+        set(BASS_LIB_FX_PATH "C/x64") # shrug
 
-            set(BASS_BINARY "${BASS_DIR}/bass.dll")
-            set(BASS_BINARY_FX "${BASS_FX_DIR}/bass_fx.dll")
-        else()
-            set(BASS_LIB_PATH "libs/x86")
-            set(BASS_LIB_FX_PATH "${BASS_LIB_PATH}") # Same path as bass
-
-            set(BASS_BINARY "${BASS_DIR}/${BASS_LIB_PATH}/libbass.so")
-            set(BASS_BINARY_FX "${BASS_FX_DIR}/${BASS_LIB_FX_PATH}/libbass_fx.so")
-        endif()
-
-        message(STATUS "Bass-CMake: 32 bit bass")
+        set(BASS_BINARY "${BASS_DIR}/x64/bass.dll")
+        set(BASS_BINARY_FX "${BASS_FX_DIR}/x64/bass_fx.dll")
     else()
-        if(APPLE)
-            set(BASS_LIB_PATH "")
-            set(BASS_LIB_FX_PATH "${BASS_LIB_PATH}") # Same path as bass
+        set(BASS_LIB_PATH "libs/x86_64")
+        set(BASS_LIB_FX_PATH "${BASS_LIB_PATH}") # Same path as bass
 
-            set(BASS_BINARY "${BASS_DIR}/libbass.dylib")
-            set(BASS_BINARY_FX "${BASS_FX_DIR}/libbass_fx.dylib")
-        elseif(WIN32)
-            set(BASS_LIB_PATH "c/x64")
-            set(BASS_LIB_FX_PATH "C/x64") # shrug
-
-            set(BASS_BINARY "${BASS_DIR}/x64/bass.dll")
-            set(BASS_BINARY_FX "${BASS_FX_DIR}/x64/bass_fx.dll")
-        else()
-            set(BASS_LIB_PATH "libs/x86_64")
-            set(BASS_LIB_FX_PATH "${BASS_LIB_PATH}") # Same path as bass
-
-            set(BASS_BINARY "${BASS_DIR}/${BASS_LIB_PATH}/libbass.so")
-            set(BASS_BINARY_FX "${BASS_FX_DIR}/${BASS_LIB_FX_PATH}/libbass_fx.so")
-        endif()
-
-        message(STATUS "Bass-CMake: 64 bit bass")
+        set(BASS_BINARY "${BASS_DIR}/${BASS_LIB_PATH}/libbass.so")
+        set(BASS_BINARY_FX "${BASS_FX_DIR}/${BASS_LIB_FX_PATH}/libbass_fx.so")
     endif()
+
+    message(STATUS "Bass-CMake: 64 bit bass")
 
     find_library(BASS_LIBRARY NAMES bass PATHS "${BASS_DIR}/${BASS_LIB_PATH}" NO_DEFAULT_PATH)
 

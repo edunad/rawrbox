@@ -7,7 +7,7 @@ CPMAddPackage(
         NAME
         fastgltf
         GIT_TAG
-        v1.0.2
+        v1.0.3
         GITHUB_REPOSITORY
         spnda/fastgltf
 )

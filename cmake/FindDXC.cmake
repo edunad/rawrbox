@@ -52,26 +52,15 @@ if (NOT DXC_FOUND)
 
     # ---------------------------------------------------
     # ---------------------------------------------------
-    if ("${CMAKE_SIZEOF_VOID_P}" STREQUAL "4")
-        if (UNIX AND NOT APPLE)
-            message(FATAL_ERROR "x86 linux dxc not supported")
-        else ()
-            set(DXC_BINARY "${DXC_DIR}/bin/x86/dxcompiler.dll")
-            set(DXC_BINARY_IL "${DXC_DIR}/bin/x86/dxil.dll")
-        endif ()
-
-        message(STATUS "DXC-CMake: 32 bit")
+    if (UNIX AND NOT APPLE)
+        set(DXC_BINARY "${DXC_DIR}/lib/libdxcompiler.so")
+        set(DXC_BINARY_IL "${DXC_DIR}/lib/libdxil.so")
     else ()
-        if (UNIX AND NOT APPLE)
-            set(DXC_BINARY "${DXC_DIR}/lib/libdxcompiler.so")
-            set(DXC_BINARY_IL "${DXC_DIR}/lib/libdxil.so")
-        else ()
-            set(DXC_BINARY "${DXC_DIR}/bin/x64/dxcompiler.dll")
-            set(DXC_BINARY_IL "${DXC_DIR}/bin/x64/dxil.dll")
-        endif ()
-
-        message(STATUS "DXC-CMake: 64 bit")
+        set(DXC_BINARY "${DXC_DIR}/bin/x64/dxcompiler.dll")
+        set(DXC_BINARY_IL "${DXC_DIR}/bin/x64/dxil.dll")
     endif ()
+
+    message(STATUS "DXC-CMake: 64 bit")
 
     message(STATUS "DXC binary: ${DXC_BINARY}")
     message(STATUS "DXCIL binary: ${DXC_BINARY_IL}")

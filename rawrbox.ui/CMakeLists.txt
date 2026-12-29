@@ -8,7 +8,7 @@ CPMAddPackage(
         NAME
         clip
         VERSION
-        1.15
+        1.16
         GITHUB_REPOSITORY
         dacap/clip
         OPTIONS

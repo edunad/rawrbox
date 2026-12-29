@@ -126,7 +126,7 @@ if (ozz_ADDED)
 endif ()
 
 
-CPMAddPackage("gh:nemtrif/utfcpp@5.0.0")
+CPMAddPackage("gh:nemtrif/utfcpp@5.0.2")
 if (utfcpp_ADDED)
     set_lib_runtime_mt(utf8cpp)
 endif ()

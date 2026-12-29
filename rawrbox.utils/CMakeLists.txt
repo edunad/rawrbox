@@ -82,7 +82,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         gabime/spdlog
         GIT_TAG
-        71ab85cdcde1de4c4ab824305ec8cbde8f30c483 # v1.17.0 breaks fmt 12, use master until next release
+        c8143c8df9ba3c3034be0e8f7b0a48409d1914d1
         OPTIONS
         "SPDLOG_FMT_EXTERNAL ON"
 )
@@ -119,7 +119,7 @@ CPMAddPackage(
         GITHUB_REPOSITORY
         wolfpld/tracy
         VERSION
-        0.15.0
+        0.15.1
         OPTIONS
         "TRACY_ENABLE ${RAWRBOX_BUILD_PROFILER}"
         "TRACY_ONLY_LOCALHOST ON"
