@@ -543,7 +543,9 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 	}
 
 	SECTION("rawrbox::LuaUtils::setTimeLimit") {
-		const uint32_t previous = rawrbox::LuaUtils::getTimeLimit();
+		const uint32_t prevTimeout = rawrbox::LuaUtils::getTimeLimit();
+		const rawrbox::LuaDebugLevel prevDebug = rawrbox::LuaUtils::getDebugLevel();
+
 		const std::vector<std::string> scripts = {
 		    "while true do end",
 		    "while true do pcall(function() while true do end end) end",
@@ -555,6 +557,7 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		rawrbox::runUtilsLua(L, "function COUNT() local count = 0 for i = 1, 1000 do count += i end return count end");
 		rawrbox::runUtilsLua(L, "function LOOP() while true do end end");
 
+		rawrbox::LuaUtils::setDebugLevel(rawrbox::LuaDebugLevel::LINES);
 		rawrbox::LuaUtils::setTimeLimit(2);
 		REQUIRE(rawrbox::LuaUtils::getTimeLimit() == 2);
 
@@ -570,7 +573,9 @@ TEST_CASE("Lua Utils should behave as expected", "[rawrbox::LuaUtils]") {
 		REQUIRE(rawrbox::LuaUtils::call(luabridge::getGlobal(L, "LOOP")).hasFailed());
 		REQUIRE(rawrbox::LuaUtils::call(luabridge::getGlobal(L, "COUNT")).wasOk());
 
-		rawrbox::LuaUtils::setTimeLimit(previous);
+		rawrbox::LuaUtils::setTimeLimit(prevTimeout);
+		rawrbox::LuaUtils::setDebugLevel(prevDebug);
+
 		lua_close(L);
 	}
 
