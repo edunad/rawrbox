@@ -95,7 +95,9 @@ namespace rawrbox {
 		return str;
 	}
 
-	bool SteamSDK::runningOnSteamDeck() { return SteamUtils()->IsSteamRunningOnSteamDeck(); }
+	bool SteamSDK::runningOnSteamDeck() {
+		return SteamUtils()->IsRunningOnSteamHardware() == k_ESteamHardwareTypeSteamDeck;
+	}
 	// ------------
 
 	// USER ---
